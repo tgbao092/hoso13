@@ -314,6 +314,20 @@ export function canSubmitEp2FinalDeduction(state) {
   return getEp2FinalSubmissionBlockers(state).length === 0;
 }
 
+export function getEp2DeductionBoardMissingSteps(state) {
+  const f = state?.flags || {};
+  const missing = [];
+  if (!f.confronted_linh) missing.push('đối chất Linh ở Sân ga');
+  if (!f.confronted_minh) missing.push('đối chất ông Minh ở Phòng trực ga');
+  if (!f.solved_radio_tuning) missing.push('giải mã tần số FM 91.3 trên đài thu sóng');
+  if (!f.solved_timeline) missing.push('hoàn thành Dòng thời gian tại ga');
+  return missing;
+}
+
+export function canOpenEp2DeductionBoard(state) {
+  return Boolean(state?.flags?.submitted_final_deduction || getEp2DeductionBoardMissingSteps(state).length === 0);
+}
+
 export function validateEp2FinalConclusions(answers) {
   const mismatches = [];
   for (const q of EP2_FINAL_QUESTIONS) {

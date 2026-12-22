@@ -22,11 +22,13 @@ import {
   canConfrontMinh,
   canConfrontTung,
   canEnterEchoCar,
+  canOpenEp2DeductionBoard,
   canSubmitEp2FinalDeduction,
   createEp2InitialState,
   deserializeEp2State,
   getEp2ActiveHintContext,
   getEp2CurrentChapter,
+  getEp2DeductionBoardMissingSteps,
   getEp2EchoCarMissingSteps,
   getEp2SceneLockHint,
   isEp2SceneUnlocked,
@@ -258,6 +260,13 @@ export function createEp2Controller(host) {
         );
         host.showToast('Đã đối chất ông Minh! Kiểm tra lại khe sương ray số 2 ở Sân ga.');
         host.maybeAutoSaveChapter();
+        host.updateHud();
+        if (canOpenEp2DeductionBoard(state)) {
+          host.showToast('Đã hoàn tất điều tra! Bảng suy luận cuối tập đã mở.');
+        } else {
+          const missing = getEp2DeductionBoardMissingSteps(state);
+          host.showToast(`Đã đối chất ông Minh! Hoàn tất thêm để mở Bảng suy luận: ${missing.join('; ')}.`);
+        }
         host.saveGame(false);
         host.renderScene();
       });
@@ -265,10 +274,18 @@ export function createEp2Controller(host) {
     }
 
     if (f.confronted_minh) {
+      const actions = [];
+      if (canOpenEp2DeductionBoard(state)) {
+        actions.push({ label: 'Mở Bảng suy luận', cls: 'btn-sm btn-accent', onClick: openDeductionModal });
+      } else if (!f.solved_radio_tuning && f.found_dead_radio) {
+        actions.push({ label: 'Mở Đài thu sóng', cls: 'btn-sm btn-primary', onClick: openRadioModal });
+      } else if (f.solved_radio_tuning && !f.solved_timeline) {
+        actions.push({ label: 'Mở Dòng thời gian', cls: 'btn-sm btn-primary', onClick: openTimelineModal });
+      }
       host.showLine(
         'minh',
         '“Tôi nhận trách nhiệm sửa sổ từ 13 thành 12. Còn dấu 13 nét ở lề sổ và tờ phiếu bị tẩy tên — tôi thật sự không biết đó là ai.”',
-        [{ label: 'Mở Bảng suy luận', cls: 'btn-sm btn-accent', onClick: openDeductionModal }]
+        actions
       );
       return;
     }
@@ -754,6 +771,10 @@ export function createEp2Controller(host) {
           host.audio.playRealEcho();
           host.showSubtitle('[tần số FM 91.3 — Kênh Đêm]', '“...đèn đỏ không dừng được chuyến này... hãy tìm phòng máy đã mất điện... Đài Khuya...”');
           addNote(state, 'note2_radio_solved', 'Tín hiệu FM 91.3 • Kênh Đêm chỉ thẳng sang Đài Khuya (Hồ Sơ 3).', 'Móc nối series', 'confirmed');
+          host.updateHud();
+          if (canOpenEp2DeductionBoard(state) && !state.flags.submitted_final_deduction) {
+            host.showToast('Đã hoàn tất điều tra! Bảng suy luận cuối tập đã mở.');
+          }
           host.saveGame(false);
           host.renderScene();
         },
@@ -770,6 +791,10 @@ export function createEp2Controller(host) {
         onSolve: () => {
           state.flags.solved_timeline = true;
           addNote(state, 'note2_tl_done', 'Đã chốt dòng thời gian Ga Bạch Liễu (23:58 → 00:13 → 00:26 → 00:52 → Xóa #13 → 2026: 23:54).', 'Thời gian');
+          host.updateHud();
+          if (canOpenEp2DeductionBoard(state) && !state.flags.submitted_final_deduction) {
+            host.showToast('Đã hoàn tất điều tra! Bảng suy luận cuối tập đã mở.');
+          }
           host.saveGame(false);
         },
         onSave: () => host.saveGame(false),
@@ -779,6 +804,11 @@ export function createEp2Controller(host) {
 
   function openDeductionModal() {
     const state = getState();
+    if (!canOpenEp2DeductionBoard(state)) {
+      const missing = getEp2DeductionBoardMissingSteps(state);
+      host.showToast(`Bảng suy luận chỉ mở sau khi hoàn tất điều tra. Còn thiếu: ${missing.join('; ')}.`);
+      return;
+    }
     host.openModal('Câu đố 5 — Bảng suy luận & Kết luận Tập 2', (body) => {
       renderEp2DeductionBoard(body, {
         state,
@@ -845,8 +875,12 @@ export function createEp2Controller(host) {
                 </div>`;
               }).join('')}
             </div>
-            <div class="row-actions"><button id="ep2-nb-open-tl" class="btn btn-primary btn-sm" type="button">${state.flags.solved_timeline ? 'Xem lại Dòng thời gian' : 'Mở câu đố Dòng thời gian'}</button></div>`;
+            <div class="row-actions">
+              <button id="ep2-nb-open-tl" class="btn btn-primary btn-sm" type="button">${state.flags.solved_timeline ? 'Xem lại Dòng thời gian' : 'Mở câu đố Dòng thời gian'}</button>
+              ${canOpenEp2DeductionBoard(state) ? '<button id="ep2-nb-open-ded" class="btn btn-accent btn-sm" type="button">Mở Bảng suy luận</button>' : ''}
+            </div>`;
           pane.querySelector('#ep2-nb-open-tl').addEventListener('click', openTimelineModal);
+          pane.querySelector('#ep2-nb-open-ded')?.addEventListener('click', openDeductionModal);
         } else {
           pane.innerHTML = `<div class="puzzle-feedback">
             <div style="margin-bottom:0.5rem;">${renderTally13Svg(180)}</div>
@@ -861,6 +895,7 @@ export function createEp2Controller(host) {
           draw();
         });
       });
+      host.mountInvestigatorCard?.(body, `Chương ${getEp2CurrentChapter(state)}/${EP2_CHAPTERS.length} • ${state.evidence.length}/${EP2_EVIDENCE.length} vật chứng`);
       draw();
     });
   }
@@ -983,6 +1018,8 @@ export function createEp2Controller(host) {
     isSceneUnlocked: isEp2SceneUnlocked,
     getSceneLockHint: getEp2SceneLockHint,
     canSubmitFinalDeduction: canSubmitEp2FinalDeduction,
+    canOpenDeductionBoard: canOpenEp2DeductionBoard,
+    getDeductionBoardMissingSteps: getEp2DeductionBoardMissingSteps,
     getSceneImageSpec: getEp2SceneImageSpec,
     renderSceneSvg: renderEp2SceneSvg,
     renderLegacySceneSvg: renderEp2LegacySceneSvg,
@@ -1015,7 +1052,8 @@ export function createEp2Controller(host) {
         ],
         replayLabel: 'Chơi lại Tập 2',
         returnLabel: 'Quay lại sân ga',
-        nextEpisode: null,
+        nextEpisode: 'ep3',
+        nextLabel: 'Xem Tập 3 — Đài Khuya',
       };
     },
   };
