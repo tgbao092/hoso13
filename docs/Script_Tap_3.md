@@ -69,7 +69,12 @@
     - **Lan:** “Tôi nói thẳng: **tôi không nhìn thấy ai và không thể nhận ra giọng ai cả.** Sóng bị rè và méo nặng, tôi không dám khẳng định đó là Phúc hay bất cứ ai khác. Đến 00:26 có điện thì phòng thu vẫn trống trơn, 00:32 tôi ký chốt ca rồi về. Chuyện cuộn băng sau đó tôi không biết.”
 - *Hệ quả:* `confronted_lan = true`, sửa lời khai `test3_lan_1` (`isRevised = true`), ghi chú `note3_lan_revised` (*Lời khai — nêu rõ giới hạn trí nhớ*).
 
-### `son_first` — Gặp ông Sơn tại Phòng Điều Khiển (sau `unlocked_tech_wing`)
+### `son_first_no_inventory` — Gặp ông Sơn tại Phòng Điều Khiển (sau `unlocked_tech_wing`, CHƯA có `ev3_tape_inventory_2013`)
+- **Điều tra viên:** “Ông Sơn, khu phòng máy này đã cắt điện lưới từ năm 2022 và sắp thanh lý kho băng. Trước đây còn hồ sơ lưu kiểm nào sót lại không?”
+- **Sơn:** “Băng hỏng cũ thì hủy đúng quy trình từ lâu rồi, không còn gì đáng giữ đâu. Điều tra viên muốn kiểm tra giấy tờ thì cứ tự xem sổ mục lục bên Kho Băng Từ.”
+- *Hệ quả:* `talked_to_son = true`, lời khai ban đầu (`test3_son_1`), **không** nhắc tới dòng `#13` hay dấu 13 nét trước khi người chơi nhìn thấy sổ.
+
+### `son_first` — Gặp ông Sơn tại Phòng Điều Khiển (sau `unlocked_tech_wing`, ĐÃ có `ev3_tape_inventory_2013`)
 - **Điều tra viên:** “Ông Sơn, sổ kiểm kê kho băng năm 2013 có dòng thứ 13 bị gạch sửa ‘đã hủy’.”
 - **Sơn:** “Đài cắt điện, thiết bị thanh lý dần, băng hỏng thì hủy đúng quy trình thôi. Không còn cuộn Reel #13 nào ở đây đâu.”
 - **Điều tra viên:** “Nhưng dòng bị gạch lại nằm ngay sát dấu 13 nét hằn ở lề sổ.”
@@ -104,7 +109,7 @@
 - **Điều tra viên:** “Sổ kiểm kê ghi ‘đã hủy’, nhưng biên bản ký tên ông và vỏ băng Reel #13 vẫn nằm nguyên trong tủ niêm phong Phòng Máy Phát.”
 - **Sơn:** “Đêm 15/11/2013, cảm biến ăng-ten báo có sóng mang ngược trên FM 91.3 ngay lúc sập điện. Tôi sợ thanh tra tần số đổ lỗi cho ca kỹ thuật rồi đóng đài phạt nặng… nên tôi rút băng Reel #13, ghi khống đã hủy và cất biên bản vào tủ khóa.”
 - **Điều tra viên:** “Giọng nói trong cuộn băng đó là ai? Và dấu 13 nét trên lề sổ cùng vỏ băng do ai đánh?”
-- **Sơn:** “Tôi không nghe rõ được ai nói cả, tiếng rè quá nặng — và đừng hỏi tôi có phải cậu quản lý nhà hát gì đó không, tôi không biết. Dấu 13 nét thì đã hằn sẵn cạnh chỗ bị gạch bỏ, tôi không biết ai khắc hay mang nghĩa gì. Tôi chỉ gửi bản danh mục đối chiếu về Kho Lưu Trữ thị trấn rồi khóa tủ lại. Chuyện sửa sổ là lỗi của tôi — tôi nhận trong hồ sơ.”
+- **Sơn:** “Tôi không nghe rõ được ai nói cả, tiếng rè quá nặng — đừng gán tên ai vào đó, tôi không biết. Dấu 13 nét thì đã hằn sẵn cạnh chỗ bị gạch bỏ, tôi không biết ai khắc hay mang nghĩa gì. Tôi chỉ gửi bản danh mục đối chiếu về Kho Lưu Trữ thị trấn rồi khóa tủ lại. Chuyện sửa sổ là lỗi của tôi — tôi nhận trong hồ sơ.”
 - *Hệ quả:* `confronted_son = true`, sửa lời khai `test3_son_1` (`isRevised = true`), ghi chú `note3_son_confess` (*Lời khai*), hoàn tất điều kiện thứ 5 mở đèn `ON AIR` vào **Buồng Thu Tĩnh (`echo_booth`)**.
 
 ---
@@ -151,4 +156,4 @@
 | **`echo_booth`** (Buồng Thu Tĩnh) | Hoàn tất Câu đố 1, đối chất Dũng, đối chất Lan, Câu đố 2 và đối chất Sơn để đèn `ON AIR` mở cửa. | Mỗi lần vào có 45 giây qua 3 nhịp; hết giờ chỉ quay về Phòng Điều Khiển và luôn vào lại được. | Nhặt đủ Micro không nguồn, cuộn băng `Reel #13` trên giá máy và phiếu mã `KLT-13B` dưới bàn thu. |
 | **`tape_decode`** (Câu đố 3) | Kiểm tra thông số tốc độ ghi trên vỏ băng `ev3_reel13_casing` tìm thấy trong tủ niêm phong. | Chọn `7.5 IPS` và bật `Lọc 60 Hz` để bản chép cuối băng hiện rõ mã ngăn. | Xếp đúng thứ tự: `Nhịp ba tiếng vang rộng` → `Đoạn thoại nhiễu chưa rõ người nói` → `Mã cuối tín hiệu KLT-13B`. |
 | **`timeline`** (Câu đố 4) | Tách riêng bản phát giả của Dũng năm 2026 (`23:50`) khỏi đêm mất điện `14–15/11/2013`. | Bà Lan nghe tiếng vọng lúc `00:19` và ký chốt lúc `00:32`; ông Sơn cất giấu băng sáng `15/11/2013`. | Không chọn thẻ bẫy khẳng định *"Phúc tới đài phát sóng trực tiếp bằng giọng thật"*. |
-| **`deduction`** (Câu đố 5) | Kiểm tra đủ 5 khóa bắt buộc: Timeline, 4 nhóm chứng cứ, đối chất Dũng, đối chất Sơn, giải lọc `Reel #13`. | Nhớ ranh giới canon: không xác nhận giọng nói là Phúc và không giải nghĩa dấu 13 nét tại Tập 3. | Đáp án 5 câu: `Dũng` → `Không đủ chứng cứ` → `Sơn` → `Nhịp 3 tiếng có từ 2013` → `KLT-13B (Kho Lưu Trữ thị trấn)`. |
+| **`deduction`** (Câu đố 5) | Kiểm tra đủ 5 khóa bắt buộc: Timeline, 4 nhóm chứng cứ, đối chất Dũng, đối chất Sơn, giải lọc `Reel #13`. | Nhớ ranh giới canon: không xác nhận giọng nói là Phúc và không giải nghĩa dấu 13 nét tại Tập 3. | Đáp án `q1`–`q5`: `Dũng` → `Không đủ chứng cứ — danh tính chưa xác định` → `Ông Sơn` → `Nhịp 3 tiếng vang rộng không rõ hướng có từ 2013 (khác loa gõ giả có hướng)` → `Kho Lưu Trữ thị trấn — KLT-13B`. |

@@ -143,7 +143,7 @@
   - *Hậu quả & sửa lời khai:* Nói rõ từng phần với giới hạn trí nhớ trung thực: lúc `00:19` nghe nhịp ba tiếng vang rộng không rõ hướng và giọng nói nhiễu qua tai nghe không nguồn; **không nhìn thấy ai**, **không nhận ra giọng ai** và **không thể xác nhận là Phúc**.
 - **Ông Sơn (60 tuổi — Cựu Trưởng kỹ thuật phát sóng):**
   - *Mục tiêu & điều che giấu:* Sợ bị thanh tra tần số xử phạt vì sóng mang ngược đêm 15/11/2013 nên gạch sổ kiểm kê ghi khống *"đã hủy"* và cất giấu hồ sơ `Reel #13`.
-  - *Lời khai ban đầu:* Khẳng định không còn cuộn băng nào thiếu và `Reel #13` đã bị hủy đúng quy trình.
+  - *Lời khai ban đầu:* Tách 2 nhánh — khi chưa có `ev3_tape_inventory_2013` (`son_first_no_inventory`) chỉ nói ngắn gọn các băng hỏng cũ đã hủy theo quy trình, không nhắc dòng `#13` hay dấu 13 nét; khi đã có (`son_first`) mới phủ nhận `Reel #13` còn tồn tại và né tránh dấu 13 nét cạnh lề sổ.
   - *Chứng cứ bẻ gãy:* `ev3_tape_inventory_2013` + `ev3_son_removal_memo` + `ev3_reel13_casing`.
   - *Hậu quả & sửa lời khai:* Nhận lỗi sửa sổ và giấu hồ sơ vào biên bản. Khẳng định không biết người nói trên băng là ai, không biết ai đánh dấu 13 nét cạnh lề sổ (giữ payoff Tập 4), chỉ nhớ đã gửi danh mục đối chiếu về Kho Lưu Trữ thị trấn.
 - **Khoa (gián tiếp):** Không xuất hiện trực tiếp; chỉ có ghi chú kèm trong `ev3_handoff_packet` với nhãn nhắc nhở *không mặc định đáng tin, phải kiểm chứng độc lập*.
@@ -159,7 +159,14 @@
 | **2. Cô lập mạch mở tủ máy phát** (`ep3_filter_cabinet`) | Bấm chọn thứ tự 4 công tắc trên sơ đồ SVG bảng lọc Phòng Máy Phát để mở tủ niêm phong 2013. | `isolate_grid` → `bypass_2350` → `lock_913_notch` → `unlock_reel_vault`. | Có trong `EP3_HINTS.filter_cabinet` | Đèn đỏ nháy nhẹ, nêu lý do bước sai; thử lại vô hạn. |
 | **3. Giải lọc cuộn băng `Reel #13`** (`ep3_tape_decode`) | (a) Chọn tốc độ & bộ lọc (`7.5 IPS` + `Lọc 60 Hz`). (b) Xếp 3 đoạn băng theo trình tự logic kèm bản chép phụ đề luôn hiển thị. | `7.5 IPS` + `Lọc 60 Hz`; thứ tự `Đoạn 1 (nhịp ba tiếng vang rộng) → Đoạn 2 (thoại nhiễu chưa rõ người nói) → Đoạn 3 (mã cuối tín hiệu KLT-13B)`. | Có trong `EP3_HINTS.tape_decode` | Báo nhiễu cao hoặc sai thứ tự đoạn; **không** làm hỏng/mất băng khi sai, thử lại vô hạn. |
 | **4. Dòng thời gian tại Đài Khuya** (`ep3_timeline`) | Chọn thẻ sự kiện gắn vào 6 mốc (`23:58`, `00:13`, `00:19`, `00:26–00:32`, `Sáng 15/11/2013`, `12–15/11/2026 23:50`) kèm chip vật chứng. | `23:58 → show_end`, `00:13 → carrier_reverse_0013`, `00:19 → lan_hears_echo`, `00:26–00:32 → power_back_log_0032`, `Sáng 15/11/2013 → son_hides_reel13`, `12–15/11/2026 23:50 → dung_fake_tx`. (**Chặn thẻ bẫy `phuc_broadcast_live`**: *"Phúc tới đài phát sóng trực tiếp bằng giọng thật"*.) | Có trong `EP3_HINTS.timeline` | Chỉ rõ mốc sai và lý do không được chọn thẻ bẫy khẳng định Phúc có mặt tại đài. |
-| **5. Bảng suy luận cuối** (`ep3_deduction`) | Phần A: 4 nhóm chứng cứ (Dũng, Lan, Sơn, Hiện tượng `00:13` & Móc nối). Phần B: 5 câu kết luận cuối. | **Khóa thật 5 điều kiện:** hoàn thành Timeline + đúng 4 nhóm + đối chất Dũng + đối chất Sơn + giải lọc `Reel #13` (`KLT-13B`). Đáp án 5 câu: `Dũng` → `Không đủ chứng cứ (không xác nhận là Phúc)` → `Sơn` → `Nhịp 3 tiếng có từ bản phát 2013 (khác loa gõ có hướng)` → `KLT-13B (Kho Lưu Trữ thị trấn)`. | Có trong `EP3_HINTS.deduction` | Nêu rõ điều kiện còn thiếu kèm lối nhảy tới cảnh liên quan; không khóa tiến trình. |
+| **5. Bảng suy luận cuối** (`ep3_deduction`) | Phần A: 4 nhóm chứng cứ (Dũng, Lan, Sơn, Hiện tượng `00:13` & Móc nối). Phần B: 5 câu kết luận cuối (`q1`–`q5` bên dưới). | **Khóa thật 5 điều kiện:** hoàn thành Timeline + đúng 4 nhóm + đối chất Dũng + đối chất Sơn + giải lọc `Reel #13` (`KLT-13B`). | Có trong `EP3_HINTS.deduction` | Nêu rõ điều kiện còn thiếu kèm lối nhảy tới cảnh liên quan; không khóa tiến trình. |
+
+- **5 câu kết luận cuối (`ep3_deduction` — Phần B, khớp 1:1 với `EP3_HINTS.deduction`):**
+  - `q1`: Ai lắp bộ phát FM pin `23:50` và loa kiểm âm hành lang? → **Dũng**
+  - `q2`: Có đủ chứng cứ kết luận giọng nói trên `Reel #13` là Phúc không? → **Không đủ chứng cứ — danh tính người nói vẫn chưa xác định**
+  - `q3`: Ai gạch dòng `#13` thành *"đã hủy"* và cất giấu hồ sơ `Reel #13` năm 2013? → **Ông Sơn**
+  - `q4`: Tín hiệu ba nhịp trên bản phát `00:13` chứng minh điều gì? → **Nhịp ba tiếng vang rộng không rõ hướng đã tồn tại từ năm 2013, tách biệt hẳn loa gõ giả có hướng của Dũng và Khoa**
+  - `q5`: Cuối tín hiệu `Reel #13` dẫn điều tra sang địa điểm và mã hồ sơ nào? → **Kho Lưu Trữ thị trấn — Mã ngăn `KLT-13B`**
 
 - **Buồng Thu Tĩnh (`echo_booth` — 45 giây / 3 nhịp):** Tự lưu trước khi vào. Hết giờ chỉ đưa điều tra viên về `control_room`, luôn quay lại được qua cửa kính đèn `ON AIR` (không softlock).
   - **Nhịp 1 (45–31s):** `ep3_echo_booth_beat1.png` — cửa lối ra bên trái hé mở, ô kính giữa nhìn sang phòng điều khiển trống, đèn bàn thu sáng lạnh mờ.
@@ -171,10 +178,10 @@
 ## 8. Kết thúc, Tiến triển Motif & Handoff sang Tập 4
 
 - **Vụ án địa phương đã khép (Closure):**
-  - Trò phát sóng `23:50` & tiếng gõ khô hướng trái năm 2026: **Dũng** lắp bộ phát pin + loa kiểm âm hành lang.
-  - Sai lệch lời khai đêm 2013: **Bà Lan** ở lại tới `00:32` và ghi nhận trải nghiệm `00:19` với giới hạn rõ ràng.
-  - Hồ sơ băng bị gạch khống *"đã hủy"*: **Ông Sơn** rút và cất giấu `Reel #13`.
-  - Bản phát `00:13` đã tách bạch khỏi nguồn phát 2026; **âm gõ giả có hướng** đã tách sạch khỏi **tiếng vọng thật không rõ hướng**.
+  - **2026:** Dũng phát sóng giả `23:50` và dựng âm gõ khô hướng trái.
+  - **2013 (nhân chứng):** Bà Lan ở lại tới `00:32`, ghi nhận mốc `00:19` với giới hạn rõ ràng.
+  - **2013 (lưu trữ):** Ông Sơn gạch khống *"đã hủy"* và cất giấu `Reel #13`.
+  - **Âm học:** Âm gõ giả có hướng đã tách sạch khỏi tiếng vọng `00:13` không rõ hướng.
 - **Tiến triển 4 motif xuyên tập:**
 
 | Motif | Tập 1–2 | Tiến triển tại Tập 3 |
@@ -222,14 +229,14 @@
 
 | Hạng mục | Trạng thái | Nguồn đối chiếu | Phân tích, hậu quả & đề xuất xử lý |
 | :--- | :--- | :--- | :--- |
-| **Mâu thuẫn #1 — Danh tính giọng nói trong bản phát** | **Mâu thuẫn cần chốt** | • **PDF master §2 (tr. 3):** *"Kết luận tại chỗ: Bản phát không phải bản ghi hiện tại; **giọng nói khớp với đoạn băng Phúc để lại**."*<br>• **Yêu cầu lượt này:** *"**không xác nhận** giọng nói là Phúc"* | **Hậu quả nếu theo PDF nguyên văn:** Làm suy yếu nguyên tắc *"không xác nhận Phúc còn sống hay đã chết trước finale"* và dễ khiến người chơi mặc định Phúc có mặt/phát thanh tại Đài Khuya năm 2013 hoặc 2026.<br>**Cách xử lý bảo thủ đã áp dụng trong GDD/Script Tập 3:** Không xác nhận giọng nói là Phúc; chỉ ghi nhận ở mức **`Giả thuyết`** rằng đoạn thoại nhiễu trên `Reel #13` có nhịp ngắt/từ khóa rời gợi liên hệ bề mặt với bản sao phổ sóng `ev_phuc_tape`, đồng thời xếp danh tính người nói vào **`Chưa biết`**.<br>**Cần người dùng chốt trước khi code:** (A) Giữ phiên bản bảo thủ này và cập nhật lại câu PDF §2 sau, hay (B) Cho phép xác nhận *"phổ âm có đoạn câu giống băng Phúc nhưng vẫn chưa xác nhận người nói/số phận Phúc"*. |
+| **Mâu thuẫn #1 — Danh tính giọng nói trong bản phát** | **Mâu thuẫn → Đã chốt hướng bảo thủ** | • **PDF master §2 (tr. 3):** *"Kết luận tại chỗ: Bản phát không phải bản ghi hiện tại; **giọng nói khớp với đoạn băng Phúc để lại**."*<br>• **Yêu cầu hiện tại:** *"**không xác nhận** giọng nói là Phúc"* | **Hậu quả nếu theo PDF nguyên văn:** Làm suy yếu nguyên tắc *"không xác nhận Phúc còn sống hay đã chết trước finale"* và dễ khiến người chơi mặc định Phúc có mặt/phát thanh tại Đài Khuya.<br>**Đã chốt cho Tập 3 (phiên bản bảo thủ):** Tách chặt danh tính — xếp danh tính người nói vào **`Chưa biết`**; chỉ ghi ở mức **`Giả thuyết`** rằng đoạn thoại nhiễu trên `Reel #13` có nhịp ngắt/từ khóa rời gợi liên hệ bề mặt với bản sao phổ sóng `ev_phuc_tape`; chặn cứng bẫy quy chụp Phúc. Cần đồng bộ lại câu chữ PDF §2 nếu cập nhật bản master sau này. |
 | Đầu mối duy nhất từ Tập 2 | **Khớp** | Tập 2 `ev2_radio_slip`, PDF §2 | Dùng đúng `FM 91.3 • Kênh Đêm` làm cầu nối duy nhất. |
 | Số phận Phúc & dòng `#13` ở ga | **Khớp** | PDF §1, Tập 1–2, yêu cầu lượt này | Không xác nhận Phúc lên tàu, sống/chết hay dòng `#13` là Phúc. |
 | Motif dấu 13 nét | **Khớp** | PDF §4, yêu cầu lượt này | Tiếp tục xuất hiện cạnh mục bị gỡ; **giữ nguyên payoff cho Tập 4**, chưa giải nghĩa trong game ở Tập 3. |
 | Motif tín hiệu ba nhịp | **Khớp** | PDF §4 | Nhịp ba tiếng vang rộng xuất hiện trong bản phát lưu kiểm 2013 (`ev3_reel13_tape`); tách sạch khỏi âm gõ giả có hướng. |
 | Điều tra viên trung tính giới tính | **Khớp** | PDF §3, Tập 1–2 | Không khóa giới tính/tiểu sử; chỉ dùng `bạn / điều tra viên / bên lưu trữ`. |
 | Vai trò Khoa | **Khớp** | PDF §3, Tập 2 | Chỉ xuất hiện gián tiếp qua ghi chú bàn giao, nhắc nhở không mặc định đáng tin. |
-| Chi tiết nhân vật (`Dũng`, `Lan`, `Sơn`), bối cảnh `16/11/2026`, mã ngăn **`KLT-13B`** | **Thiếu trong PDF → `[Đề xuất]`** | PDF §2 chỉ nêu tiền đề 3 dòng cho Tập 3 | Đã thiết kế khớp tỷ lệ 75/25, 5 khu vực, 3 nhân vật, 16 vật chứng, 5 câu đố; cần duyệt tên/tuổi/mã `KLT-13B` trước khi triển khai code & art. |
+| Chi tiết nhân vật (`Dũng`, `Lan`, `Sơn`), bối cảnh `16/11/2026`, mã ngăn **`KLT-13B`** | **Thiếu trong PDF → `[Đề xuất]` đã chốt** | PDF §2 chỉ nêu tiền đề 3 dòng cho Tập 3 | Đã chốt cấu trúc 3 nhân vật địa phương (Khoa chỉ nhắc gián tiếp), mốc đêm `16/11/2026`, và mã ngăn **`KLT-13B`** làm hook duy nhất sang Tập 4; vẫn gắn nhãn `[Đề xuất]` vì chưa có trong PDF master. |
 | Nguồn đối chiếu băng `ev_phuc_tape` từ Tập 1 | **Thiếu trong PDF → `[Đề xuất]`** | Quy tắc continuity PDF §4 (không đặt 1 vật ở 2 nơi) | Dùng **bản sao phổ sóng** đính kèm trong `ev3_handoff_packet`; bản gốc vẫn nằm ở Phòng 13 (Tập 1). |
 | Mã nguồn & tài nguyên Tập 3 | **Chưa triển khai** | Trạng thái repo hiện tại | Chưa tạo `js/ep3/`, `assets/scenes/ep3/`, `test/ep3.test.mjs`; chỉ dựng hồ sơ GDD & Script trên nhánh `story/ep3-dai-khuya`. |
 
