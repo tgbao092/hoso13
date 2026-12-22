@@ -7,19 +7,19 @@
 ## 1. Premise một trang
 
 - **Thể loại:** Phiêu lưu điều tra kinh dị 2D trỏ và bấm, 100% offline, không máu me.
-- **Bối cảnh:** Thị trấn Vọng Lâm, ngày 14/11/2026 — đúng 13 năm sau đêm mất điện 13 phút (14/11/2013 → 00:13–00:26 ngày 15/11/2013). Nhà Hát Màn Đen sắp cải tạo vào tuần tới.
+- **Bối cảnh:** Thị trấn Vọng Lâm, ngày 14/11/2026 — đúng 13 năm sau đêm mất điện 13 phút (đêm 14 rạng sáng 15/11/2013: 00:13–00:26). Nhà Hát Màn Đen sắp cải tạo vào tuần tới.
 - **Hiện tượng mở đầu:** Đồng hồ sảnh dừng ở 00:13 nhưng vẫn kêu; đèn sân khấu tự bật 2 giây kèm tiếng vọng không rõ nguồn phát lại câu thoại từ buổi diễn cuối.
 - **Sự thật đã khóa (canon):**
-  - Khoa (người trông coi) dàn dựng 3 nhịp gõ khô qua loa sau rèm và dãy đèn đầu tiên để kéo bên lưu trữ tới trước đợt cải tạo. Thiết bị của Khoa **không** giải thích được tiếng vọng 00:13.
+  - Khoa (người trông coi) dàn dựng ba tiếng gõ khô, đều qua loa sau rèm và dãy đèn đầu tiên để kéo bên lưu trữ tới trước đợt cải tạo. Thiết bị của Khoa **không** giải thích được tiếng vọng 00:13.
   - Bà Hòa (giám đốc cũ) nghe giọng nói qua đường liên lạc khi nguồn đã tắt năm 2013 nên ra lệnh xây kín Phòng 13, sửa sơ đồ và ghi hồ sơ là Phúc rời thị trấn.
   - Bà Vân (diễn viên buổi diễn cuối) từng giấu chuyện vì sợ bị quy lỗi; đối chiếu lịch tập 00:10 và ảnh đội diễn giúp bà sửa lời khai (nghe Phúc gọi ~00:17, thấy Phúc qua cánh cửa lạ ~00:20; không biết tên phòng hay chuyện sau 00:26).
   - Tiếng vọng 00:13 là hiện tượng siêu nhiên tồn tại thật, không do Khoa hay nguồn điện nhà hát tạo ra.
   - Băng ghi âm và vé tàu (ghế 13, chuyến cuối Vọng Lâm → Ga Bạch Liễu, tên bị cào, dấu 13 nét gạch khắc thủ công) cho thấy Phúc **dự định** rời thị trấn, **chưa chứng minh** anh đã lên tàu.
-- **Lời giải địa phương & móc nối mùa:** Khép trọn trò dàn dựng của Khoa, việc che giấu hồ sơ của Hòa và mốc thời gian cơ bản của đêm 14/11/2013. Chỉ chuyển **một** câu hỏi lớn sang Tập 2: *Điều gì thực sự xảy ra tại Ga Bạch Liễu với vé ghế 13 của Phúc?*
+- **Lời giải địa phương & móc nối mùa:** Khép trọn trò dàn dựng của Khoa, việc che giấu hồ sơ của Hòa và mốc thời gian cơ bản của đêm 14 rạng sáng 15/11/2013. Chỉ chuyển **một** câu hỏi lớn sang Tập 2: *Điều gì thực sự xảy ra tại Ga Bạch Liễu với vé ghế 13 của Phúc?*
 
 ---
 
-## 2. Canon Timeline (đêm 14–15/11/2013 & 2026)
+## 2. Canon Timeline (đêm 14 rạng sáng 15/11/2013 & 2026)
 
 | Mốc thời gian | Sự kiện | Nguồn / Bằng chứng | Mức độ xác nhận |
 | :--- | :--- | :--- | :--- |
@@ -63,7 +63,7 @@
 | 4 | `ev_program` | Chương trình diễn | Hàng ghế 4 | Hạ màn 23:58; lời nhắc 4 tín hiệu cue | Không ghi chuyện sau 23:58 | Đêm diễn bị hủy vì sự cố loa Khoa | `ev_light_log` | Đáp án Câu đố 2 & mốc `23:58` |
 | 5 | `ev_light_log` | Nhật ký ánh sáng | Ngăn bàn cue | 00:13 mất nguồn; 00:17 cue 13 bàn số 2; 00:26 có điện | Không ghi tên người gửi cue 13 | Khoa bật cue 13 năm 2013 | `ev_power_check` | Khóa mốc `00:13`, `00:17`, `00:26` |
 | 6 | `ev_timer` | Bộ hẹn giờ | Sau bàn điều khiển | Đợt bật đèn gần đây có dùng hẹn giờ | Không giải thích tiếng vọng 00:13 | Mọi hiện tượng đều do hẹn giờ | `ev_speaker_wire`, `ev_key_log` | Mở đối chất Khoa |
-| 7 | `ev_speaker_wire` | Dây loa giấu sau rèm | Rèm trái & hộp đạo cụ | 3 nhịp gõ khô, đều, cố định hướng là dàn dựng hiện tại | Không giải thích tiếng vọng rộng không hướng | Tiếng vọng thật phát từ loa này | `ev_timer`, `ev_prop_dust` | Motif 3 nhịp & đối chất Khoa |
+| 7 | `ev_speaker_wire` | Dây loa giấu sau rèm | Rèm trái & hộp đạo cụ | Ba tiếng gõ khô, đều, cố định hướng là dàn dựng hiện tại | Không giải thích tiếng vọng lan rộng không xác định được hướng | Tiếng vọng thật phát từ loa này | `ev_timer`, `ev_prop_dust` | Motif ba tiếng gõ & đối chất Khoa |
 | 8 | `ev_key_log` | Sổ giao chìa khóa | Tủ hậu trường | Trùng ngày Khoa mượn chìa và xảy ra trò dàn dựng | Không xác nhận Khoa làm việc đêm 2013 | Khoa dựng Phòng 13 | `ev_timer`, `ev_speaker_wire` | Mở đối chất Khoa |
 | 9 | `ev_cast_photo` | Ảnh đội diễn | Phòng hóa trang | Phúc cạnh gương nứt; Vân còn ở cánh gà sau hạ màn | Không thấy khoảnh khắc Phúc vào phòng | Ảnh ghép hoặc chụp hôm khác | `ev_rehearsal_schedule`, `ev_old_plan` | Thuyết phục Vân sửa lời khai |
 | 10 | `ev_rehearsal_schedule` | Lịch tập có chữ Vân | Phòng hóa trang | Chữ ký Vân lúc 00:10 (mâu thuẫn lời khai đầu) | Không chứng minh Vân thấy bên trong phòng | Vân rời trước nửa đêm | `ev_cast_photo` | Gọi Vân đến & mở đối chất Vân |

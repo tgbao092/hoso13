@@ -103,7 +103,7 @@ export const EVIDENCE = [
     location: 'Sảnh',
     category: 'Thời gian',
     text: 'Đồng hồ treo tường dừng đúng 00:13. Lớp bụi phủ kín viền kính và không có dấu hiệu bị tháo kim hay chỉnh gần đây.',
-    proves: 'Mốc 00:13 trùng khớp thời điểm mất điện đêm 14/11/2013.',
+    proves: 'Mốc 00:13 trùng khớp thời điểm mất điện đêm 14 rạng sáng 15/11/2013.',
   },
   {
     id: 'ev_current_plan',
@@ -138,7 +138,7 @@ export const EVIDENCE = [
     name: 'Nhật ký ánh sáng',
     location: 'Ngăn bàn điều khiển',
     category: 'Kỹ thuật',
-    text: '14/11/2013. 00:13 — mất nguồn chính. 00:17 — tín hiệu cue 13 nhận từ bàn số 2 dù bàn không có nguồn. 00:26 — nguồn trở lại. Không tìm thấy người gửi tín hiệu.',
+    text: 'Đêm 14 rạng sáng 15/11/2013. 00:13 — mất nguồn chính. 00:17 — tín hiệu cue 13 nhận từ bàn số 2 dù bàn không có nguồn. 00:26 — nguồn trở lại. Không tìm thấy người gửi tín hiệu.',
     proves: 'Có tín hiệu cue 13 bất thường xuất hiện khi toàn bộ nguồn điện đã mất.',
   },
   {
@@ -156,8 +156,8 @@ export const EVIDENCE = [
     name: 'Dây loa giấu sau rèm',
     location: 'Rèm trái & hộp đạo cụ',
     category: 'Thiết bị Khoa',
-    text: 'Sợi dây điện mới màu đen giấu dọc rèm trái sân khấu, dẫn tới chiếc loa nhỏ nằm trong hộp đạo cụ hậu trường. Phát ra ba nhịp gõ khô, đều, cố định từ một hướng — khác hẳn tiếng vọng rộng không rõ nguồn lúc 00:13.',
-    proves: 'Ba nhịp gõ khô, có hướng gần đây là trò dàn dựng hiện tại của người sống; không giải thích được tiếng vọng 00:13.',
+    text: 'Sợi dây điện mới màu đen giấu dọc rèm trái sân khấu, dẫn tới chiếc loa nhỏ nằm trong hộp đạo cụ hậu trường. Phát ra ba tiếng gõ khô, đều, cố định từ một hướng — khác hẳn tiếng vọng lan rộng, không xác định được hướng lúc 00:13.',
+    proves: 'Ba tiếng gõ khô, đều, có hướng gần đây là trò dàn dựng hiện tại của người sống; không giải thích được tiếng vọng 00:13.',
   },
   {
     id: 'ev_key_log',
@@ -183,7 +183,7 @@ export const EVIDENCE = [
     name: 'Lịch tập có chữ Vân',
     location: 'Phòng hóa trang',
     category: 'Nhân chứng',
-    text: 'Tờ lịch tập đêm 14/11/2013 có chữ ký nháy của Vân bên cạnh mốc giờ 00:10 — sau thời điểm bà khai đã rời nhà hát.',
+    text: 'Tờ lịch tập đêm 14 rạng sáng 15/11/2013 có chữ ký nháy của Vân bên cạnh mốc giờ 00:10 — sau thời điểm bà khai đã rời nhà hát.',
     proves: 'Mâu thuẫn với lời khai đầu tiên của Vân rằng bà rời đi trước nửa đêm.',
   },
   {
@@ -237,7 +237,7 @@ export const EVIDENCE = [
     name: 'Ghi chú của Khoa',
     location: 'Kho hậu trường',
     category: 'Thiết bị Khoa',
-    text: 'Tôi biết tiếng gõ ba nhịp qua loa là giả. Nếu chỉ kể chuyện Phúc mất tích trước đợt cải tạo, không ai chịu mở lại hồ sơ. Tôi đã chọn lừa người bên lưu trữ để kéo họ vào đây — tôi chấp nhận chịu trách nhiệm việc đó.',
+    text: 'Tôi biết ba tiếng gõ qua loa là giả. Nếu chỉ kể chuyện Phúc mất tích trước đợt cải tạo, không ai chịu mở lại hồ sơ. Tôi đã chọn lừa người bên lưu trữ để kéo họ vào đây — tôi chấp nhận chịu trách nhiệm việc đó.',
     proves: 'Khoa có động cơ thật (sợ mất dấu vết Phúc khi cải tạo), nhưng chủ động thao túng điều tra viên và vẫn phải chịu trách nhiệm.',
   },
   {
@@ -426,7 +426,7 @@ export const DIALOGUES = {
     { speaker: 'investigator', text: '“Bạn là người gửi hồ sơ?”' },
     { speaker: 'khoa', text: '“Ừ. Tôi không muốn người ta phá nhà hát cải tạo trước khi rõ chuyện gì xảy ra ở đây.”' },
     { speaker: 'investigator', text: '“Báo cáo nói có tiếng nói lúc nửa đêm.”' },
-    { speaker: 'khoa', text: '“Đèn bật. Có tiếng vỗ tay. Rồi ai đó nói từ sau rèm. Tôi kiểm tra hệ thống nhưng không tìm được nguồn.”' },
+    { speaker: 'khoa', text: '“Đèn bật. Có ba tiếng gõ. Rồi ai đó nói từ sau rèm. Tôi kiểm tra hệ thống nhưng không tìm được nguồn.”' },
     { speaker: 'investigator', text: '“Ai còn giữ chìa khóa?”' },
     { speaker: 'khoa', text: '“Tôi. Bà Hòa có chìa khóa cũ. Còn Vân thì không muốn bước vào đây nữa.”' },
     { speaker: 'khoa', text: '“Tuần tới thợ sẽ vào đập vách. Nếu còn dấu vết nào của Phúc, chỉ vài ngày nữa sẽ bị chôn vùi cùng bức tường. Tôi không muốn hồ sơ đó biến mất lần nữa.”' },
@@ -435,7 +435,7 @@ export const DIALOGUES = {
   ],
   khoa_confront: [
     { speaker: 'investigator', text: '“Dây loa mới sau rèm, bộ hẹn giờ sau bàn điều khiển và sổ mượn chìa khóa đều dẫn tới bạn.”' },
-    { speaker: 'khoa', text: '“Tôi dựng ba nhịp gõ. Tôi bật dãy đèn đầu tiên.”' },
+    { speaker: 'khoa', text: '“Tôi dựng ba tiếng gõ. Tôi bật dãy đèn đầu tiên.”' },
     { speaker: 'khoa', text: '“Tôi sợ tuần tới người ta phá tường, nên muốn ép bên lưu trữ cử người tới. Nếu chỉ nộp báo cáo suông, họ sẽ gạt đi như mọi lần.”' },
     { speaker: 'investigator', text: '“Mục tiêu đó không xóa được việc bạn tự dàn dựng và đánh lạc hướng điều tra viên. Tôi sẽ ghi rõ phần này vào hồ sơ.”' },
     { speaker: 'khoa', text: '“Tôi nhận phần đó. Nhưng còn giọng nói lúc 00:13… tôi đã rút nguồn loa và ngắt điện bàn điều khiển. Đèn vẫn tự bật, còn tiếng vọng không có hướng cố định như cái loa của tôi.”' },
@@ -443,7 +443,7 @@ export const DIALOGUES = {
     { speaker: 'khoa', text: '“Được. Hòa từng khiến cả thị trấn tin Phúc tự bỏ đi — nhưng đừng tin tôi suông, cứ đối chiếu bằng vật chứng.”' },
   ],
   hoa_first: [
-    { speaker: 'investigator', text: '“Bà là giám đốc nhà hát vào đêm mất điện 14/11/2013?”' },
+    { speaker: 'investigator', text: '“Bà là giám đốc nhà hát vào đêm 14 rạng sáng 15/11/2013?”' },
     { speaker: 'hoa', text: '“Tôi quản lý cả tòa nhà. Đêm đó không có gì ngoài sự cố điện kéo dài 13 phút.”' },
     { speaker: 'investigator', text: '“Trong cùng đêm đó có một quản lý sân khấu mất tích.”' },
     { speaker: 'hoa', text: '“Phúc rời thị trấn. Đó là điều hồ sơ ghi lại và mọi người đều biết.”' },
@@ -524,9 +524,9 @@ export const HINTS = {
     ],
   },
   speaker_trace: {
-    title: 'Câu đố 3 — Phân biệt tiếng gõ thật và tiếng loa',
+    title: 'Câu đố 3 — Phân biệt tiếng gõ giả và tiếng vọng thật',
     levels: [
-      'So sánh nhịp gõ ba tiếng đều đặn từ một phía với tiếng vọng không rõ nguồn.',
+      'So sánh ba tiếng gõ khô, đều đặn từ một phía với tiếng vọng lan rộng không xác định được hướng.',
       'Kiểm tra lần lượt sân khấu, loa tường, dây điện sau rèm trái và hộp đạo cụ ở hậu trường.',
       'Thu đủ dây loa, bộ hẹn giờ và sổ giao chìa khóa, rồi đối chất Khoa ở sảnh hoặc phòng điều khiển.',
     ],

@@ -7,7 +7,7 @@
 
 ## Mở đầu (`INTRO_TEXT`)
 
-- **Phụ đề âm:** `[rèm sân khấu kéo chậm • tiếng vỗ tay vọng lại từ xa]`
+- **Phụ đề âm:** `[rèm sân khấu kéo chậm • ba tiếng gõ vọng lại từ xa]`
 - **Lời dẫn:** “Vọng Lâm, 14/11/2026. Nhà hát Màn Đen sắp được cải tạo. Hồ sơ của nó chưa từng được khép lại.”
 
 ---
@@ -19,7 +19,7 @@
 - **Điều tra viên:** “Bạn là người gửi hồ sơ?”
 - **Khoa:** “Ừ. Tôi không muốn người ta phá nhà hát cải tạo trước khi rõ chuyện gì xảy ra ở đây.”
 - **Điều tra viên:** “Báo cáo nói có tiếng nói lúc nửa đêm.”
-- **Khoa:** “Đèn bật. Có tiếng vỗ tay. Rồi ai đó nói từ sau rèm. Tôi kiểm tra hệ thống nhưng không tìm được nguồn.”
+- **Khoa:** “Đèn bật. Có ba tiếng gõ. Rồi ai đó nói từ sau rèm. Tôi kiểm tra hệ thống nhưng không tìm được nguồn.”
 - **Điều tra viên:** “Ai còn giữ chìa khóa?”
 - **Khoa:** “Tôi. Bà Hòa có chìa khóa cũ. Còn Vân thì không muốn bước vào đây nữa.”
 - **Khoa:** “Tuần tới thợ sẽ vào đập vách. Nếu còn dấu vết nào của Phúc, chỉ vài ngày nữa sẽ bị chôn vùi cùng bức tường. Tôi không muốn hồ sơ đó biến mất lần nữa.”
@@ -30,17 +30,17 @@
 
 ### Phụ đề âm thanh Chương 1
 - **Đồng hồ sảnh:** `[âm thanh đồng hồ]` “Đồng hồ kêu một tiếng khô khốc dù kim không hề nhúc nhích.”
-- **Sân khấu (tiếng vọng đầu):** `[tiếng vọng không rõ nguồn]` “Ba nhịp vỗ tay ngắt quãng — ‘Cảnh cuối… bắt đầu.’”
-  - *Ghi chú `note_first_echo` (`Chưa biết`):* Âm thanh rộng, không định hướng, khác hẳn loa sảnh. Đèn sân khấu tự sáng hai giây dù không thấy người điều khiển — chưa rõ nguồn.
-- **Rèm trái & dây loa:** `[loa sau rèm]` “Ba nhịp gõ đều nhau phát cố định từ phía rèm trái.”
-  - *Ghi chú `note_speaker_wire` (`Đã xác nhận`):* Dây loa mới sau rèm trái phát 3 nhịp gõ khô, đều, cố định một hướng. Xác nhận có trò dàn dựng hiện tại — không giải thích được tiếng vọng 00:13.
+- **Sân khấu (tiếng vọng đầu):** `[tiếng vọng không rõ nguồn]` “Ba tiếng gõ vang rộng, không xác định được hướng — ‘Cảnh cuối… bắt đầu.’”
+  - *Ghi chú `note_first_echo` (`Chưa biết`):* Ba tiếng gõ lan rộng, không xác định được hướng, khác hẳn loa sảnh. Đèn sân khấu tự sáng hai giây dù không thấy người điều khiển — chưa rõ nguồn.
+- **Rèm trái & dây loa:** `[loa sau rèm]` “Ba tiếng gõ khô, đều nhau phát cố định từ phía rèm trái.”
+  - *Ghi chú `note_speaker_wire` (`Đã xác nhận`):* Dây loa mới sau rèm trái phát ba tiếng gõ khô, đều, cố định một hướng. Xác nhận có trò dàn dựng hiện tại — không giải thích được tiếng vọng 00:13.
 
 ---
 
 ## Chương 2 — Lời khai không khớp
 
 ### `hoa_first` — Gặp bà Hòa tại Văn phòng (lần đầu)
-- **Điều tra viên:** “Bà là giám đốc nhà hát vào đêm mất điện 14/11/2013?”
+- **Điều tra viên:** “Bà là giám đốc nhà hát vào đêm 14 rạng sáng 15/11/2013?”
 - **Hòa:** “Tôi quản lý cả tòa nhà. Đêm đó không có gì ngoài sự cố điện kéo dài 13 phút.”
 - **Điều tra viên:** “Trong cùng đêm đó có một quản lý sân khấu mất tích.”
 - **Hòa:** “Phúc rời thị trấn. Đó là điều hồ sơ ghi lại và mọi người đều biết.”
@@ -86,7 +86,7 @@
 
 ### `khoa_confront` — Đối chất Khoa (điều kiện: `ev_speaker_wire`, `ev_timer`, `ev_key_log`)
 - **Điều tra viên:** “Dây loa mới sau rèm, bộ hẹn giờ sau bàn điều khiển và sổ mượn chìa khóa đều dẫn tới bạn.”
-- **Khoa:** “Tôi dựng ba nhịp gõ. Tôi bật dãy đèn đầu tiên.”
+- **Khoa:** “Tôi dựng ba tiếng gõ. Tôi bật dãy đèn đầu tiên.”
 - **Khoa:** “Tôi sợ tuần tới người ta phá tường, nên muốn ép bên lưu trữ cử người tới. Nếu chỉ nộp báo cáo suông, họ sẽ gạt đi như mọi lần.”
 - **Điều tra viên:** “Mục tiêu đó không xóa được việc bạn tự dàn dựng và đánh lạc hướng điều tra viên. Tôi sẽ ghi rõ phần này vào hồ sơ.”
 - **Khoa:** “Tôi nhận phần đó. Nhưng còn giọng nói lúc 00:13… tôi đã rút nguồn loa và ngắt điện bàn điều khiển. Đèn vẫn tự bật, còn tiếng vọng không có hướng cố định như cái loa của tôi.”

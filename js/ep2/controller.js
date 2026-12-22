@@ -31,6 +31,7 @@ import {
   getEp2SceneLockHint,
   isEp2SceneUnlocked,
   serializeEp2State,
+  syncEp2InteriorUnlock,
   upsertNote,
 } from './state.js';
 import {
@@ -68,6 +69,18 @@ export function createEp2Controller(host) {
     return item;
   }
 
+  function tryUnlockInterior() {
+    const state = getState();
+    if (!syncEp2InteriorUnlock(state)) return false;
+    const prevAutoSaveChapter = state.lastAutoSaveChapter;
+    host.maybeAutoSaveChapter();
+    if (state.lastAutoSaveChapter === prevAutoSaveChapter) {
+      host.saveGame(false);
+    }
+    host.showToast('Đã mở Phòng trực ga & Trạm gác ghi.');
+    return true;
+  }
+
   function handleLinhClick() {
     const state = getState();
     const f = state.flags;
@@ -83,10 +96,22 @@ export function createEp2Controller(host) {
           'testimony'
         );
         addTestimony(state, 'test_linh_1', 'Linh', 'Khai không ai đụng vào cột đèn tín hiệu S-2; đổ cho chập điện hoặc chuyện năm 2013.');
-        host.showLine('linh', '“Bảng lịch chạy nằm ngay cạnh mái che sân ga. Kiểm tra xong tôi sẽ mở cửa Phòng trực và Trạm gác ghi.”', [
-          { label: 'Sang Quầy vé phòng chờ', cls: 'btn-sm btn-primary', onClick: () => host.navigate('waiting_room') },
-        ]);
-        host.saveGame(false);
+        const unlockedNow = tryUnlockInterior();
+        if (unlockedNow) {
+          host.showLine(
+            'linh',
+            '“Bạn đã kiểm tra bảng lịch chạy rồi — tôi mở cửa hành lang Phòng trực ga và Trạm gác ghi ngay bây giờ.”',
+            [
+              { label: 'Vào Phòng trực ga', cls: 'btn-sm btn-primary', onClick: () => host.navigate('station_office') },
+              { label: 'Sang Quầy vé phòng chờ', cls: 'btn-sm', onClick: () => host.navigate('waiting_room') },
+            ]
+          );
+        } else {
+          host.showLine('linh', '“Bảng lịch chạy nằm ngay cạnh mái che sân ga. Kiểm tra xong tôi sẽ mở cửa Phòng trực và Trạm gác ghi.”', [
+            { label: 'Sang Quầy vé phòng chờ', cls: 'btn-sm btn-primary', onClick: () => host.navigate('waiting_room') },
+          ]);
+          host.saveGame(false);
+        }
         host.renderScene();
       });
       return;
@@ -148,7 +173,7 @@ export function createEp2Controller(host) {
     if (!f.talked_to_tung) {
       host.playDialogue(EP2_DIALOGUES.tung_first, () => {
         f.talked_to_tung = true;
-        addTestimony(state, 'test_tung_1', 'Tùng', 'Khai đêm 14/11/2013 chỉ mất điện thoáng qua rồi tàu chạy bình thường, không nhớ gì về vé ghế 13.');
+        addTestimony(state, 'test_tung_1', 'Tùng', 'Khai đêm 14 rạng sáng 15/11/2013 chỉ mất điện thoáng qua rồi tàu chạy bình thường, không nhớ gì về vé ghế 13.');
         host.saveGame(false);
         host.renderScene();
       });
@@ -162,7 +187,7 @@ export function createEp2Controller(host) {
           state,
           'test_tung_1',
           'Tùng',
-          'Xác nhận vé ghế 13 chưa từng qua kìm bấm BL-02. Đêm 15/11/2013: lúc 00:13 nghe tiếng phanh tàu trên ray số 2 trống; 00:52 tàu thật vào ray số 1 chỉ thu 12 cuống vé. Không biết tên dòng #13.',
+          'Xác nhận vé ghế 13 chưa từng qua kìm bấm BL-02. Đêm 14 rạng sáng 15/11/2013: lúc 00:13 nghe tiếng phanh tàu trên ray số 2 trống; 00:52 tàu thật vào ray số 1 chỉ thu 12 cuống vé. Không biết tên dòng #13.',
           true
         );
         upsertNote(
@@ -207,7 +232,7 @@ export function createEp2Controller(host) {
     if (!f.talked_to_minh) {
       host.playDialogue(EP2_DIALOGUES.minh_first, () => {
         f.talked_to_minh = true;
-        addTestimony(state, 'test_minh_1', 'Minh', 'Khẳng định sổ sách đêm 14/11/2013 khớp đủ 12 hành khách và 12 cuống vé.');
+        addTestimony(state, 'test_minh_1', 'Minh', 'Khẳng định sổ sách đêm 14 rạng sáng 15/11/2013 khớp đủ 12 hành khách và 12 cuống vé.');
         host.saveGame(false);
         host.renderScene();
       });
@@ -402,13 +427,13 @@ export function createEp2Controller(host) {
             done: f.inspected_timetable,
             onClick: () => {
               f.inspected_timetable = true;
-              collectEvidence('ev2_timetable');
-              if (f.talked_to_linh && !f.unlocked_interior) {
-                f.unlocked_interior = true;
-                addNote(state, 'note2_unlock', 'Đã kiểm tra lịch chạy bất thường — lối vào Phòng trực ga và Trạm gác ghi đã mở.', 'Tiến trình');
-                host.showToast('Đã mở Phòng trực ga & Trạm gác ghi.');
-                host.maybeAutoSaveChapter();
+              const addedEvidence = addEp2Evidence(state, 'ev2_timetable');
+              const unlockedNow = tryUnlockInterior();
+              if (addedEvidence && !unlockedNow) {
+                host.showToast(`Đã lưu vật chứng: ${EP2_EVIDENCE_BY_ID.ev2_timetable.name}`);
+                host.saveGame(false);
               }
+              host.updateHud();
               host.showLine('investigator', 'Lịch 2026 không có lệnh dừng khách tại Bạch Liễu. Việc chuyến tàu đêm dừng ở đây là hoàn toàn ngoài lịch.');
               host.renderScene();
             },
@@ -448,7 +473,7 @@ export function createEp2Controller(host) {
             done: f.solved_ticket_audit,
             onClick: () => {
               collectEvidence('ev2_punch_register');
-              addNote(state, 'note2_punch', 'Kìm BL-02 cắt lỗ tam giác khuyết lệch 2 mm. Mọi vé qua cổng đêm 14/11/2013 đều bấm cùng mẫu.', 'Soát vé');
+              addNote(state, 'note2_punch', 'Kìm BL-02 cắt lỗ tam giác khuyết lệch 2 mm. Mọi vé qua cổng đêm 14 rạng sáng 15/11/2013 đều bấm cùng mẫu.', 'Soát vé');
               if (!has('ev2_phuc_ticket_ref')) {
                 host.showLine('investigator', 'Đây là kìm bấm BL-02. Hãy lấy ảnh vé ghế 13 trong Cặp hồ sơ bàn giao ở Sân ga để đối chiếu.');
                 host.renderScene();

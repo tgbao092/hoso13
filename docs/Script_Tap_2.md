@@ -50,7 +50,7 @@
 
 ### `minh_first` — Gặp ông Minh tại Phòng trực ga (lần đầu)
 - **Điều tra viên:** “Ông Minh, ông phụ trách Ga Bạch Liễu cả năm 2013 lẫn hiện tại?”
-- **Minh:** “Tôi giữ sổ sách đúng quy định. Đêm 14/11/2013 có đúng 12 hành khách, khớp đủ 12 cuống vé.”
+- **Minh:** “Tôi giữ sổ sách đúng quy định. Đêm 14 rạng sáng 15/11/2013 có đúng 12 hành khách, khớp đủ 12 cuống vé.”
 - **Điều tra viên:** “Vậy sao có dấu hiệu thiếu người trên chuyến cuối?”
 - **Minh:** “Nếu điều tra viên định đổ chuyện ga sắp tháo dỡ cho sai phạm cũ thì không có bằng chứng đâu.”
 - *Hệ quả:* `talked_to_minh = true`, lời khai ban đầu của ông Minh (`test_minh_1`).

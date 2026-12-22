@@ -28,7 +28,9 @@ import {
   canSubmitEp2FinalDeduction,
   createEp2InitialState,
   deserializeEp2State,
+  getEp2ActiveHintContext,
   getEp2CurrentChapter,
+  getEp2SceneLockHint,
   isEp2SceneUnlocked,
   serializeEp2State,
   validateEp2DeductionGroups,
@@ -322,4 +324,161 @@ test('ep2 controller exposes introBtn and required host config keys', async () =
   assert.ok(typeof ep2.introText === 'string' && ep2.introText.length > 0);
   assert.equal(ep2.totalEvidence, 16);
   assert.equal(ep2.sceneOrder.length, 5);
+});
+
+async function createEp2Harness() {
+  const { createEp2Controller } = await import('../js/ep2/controller.js');
+  const state = createEp2InitialState();
+  const toasts = [];
+  const lines = [];
+  const saves = [];
+  let renders = 0;
+
+  const host = {
+    getState: () => state,
+    playDialogue: (_dialog, onDone) => onDone?.(),
+    showLine: (speaker, text, actions = []) => lines.push({ speaker, text, actions }),
+    showToast: (msg) => toasts.push(msg),
+    showSubtitle: () => {},
+    saveGame: () => saves.push({ chapter: getEp2CurrentChapter(state), evidence: state.evidence.length, notes: state.notes.length }),
+    maybeAutoSaveChapter: () => {
+      const ch = getEp2CurrentChapter(state);
+      if (ch > state.lastAutoSaveChapter) {
+        state.lastAutoSaveChapter = ch;
+        host.saveGame(false);
+        toasts.push(`Đã tự lưu — bước sang Chương ${ch}.`);
+      }
+    },
+    updateHud: () => {},
+    renderScene: () => { renders += 1; },
+    navigate: (sceneId) => { state.scene = sceneId; },
+    audio: { playClockChime: () => {}, playSwitchLever: () => {}, playTrainBrake: () => {}, playRadioStatic: () => {}, playRealEcho: () => {}, muteAmbientForEcho: () => {} },
+    triggerFlash: () => {},
+    triggerShake: () => {},
+    openModal: () => {},
+    closeModal: () => {},
+    setScreen: () => {},
+    startEchoTimer: () => {},
+    stopEchoTimer: () => {},
+  };
+
+  const ep2 = createEp2Controller(host);
+  const clickHotspot = (id) => {
+    const hp = ep2.getHotspots(state.scene).find((item) => item.id === id);
+    assert.ok(hp, `Hotspot not found: ${id}`);
+    hp.onClick();
+  };
+
+  return { state, ep2, toasts, lines, saves, getRenders: () => renders, clickHotspot };
+}
+
+test('regression: ep2 room unlock works in both orders without duplicates and updates hints', async () => {
+  // Order 1: Linh -> Timetable
+  const h1 = await createEp2Harness();
+  assert.equal(isEp2SceneUnlocked(h1.state, 'station_office'), false);
+  assert.equal(isEp2SceneUnlocked(h1.state, 'signal_box'), false);
+  assert.match(getEp2SceneLockHint(h1.state, 'station_office'), /nói chuyện với Linh/);
+  assert.match(getEp2SceneLockHint(h1.state, 'station_office'), /kiểm tra bảng lịch chạy/);
+
+  h1.clickHotspot('ep2_linh');
+  assert.equal(h1.state.flags.talked_to_linh, true);
+  assert.equal(isEp2SceneUnlocked(h1.state, 'station_office'), false);
+  assert.equal(isEp2SceneUnlocked(h1.state, 'signal_box'), false);
+  assert.doesNotMatch(getEp2SceneLockHint(h1.state, 'station_office'), /nói chuyện với Linh/);
+  assert.match(getEp2SceneLockHint(h1.state, 'station_office'), /kiểm tra bảng lịch chạy/);
+
+  const savesBeforeUnlock1 = h1.saves.length;
+  h1.clickHotspot('ep2_timetable');
+  assert.equal(h1.state.flags.inspected_timetable, true);
+  assert.equal(h1.state.flags.unlocked_interior, true);
+  assert.equal(isEp2SceneUnlocked(h1.state, 'station_office'), true);
+  assert.equal(isEp2SceneUnlocked(h1.state, 'signal_box'), true);
+  assert.equal(getEp2SceneLockHint(h1.state, 'station_office'), '');
+  assert.equal(getEp2SceneLockHint(h1.state, 'signal_box'), '');
+  assert.equal(getEp2CurrentChapter(h1.state), 2);
+  assert.equal(h1.state.evidence.filter((id) => id === 'ev2_timetable').length, 1);
+  assert.equal(h1.state.notes.filter((n) => n.id === 'note2_unlock').length, 1);
+  assert.equal(h1.toasts.filter((t) => t === 'Đã mở Phòng trực ga & Trạm gác ghi.').length, 1);
+  assert.equal(h1.saves.length - savesBeforeUnlock1, 1);
+
+  // Order 2: Timetable -> repeat Timetable -> Linh -> repeat Timetable
+  const h2 = await createEp2Harness();
+  h2.clickHotspot('ep2_timetable');
+  assert.equal(h2.state.flags.inspected_timetable, true);
+  assert.equal(h2.state.evidence.filter((id) => id === 'ev2_timetable').length, 1);
+  assert.equal(isEp2SceneUnlocked(h2.state, 'station_office'), false);
+  assert.equal(isEp2SceneUnlocked(h2.state, 'signal_box'), false);
+  assert.match(getEp2SceneLockHint(h2.state, 'station_office'), /nói chuyện với Linh/);
+  assert.doesNotMatch(getEp2SceneLockHint(h2.state, 'station_office'), /kiểm tra bảng lịch chạy/);
+
+  const savesBeforeRepeat1 = h2.saves.length;
+  const toastsBeforeRepeat1 = h2.toasts.length;
+  h2.clickHotspot('ep2_timetable');
+  assert.equal(h2.state.evidence.filter((id) => id === 'ev2_timetable').length, 1);
+  assert.equal(h2.state.notes.length, 0);
+  assert.equal(h2.saves.length, savesBeforeRepeat1);
+  assert.equal(h2.toasts.length, toastsBeforeRepeat1);
+
+  const savesBeforeUnlock2 = h2.saves.length;
+  h2.clickHotspot('ep2_linh');
+  assert.equal(h2.state.flags.talked_to_linh, true);
+  assert.equal(h2.state.flags.unlocked_interior, true);
+  assert.equal(isEp2SceneUnlocked(h2.state, 'station_office'), true);
+  assert.equal(isEp2SceneUnlocked(h2.state, 'signal_box'), true);
+  assert.equal(getEp2SceneLockHint(h2.state, 'station_office'), '');
+  assert.equal(getEp2SceneLockHint(h2.state, 'signal_box'), '');
+  assert.equal(getEp2CurrentChapter(h2.state), 2);
+  assert.equal(getEp2ActiveHintContext(h2.state), 'ticket_audit');
+  assert.equal(h2.state.notes.filter((n) => n.id === 'note2_unlock').length, 1);
+  assert.equal(h2.toasts.filter((t) => t === 'Đã mở Phòng trực ga & Trạm gác ghi.').length, 1);
+  assert.equal(h2.saves.length - savesBeforeUnlock2, 1);
+
+  // Repeat Timetable after unlock must not duplicate evidence, notes, toasts, or saves
+  const savesAfterUnlock2 = h2.saves.length;
+  h2.clickHotspot('ep2_timetable');
+  assert.equal(h2.state.evidence.filter((id) => id === 'ev2_timetable').length, 1);
+  assert.equal(h2.state.notes.filter((n) => n.id === 'note2_unlock').length, 1);
+  assert.equal(h2.toasts.filter((t) => t === 'Đã mở Phòng trực ga & Trạm gác ghi.').length, 1);
+  assert.equal(h2.saves.length, savesAfterUnlock2);
+});
+
+test('regression: ep2 chapter 3 guard and legacy save compatibility', () => {
+  // Cannot show chapter 3 while interior rooms remain locked
+  const locked = createEp2InitialState();
+  locked.flags.solved_ticket_audit = true;
+  locked.flags.confronted_tung = true;
+  assert.equal(getEp2CurrentChapter(locked), 1);
+
+  // Pre-fix save with both flags true heals unlocked_interior automatically
+  const preFix = createEp2InitialState();
+  preFix.flags.talked_to_linh = true;
+  preFix.flags.inspected_timetable = true;
+  preFix.flags.unlocked_interior = false;
+  const healed = deserializeEp2State(serializeEp2State(preFix));
+  assert.equal(healed.flags.unlocked_interior, true);
+  assert.equal(isEp2SceneUnlocked(healed, 'station_office'), true);
+  assert.equal(isEp2SceneUnlocked(healed, 'signal_box'), true);
+  assert.equal(getEp2SceneLockHint(healed, 'station_office'), '');
+  assert.equal(healed.notes.filter((n) => n.id === 'note2_unlock').length, 1);
+
+  // Healing again must not duplicate note2_unlock
+  const healedAgain = deserializeEp2State(serializeEp2State(healed));
+  assert.equal(healedAgain.notes.filter((n) => n.id === 'note2_unlock').length, 1);
+
+  // Save with only one condition stays locked
+  const partial = createEp2InitialState();
+  partial.flags.inspected_timetable = true;
+  const restoredPartial = deserializeEp2State(serializeEp2State(partial));
+  assert.equal(restoredPartial.flags.unlocked_interior, false);
+  assert.equal(isEp2SceneUnlocked(restoredPartial, 'station_office'), false);
+});
+
+test('regression: ep2 overnight date phrasing standardized to đêm 14 rạng sáng 15/11/2013', () => {
+  const combined = [
+    ...EP2_EVIDENCE.map((ev) => `${ev.name} ${ev.text}`),
+    ...Object.values(EP2_DIALOGUES).flat().map((line) => line.text),
+  ].join('\n');
+  assert.match(combined, /đêm 14 rạng sáng 15\/11\/2013/i);
+  assert.doesNotMatch(combined, /đêm 15\/11\/2013/i);
+  assert.doesNotMatch(combined, /đêm 14–15\/11\/2013/i);
 });

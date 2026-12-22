@@ -53,18 +53,37 @@ export function addEp2Evidence(state, id) {
   return true;
 }
 
+export function canUnlockEp2Interior(state) {
+  return Boolean(state?.flags?.talked_to_linh && state?.flags?.inspected_timetable);
+}
+
+export function syncEp2InteriorUnlock(state) {
+  if (!state?.flags || state.flags.unlocked_interior || !canUnlockEp2Interior(state)) {
+    return false;
+  }
+  state.flags.unlocked_interior = true;
+  addNote(
+    state,
+    'note2_unlock',
+    'Đã nói chuyện với Linh và kiểm tra lịch chạy bất thường — lối vào Phòng trực ga và Trạm gác ghi đã mở.',
+    'Tiến trình'
+  );
+  return true;
+}
+
 export function getEp2CurrentChapter(state) {
   const f = state.flags;
+  const interiorOpen = Boolean(f.unlocked_interior || canUnlockEp2Interior(state));
   if (f.found_radio_slip || f.solved_radio_tuning || f.solved_timeline || f.submitted_final_deduction) {
     return 5;
   }
   if (f.confronted_minh || f.opened_echo_car || f.entered_echo_car) {
     return 4;
   }
-  if (f.solved_ticket_audit && f.confronted_tung) {
+  if (interiorOpen && f.solved_ticket_audit && f.confronted_tung) {
     return 3;
   }
-  if (f.unlocked_interior) {
+  if (interiorOpen) {
     return 2;
   }
   return 1;
@@ -78,7 +97,7 @@ export function isEp2SceneUnlocked(state, sceneId) {
       return true;
     case 'station_office':
     case 'signal_box':
-      return Boolean(f.unlocked_interior);
+      return Boolean(f.unlocked_interior || canUnlockEp2Interior(state));
     case 'echo_car':
       return Boolean(f.opened_echo_car || f.entered_echo_car);
     default:
@@ -106,7 +125,10 @@ export function getEp2SceneLockHint(state, sceneId) {
   if (sceneId === 'echo_car') {
     return `Cần: ${getEp2EchoCarMissingSteps(state).join('; ')}.`;
   }
-  return 'Nói chuyện với Linh và kiểm tra bảng lịch chạy ở Sân ga trước khi vào khu trực.';
+  const missing = [];
+  if (!state.flags.talked_to_linh) missing.push('nói chuyện với Linh');
+  if (!state.flags.inspected_timetable) missing.push('kiểm tra bảng lịch chạy');
+  return `Cần ${missing.join(' và ')} ở Sân ga trước khi vào khu trực.`;
 }
 
 export function canConfrontTung(state) {
@@ -140,7 +162,7 @@ export function getEp2ActiveHintContext(state) {
   if (state.scene === 'echo_car' && (!f.found_dead_radio || !f.found_radio_slip)) {
     return 'echo_car';
   }
-  if (!f.unlocked_interior) return 'chapter1';
+  if (!f.unlocked_interior && !canUnlockEp2Interior(state)) return 'chapter1';
   if (!f.solved_ticket_audit) return 'ticket_audit';
   if (!f.confronted_linh) return 'linh_trace';
   if (!f.solved_signal_circuit || !f.inspected_signal_log_2013) return 'signal_circuit';
@@ -338,7 +360,7 @@ export function deserializeEp2State(raw) {
       return null;
     }
     const base = createEp2InitialState();
-    return {
+    const restored = {
       ...base,
       ...parsed,
       episode: 'ep2',
@@ -382,6 +404,8 @@ export function deserializeEp2State(raw) {
       echoTimerSec: 45,
       echoBeat: 1,
     };
+    syncEp2InteriorUnlock(restored);
+    return restored;
   } catch {
     return null;
   }
