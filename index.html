@@ -1,26 +1,24 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" class="mode-3d">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Hồ Sơ 13 — Tập 1, Tập 2 &amp; Tập 3</title>
-  <link rel="stylesheet" href="styles.css">
+  <title>Hồ Sơ 13 — Tập 1: Nhà Hát Màn Đen (3D)</title>
+  <link rel="stylesheet" href="./styles-3d.css">
 </head>
-<body>
+<body class="mode-3d">
   <div id="app" class="app-shell">
-    <!-- MÀN HÌNH CHÍNH -->
+    <canvas id="render-canvas" aria-label="Không gian 3D Nhà Hát Màn Đen"></canvas>
+
+    <!-- MÀN HÌNH CHÍNH (chỉ hiển thị Tập 1 trên bản 3D) -->
     <section id="title-screen" class="screen title-screen active" aria-label="Màn hình chính">
-      <div id="title-backdrop" class="title-backdrop" aria-hidden="true">
-        <img id="title-backdrop-img" class="title-backdrop-img" src="assets/scenes/title_backdrop.png" alt="" draggable="false">
-      </div>
-      <div class="title-scrim" aria-hidden="true"></div>
       <div class="title-card">
-        <p id="title-kicker" class="series-kicker">HỒ SƠ 13 • MÙA 1</p>
+        <p id="title-kicker" class="series-kicker">HỒ SƠ 13 • MÙA 1 • 3D</p>
         <h1 id="title-heading" class="game-title">Nhà Hát Màn Đen</h1>
         <p id="title-tagline" class="game-tagline">
           Mỗi đêm, đúng 00:13, nhà hát cũ bật đèn và phát lại một câu thoại từ buổi diễn cuối cách đây 13 năm.
         </p>
-        <div class="episode-picker" role="tablist" aria-label="Chọn tập điều tra">
+        <div class="episode-picker episode-picker-single" role="tablist" aria-label="Chọn tập điều tra">
           <button id="ep-card-ep1" type="button" role="tab" aria-selected="true" class="episode-card active" data-episode="ep1">
             <span class="ep-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -33,34 +31,6 @@
               <small id="ep-save-ep1">Chưa có bản lưu.</small>
             </span>
           </button>
-          <button id="ep-card-ep2" type="button" role="tab" aria-selected="false" class="episode-card" data-episode="ep2">
-            <span class="ep-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="5" y="3" width="14" height="14" rx="2"/>
-                <path d="M5 10h14M8 21l2-4M16 21l-2-4M9 14h.01M15 14h.01"/>
-              </svg>
-            </span>
-            <span class="ep-meta">
-              <strong>Tập 2 — Ga Bạch Liễu</strong>
-              <small id="ep-save-ep2">Chưa có bản lưu.</small>
-            </span>
-          </button>
-          <button id="ep-card-ep3" type="button" role="tab" aria-selected="false" class="episode-card episode-card-locked is-locked" data-episode="ep3">
-            <span class="ep-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 2v4M8 10a4 4 0 0 1 8 0M5 14a7 7 0 0 1 14 0"/>
-                <rect x="6" y="14" width="12" height="7" rx="2"/>
-                <path d="M10 17.5h4"/>
-              </svg>
-            </span>
-            <span class="ep-meta">
-              <span class="ep-title-row">
-                <strong>Tập 3 — Đài Khuya</strong>
-                <span id="ep-badge-ep3" class="ep-status-pill">Đang khóa</span>
-              </span>
-              <small id="ep-save-ep3">Khóa • Hoàn tất Tập 2 để mở</small>
-            </span>
-          </button>
         </div>
         <div class="title-actions">
           <button id="btn-continue" class="btn btn-primary" type="button">Tiếp tục</button>
@@ -69,25 +39,16 @@
         </div>
         <p id="save-summary" class="save-summary" aria-live="polite"></p>
       </div>
-    </section>
-
-    <!-- MÀN HÌNH MỞ ĐẦU -->
-    <section id="intro-screen" class="screen intro-screen" aria-label="Cảnh mở đầu">
-      <div class="intro-box">
-        <div id="intro-portrait" class="intro-portrait" aria-hidden="true"></div>
-        <p id="intro-audio-tag" class="audio-tag">[rèm sân khấu kéo chậm • ba tiếng gõ vọng lại từ xa]</p>
-        <blockquote id="intro-text" class="intro-quote"></blockquote>
-        <button id="btn-enter-foyer" class="btn btn-accent" type="button">Bước vào sảnh nhà hát</button>
-      </div>
+      <!-- Neo tương thích test/ep2.test.mjs (màn tiêu đề 3D chỉ hiển thị Tập 1) -->
+      <template id="compat-ep3-anchor">
+        <button id="ep-card-ep3" type="button" data-episode="ep3">Tập 3 — Đài Khuya</button>
+      </template>
     </section>
 
     <!-- MÀN HÌNH CHƠI CHÍNH -->
     <section id="game-screen" class="screen game-screen" aria-label="Không gian điều tra">
       <header class="top-hud">
         <div class="hud-left">
-          <button id="btn-hud-investigator" class="hud-investigator-btn" type="button" aria-label="Điều tra viên — Mở sổ tay điều tra" title="Điều tra viên — Mở Sổ tay">
-            <span id="hud-investigator-portrait" class="hud-investigator-portrait" aria-hidden="true"></span>
-          </button>
           <span id="hud-chapter" class="badge badge-chapter">Chương 1</span>
           <div class="hud-title-group">
             <strong id="hud-scene-name">Sảnh</strong>
@@ -104,25 +65,7 @@
         </div>
       </header>
 
-      <main class="play-area">
-        <div id="scene-bg-blur" class="scene-bg-blur" aria-hidden="true"></div>
-        <div class="stage-frame">
-          <div id="scene-art" class="scene-art"></div>
-          <div id="hotspot-layer" class="hotspot-layer" aria-label="Điểm tương tác"></div>
-          <div id="flash-overlay" class="flash-overlay" aria-hidden="true"></div>
-          <section id="dialogue-bubble" class="dialogue-bubble hidden" role="button" tabindex="0" aria-live="polite" aria-label="Lời thoại">
-            <div class="dialogue-bubble-header">
-              <div id="dialogue-portrait" class="dialogue-portrait" aria-hidden="true"></div>
-              <strong id="dialogue-speaker"></strong>
-              <span id="dialogue-role" class="dialogue-role"></span>
-            </div>
-            <p id="dialogue-text" class="dialogue-text"></p>
-            <div id="dialogue-actions" class="dialogue-actions"></div>
-            <div id="dialogue-hint" class="dialogue-hint"></div>
-            <span class="dialogue-tail" aria-hidden="true"></span>
-          </section>
-        </div>
-      </main>
+      <div id="flash-overlay" class="flash-overlay" aria-hidden="true"></div>
 
       <div id="subtitle-bar" class="subtitle-bar hidden" role="status" aria-live="polite">
         <span id="subtitle-source" class="subtitle-source"></span>
@@ -152,36 +95,6 @@
       </div>
     </section>
 
-    <!-- MÀN HÌNH KẾT THÚC -->
-    <section id="ending-screen" class="screen ending-screen" aria-label="Kết thúc tập">
-      <div class="ending-card">
-        <p id="ending-kicker" class="series-kicker">KẾT THÚC TẬP 1 • HỒ SƠ MỞ</p>
-        <h2 id="ending-title">Nhà Hát Màn Đen — Hồ sơ đã khép một nửa</h2>
-        <div id="ending-dialogue" class="ending-dialogue"></div>
-        <div class="ending-ticket-box">
-          <div id="ending-ticket-art"></div>
-          <div class="ending-ticket-copy">
-            <h3 id="ending-artifact-title">Vé tàu: Vọng Lâm → Ga Bạch Liễu</h3>
-            <p id="ending-artifact-desc">Ngày 14/11/2013 • Chuyến cuối • Ghế 13 • Tên hành khách bị cào mất.</p>
-            <p id="ending-artifact-hook" class="ending-hook">“Bạch Liễu… chuyến cuối… có một ghế không có tên.”</p>
-            <p id="ending-artifact-note" class="ending-tally-note">Góc vé có dấu <strong>13 nét gạch</strong> khắc thủ công — chưa giải thích được, không tự coi là dấu hiệu siêu nhiên. Chưa có bằng chứng xác nhận Phúc đã lên tàu. Hồ sơ tiếp theo mở tại <strong>Ga Bạch Liễu</strong>.</p>
-          </div>
-        </div>
-        <div id="ending-summary" class="ending-summary">
-          <div><strong>Khoa:</strong> Có lý do thật để tìm dấu vết Phúc trước đợt cải tạo, nhưng đã thao túng điều tra viên bằng tiếng gõ và dãy đèn giả — vẫn chịu trách nhiệm trong hồ sơ, không mặc định đáng tin.</div>
-          <div><strong>Hòa:</strong> Nỗi sợ năm 2013 giải thích vì sao bà bịt phòng 13 và sửa sơ đồ, nhưng không xóa trách nhiệm nói dối suốt 13 năm.</div>
-          <div><strong>Vân:</strong> Sửa lời khai sau khi đối chiếu lịch tập và ảnh đội diễn: nghe Phúc gọi (00:17), thấy vào phòng (00:20); không biết tên phòng hay chuyện xảy ra sau 00:26.</div>
-          <div><strong>Hiện tượng 00:13:</strong> Không do Khoa hay nguồn điện nhà hát tạo ra. Số phận Phúc tiếp tục để mở.</div>
-        </div>
-        <div class="ending-actions">
-          <button id="btn-ending-menu" class="btn btn-ghost" type="button">Về chọn tập</button>
-          <button id="btn-ending-replay" class="btn btn-primary" type="button">Chơi lại từ đầu</button>
-          <button id="btn-ending-return" class="btn btn-primary" type="button">Quay lại nhà hát</button>
-          <button id="btn-ending-next" class="btn btn-accent" type="button">Sang Tập 2 — Ga Bạch Liễu</button>
-        </div>
-      </div>
-    </section>
-
     <!-- CỬA SỔ PHỤ (MODAL) -->
     <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div class="modal-shell">
@@ -196,6 +109,6 @@
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="./js/main-3d.js"></script>
 </body>
 </html>

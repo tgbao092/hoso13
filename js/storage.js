@@ -34,6 +34,8 @@ export function getEpisode3Status(ep2Saved) {
 }
 
 export const SETTINGS_KEY = 'hoso13_ep1_settings_v1';
+export const SAVE_KEY_3D = 'hoso13_ep1_3d_save_v1';
+export const SETTINGS_KEY_3D = 'hoso13_ep1_3d_settings_v1';
 
 function getDefaultStorage() {
   try {
