@@ -1,0 +1,325 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  EP2_DIALOGUES,
+  EP2_EVIDENCE,
+  EP2_INITIAL_REQUIRED_FLAGS,
+  EP2_SCENE_ORDER,
+} from '../js/ep2/data.js';
+import {
+  EP2_SCENE_ASSET_FILES,
+  EP2_SCENE_IMAGE_DIR,
+  getEp2SceneImageSpec,
+  renderEp2EvidenceSvg,
+  renderEp2LegacySceneSvg,
+  renderEp2MapSvg,
+  renderEp2SceneSvg,
+} from '../js/ep2/art.js';
+import {
+  addEp2Evidence,
+  addNote,
+  canConfrontLinh,
+  canConfrontMinh,
+  canConfrontTung,
+  canEnterEchoCar,
+  canSubmitEp2FinalDeduction,
+  createEp2InitialState,
+  deserializeEp2State,
+  getEp2CurrentChapter,
+  isEp2SceneUnlocked,
+  serializeEp2State,
+  validateEp2DeductionGroups,
+  validateEp2FinalConclusions,
+  validateEp2FinalSubmission,
+  validateEp2RadioTuning,
+  validateEp2SignalCircuit,
+  validateEp2TicketAudit,
+  validateEp2Timeline,
+} from '../js/ep2/state.js';
+import {
+  createInitialState,
+  deserializeState,
+  serializeState,
+} from '../js/state.js';
+import {
+  EPISODE_SAVE_KEYS,
+  clearEpisodeState,
+  loadEpisodeState,
+  saveEpisodeState,
+} from '../js/storage.js';
+import { getEp2DialogueAnchor } from '../js/ep2/ui-layout.js';
+import { computeBubblePlacement } from '../js/ui-layout.js';
+
+function createMemoryStorage() {
+  const map = new Map();
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k),
+    size: () => map.size,
+  };
+}
+
+test('ep2 data integrity: 5 scenes, 16 unique evidence items, gender-neutral investigator', () => {
+  assert.equal(EP2_SCENE_ORDER.length, 5);
+  assert.equal(EP2_EVIDENCE.length, 16);
+  assert.equal(new Set(EP2_EVIDENCE.map((e) => e.id)).size, 16);
+  assert.ok(EP2_INITIAL_REQUIRED_FLAGS.length >= 15);
+
+  for (const [key, lines] of Object.entries(EP2_DIALOGUES)) {
+    for (const line of lines) {
+      const cleaned = line.text.replaceAll('cậu ấy', '').replaceAll('anh ấy', '');
+      assert.doesNotMatch(
+        cleaned,
+        /(?<![\p{L}])(anh|chị)(?![\p{L}])/iu,
+        `Gendered pronoun for investigator found in EP2_DIALOGUES.${key}: ${line.text}`
+      );
+    }
+  }
+});
+
+test('per-episode storage isolation: ep1 and ep2 saves never overwrite each other', () => {
+  const store = createMemoryStorage();
+  assert.notEqual(EPISODE_SAVE_KEYS.ep1, EPISODE_SAVE_KEYS.ep2);
+  assert.equal(EPISODE_SAVE_KEYS.ep1, 'hoso13_ep1_save_v1');
+  assert.equal(EPISODE_SAVE_KEYS.ep2, 'hoso13_ep2_save_v1');
+
+  const ep1 = createInitialState();
+  ep1.started = true;
+  ep1.scene = 'office';
+  ep1.evidence = ['ev_clock', 'ev_old_plan'];
+
+  const ep2 = createEp2InitialState();
+  ep2.started = true;
+  ep2.scene = 'signal_box';
+  ep2.evidence = ['ev2_phuc_ticket_ref', 'ev2_driver_report'];
+  ep2.echoActive = true;
+  ep2.echoTimerSec = 9;
+
+  assert.equal(saveEpisodeState('ep1', ep1, serializeState, store), true);
+  assert.equal(saveEpisodeState('ep2', ep2, serializeEp2State, store), true);
+  assert.equal(store.size(), 2);
+
+  // Overwrite ep2 -> ep1 stays intact
+  ep2.scene = 'waiting_room';
+  saveEpisodeState('ep2', ep2, serializeEp2State, store);
+  const loadedEp1 = loadEpisodeState('ep1', deserializeState, store);
+  const loadedEp2 = loadEpisodeState('ep2', deserializeEp2State, store);
+
+  assert.equal(loadedEp1.scene, 'office');
+  assert.deepEqual(loadedEp1.evidence, ['ev_clock', 'ev_old_plan']);
+  assert.equal(loadedEp2.scene, 'waiting_room');
+  assert.deepEqual(loadedEp2.evidence, ['ev2_phuc_ticket_ref', 'ev2_driver_report']);
+  // Echo timer must reset safely on reload
+  assert.equal(loadedEp2.echoActive, false);
+  assert.equal(loadedEp2.echoTimerSec, 45);
+
+  // Cross-deserialize guard: ep1 blob must be rejected by ep2 deserializer
+  assert.equal(deserializeEp2State(serializeState(ep1)), null);
+  assert.equal(deserializeEp2State('{corrupt'), null);
+
+  // Clear ep2 must not touch ep1
+  clearEpisodeState('ep2', store);
+  assert.equal(loadEpisodeState('ep2', deserializeEp2State, store), null);
+  assert.equal(loadEpisodeState('ep1', deserializeState, store).scene, 'office');
+});
+
+test('ep2 puzzles: ticket audit, signal circuit, radio tuning, and timeline trap', () => {
+  assert.equal(validateEp2TicketAudit({ edge: 'punched', punch: 'no_bl02', conclusion: 'not_punched_at_station' }).ok, false);
+  assert.equal(validateEp2TicketAudit({ edge: 'intact', punch: 'no_bl02', conclusion: 'is_line_13' }).ok, false);
+  assert.equal(validateEp2TicketAudit({ edge: 'intact', punch: 'no_bl02', conclusion: 'not_punched_at_station' }).ok, true);
+
+  assert.equal(validateEp2SignalCircuit(['track2_sensor', 'power_cut', 'relay_lock', 'release_drawer']).ok, false);
+  assert.equal(validateEp2SignalCircuit(['power_cut', 'track2_sensor', 'relay_lock', 'release_drawer']).ok, true);
+
+  assert.equal(validateEp2RadioTuning('am_day', 91.3).ok, false);
+  assert.match(validateEp2RadioTuning('am_day', 91.3).message, /FM Đêm/);
+  assert.equal(validateEp2RadioTuning('fm_night', 90.0).ok, false);
+  assert.match(validateEp2RadioTuning('fm_night', 90.0).message, /thấp hơn/);
+  assert.equal(validateEp2RadioTuning('fm_night', 93.4).ok, false);
+  assert.match(validateEp2RadioTuning('fm_night', 93.4).message, /cao hơn/);
+  assert.equal(validateEp2RadioTuning('fm_night', 91.3).ok, true);
+
+  // Timeline trap: cannot claim erased line #13 is Phúc
+  const trap = validateEp2Timeline({
+    '14/11/2013 • 23:58': 'show_end',
+    '15/11/2013 • 00:13': 'track2_echo',
+    '15/11/2013 • 00:26': 'power_back',
+    '15/11/2013 • 00:52': 'real_train_12',
+    'Sau 00:52 (2013)': 'erased_is_phuc',
+    '12–14/11/2026 • 23:54': 'linh_signal_stop',
+  });
+  assert.equal(trap.ok, false);
+  assert.match(trap.message, /chưa đủ chứng cứ/);
+
+  const okTl = validateEp2Timeline({
+    '14/11/2013 • 23:58': 'show_end',
+    '15/11/2013 • 00:13': 'track2_echo',
+    '15/11/2013 • 00:26': 'power_back',
+    '15/11/2013 • 00:52': 'real_train_12',
+    'Sau 00:52 (2013)': 'ledger_erased',
+    '12–14/11/2026 • 23:54': 'linh_signal_stop',
+  });
+  assert.equal(okTl.ok, true);
+});
+
+test('ep2 ending gates enforce all 5 prerequisites and reject wrong final answers', () => {
+  const validGroups = {
+    linh: 'linh_lever',
+    tung: 'ticket_unpunched',
+    minh: 'minh_erased',
+    mystery: 'echo_to_radio',
+  };
+  const validAnswers = {
+    q1: 'linh',
+    q2: 'unpunched',
+    q3: 'minh',
+    q4: 'unknown',
+    q5: 'dai_khuya',
+  };
+
+  assert.equal(validateEp2DeductionGroups({ ...validGroups, minh: 'minh_phuc' }).ok, false);
+  assert.equal(validateEp2DeductionGroups(validGroups).ok, true);
+  assert.equal(validateEp2FinalConclusions({ ...validAnswers, q4: 'yes_phuc' }).ok, false);
+  assert.equal(validateEp2FinalConclusions(validAnswers).ok, true);
+
+  const s = createEp2InitialState();
+  s.flags.solved_timeline = true;
+  s.deductionGroups = { ...validGroups };
+  s.flags.confronted_linh = true;
+  s.flags.confronted_minh = true;
+  s.flags.solved_radio_tuning = false;
+  assert.equal(canSubmitEp2FinalDeduction(s), false);
+  assert.equal(validateEp2FinalSubmission(s, validAnswers).blocked, true);
+
+  s.flags.solved_radio_tuning = true;
+  s.flags.confronted_minh = false;
+  assert.equal(canSubmitEp2FinalDeduction(s), false);
+  assert.match(validateEp2FinalSubmission(s, validAnswers).message, /Minh/);
+
+  s.flags.confronted_minh = true;
+  s.flags.confronted_linh = false;
+  assert.equal(canSubmitEp2FinalDeduction(s), false);
+  assert.match(validateEp2FinalSubmission(s, validAnswers).message, /Linh/);
+
+  s.flags.confronted_linh = true;
+  assert.equal(canSubmitEp2FinalDeduction(s), true);
+  assert.equal(validateEp2FinalSubmission(s, validAnswers).ok, true);
+});
+
+test('ep2 full progression, no-softlock unlocks, and note certainty persistence', () => {
+  const s = createEp2InitialState();
+  assert.equal(getEp2CurrentChapter(s), 1);
+  assert.equal(isEp2SceneUnlocked(s, 'station_platform'), true);
+  assert.equal(isEp2SceneUnlocked(s, 'waiting_room'), true);
+  assert.equal(isEp2SceneUnlocked(s, 'station_office'), false);
+  assert.equal(isEp2SceneUnlocked(s, 'echo_car'), false);
+
+  s.flags.unlocked_interior = true;
+  assert.equal(getEp2CurrentChapter(s), 2);
+  assert.equal(isEp2SceneUnlocked(s, 'station_office'), true);
+  assert.equal(isEp2SceneUnlocked(s, 'signal_box'), true);
+
+  addEp2Evidence(s, 'ev2_phuc_ticket_ref');
+  addEp2Evidence(s, 'ev2_punch_register');
+  addEp2Evidence(s, 'ev2_shift_sheet');
+  assert.equal(canConfrontTung(s), true);
+
+  s.flags.solved_ticket_audit = true;
+  s.flags.confronted_tung = true;
+  assert.equal(getEp2CurrentChapter(s), 3);
+
+  addEp2Evidence(s, 'ev2_driver_report');
+  addEp2Evidence(s, 'ev2_signal_photo');
+  addEp2Evidence(s, 'ev2_switch_key_log');
+  addEp2Evidence(s, 'ev2_grease_gloves');
+  assert.equal(canConfrontLinh(s), true);
+  s.flags.confronted_linh = true;
+
+  addEp2Evidence(s, 'ev2_passenger_ledger');
+  addEp2Evidence(s, 'ev2_minh_memo');
+  addEp2Evidence(s, 'ev2_archive_stub');
+  assert.equal(canConfrontMinh(s), true);
+
+  s.flags.solved_signal_circuit = true;
+  s.flags.inspected_signal_log_2013 = true;
+  assert.equal(canEnterEchoCar(s), true);
+
+  s.flags.opened_echo_car = true;
+  assert.equal(isEp2SceneUnlocked(s, 'echo_car'), true);
+  assert.equal(getEp2CurrentChapter(s), 4);
+
+  s.flags.found_radio_slip = true;
+  assert.equal(getEp2CurrentChapter(s), 5);
+
+  addNote(s, 'n_ep2', 'Chưa rõ dòng #13.', 'Sổ 2013', 'unknown');
+  const restored = deserializeEp2State(serializeEp2State(s));
+  assert.equal(restored.notes[0].certainty, 'unknown');
+});
+
+test('ep2 artwork: 9 PNGs, 9 legacy SVGs, distinct echo car beats, and UI anchor clamping', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const imgDir = path.join(root, EP2_SCENE_IMAGE_DIR);
+  const svgDir = path.join(root, 'assets/scenes/ep2_legacy_svg');
+
+  assert.equal(EP2_SCENE_ASSET_FILES.length, 9);
+  for (const file of EP2_SCENE_ASSET_FILES) {
+    const stat = fs.statSync(path.join(imgDir, file));
+    assert.ok(stat.size > 0, `Missing or empty EP2 PNG: ${file}`);
+    const svgFile = file.replace('.png', '.svg');
+    const svgStat = fs.statSync(path.join(svgDir, svgFile));
+    assert.ok(svgStat.size > 0, `Missing or empty EP2 legacy SVG: ${svgFile}`);
+  }
+
+  const base = createEp2InitialState();
+  const beatSrcs = [1, 2, 3].map((beat) => getEp2SceneImageSpec('echo_car', { ...base, echoBeat: beat }).src);
+  assert.equal(new Set(beatSrcs).size, 3);
+
+  for (const sceneId of EP2_SCENE_ORDER) {
+    assert.match(renderEp2SceneSvg(sceneId, base), /<img class="scene-img"/);
+    assert.match(renderEp2LegacySceneSvg(sceneId, base), /<svg /);
+  }
+  for (const ev of EP2_EVIDENCE) {
+    assert.match(renderEp2EvidenceSvg(ev.id), /<svg /);
+  }
+  assert.match(renderEp2MapSvg({ station_platform: true }, 'station_platform', true), /Đài Khuya/);
+
+  // Bubble clamping checks on desktop 1280x720 and mobile 390x844
+  const linhAnchor = getEp2DialogueAnchor('station_platform', 'linh');
+  const desktop = computeBubblePlacement({
+    stageRect: { left: 0, top: 0, width: 1280, height: 720 },
+    viewportWidth: 1280,
+    viewportHeight: 720,
+    bubbleWidth: 320,
+    bubbleHeight: 110,
+    hudBottom: 48,
+    bottomReserved: 54,
+    anchor: linhAnchor,
+  });
+  assert.ok(desktop.top >= 54 && desktop.left >= 10);
+
+  const mobile = computeBubblePlacement({
+    stageRect: { left: 0, top: 312, width: 390, height: 219 },
+    viewportWidth: 390,
+    viewportHeight: 844,
+    bubbleWidth: 300,
+    bubbleHeight: 100,
+    hudBottom: 56,
+    bottomReserved: 96,
+    anchor: getEp2DialogueAnchor('waiting_room', 'tung'),
+  });
+  assert.ok(mobile.left >= 10 && mobile.left + 300 <= 380);
+});
+
+test('ep2 controller exposes introBtn and required host config keys', async () => {
+  const { createEp2Controller } = await import('../js/ep2/controller.js');
+  const ep2 = createEp2Controller({ getState: () => createEp2InitialState() });
+  assert.ok(typeof ep2.introBtn === 'string' && ep2.introBtn.length > 0);
+  assert.ok(typeof ep2.introTag === 'string' && ep2.introTag.length > 0);
+  assert.ok(typeof ep2.introText === 'string' && ep2.introText.length > 0);
+  assert.equal(ep2.totalEvidence, 16);
+  assert.equal(ep2.sceneOrder.length, 5);
+});

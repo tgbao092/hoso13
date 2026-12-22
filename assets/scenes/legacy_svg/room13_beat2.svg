@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="562" viewBox="0 0 1000 562" class="scene-svg" role="img" aria-label="Phòng 13 trong tiếng vọng 00:13">
+        <defs><radialGradient id="r13Spot" cx="50%" cy="32%" r="62%"><stop offset="0%" stop-color="#b8e3f5" stop-opacity="0.45"/><stop offset="100%" stop-color="#040b12" stop-opacity="0.96"/></radialGradient></defs>
+        <rect width="1000" height="562" fill="#08141f"/>
+        <polygon points="0,390 1000,390 1000,562 0,562" fill="#10212e"/>
+        <rect x="0" y="0" width="1000" height="390" fill="#14293a"/>
+        
+          <rect x="65" y="128" width="130" height="262" fill="#0a1620" stroke="#8ecae6" stroke-width="2.5"/>
+          <text x="130" y="165" text-anchor="middle" fill="#8ecae6" font-size="13">LỐI RA</text>
+        
+        <rect x="405" y="92" width="190" height="225" fill="#1d3546" stroke="#8ecae6" stroke-width="4"/>
+        <line x1="418" y1="108" x2="582" y2="296" stroke="#dceff8" stroke-width="2.5" opacity="0.75"/>
+        
+          <g opacity="0.72">
+            <path d="M466 300c4-46 16-66 34-66s30 20 34 66Z" fill="#0b151e"/>
+            <ellipse cx="500" cy="204" rx="22" ry="26" fill="#0b151e"/>
+          </g>
+        
+        <rect x="330" y="346" width="340" height="104" fill="#1c2f3e" stroke="#8ecae6" stroke-width="2"/>
+        <rect x="380" y="310" width="22" height="36" fill="#2c3e4d" stroke="#b8e3f5" stroke-width="1.5"/>
+        <circle cx="391" cy="304" r="10" fill="#14222e" stroke="#b8e3f5" stroke-width="1.5"/>
+        <rect x="466" y="324" width="66" height="24" rx="3" fill="#263442" stroke="#b8e3f5" stroke-width="1.5"/>
+        <rect x="572" y="422" width="58" height="28" rx="3" fill="#d9c39b" stroke="#4d3720" stroke-width="1.5"/>
+        <path d="M510 450c56-16 140-4 220-26 42-10 82-22 118-32" fill="none" stroke="#d9f0fa" stroke-width="6" stroke-dasharray="10 8" stroke-linecap="round" opacity="0.85"/>
+        <text x="500" y="64" text-anchor="middle" fill="#b8e3f5" font-size="16" letter-spacing="3">PHÒNG 13 — NHỊP 2/3</text>
+        <rect width="1000" height="562" fill="url(#r13Spot)"/>
+      </svg>

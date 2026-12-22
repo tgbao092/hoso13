@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="562" viewBox="0 0 1000 562" class="scene-svg" role="img" aria-label="Phòng điều khiển">
+        <defs><radialGradient id="btLight" cx="50%" cy="38%" r="60%"><stop offset="0%" stop-color="#8ecae6" stop-opacity="0.24"/><stop offset="100%" stop-color="#070a0f" stop-opacity="0.93"/></radialGradient></defs>
+        <rect width="1000" height="562" fill="#131921"/>
+        <rect x="130" y="70" width="740" height="190" fill="#0d0e12" stroke="#5a6573" stroke-width="6"/>
+        <path d="M160 76h120l-20 178H160Z" fill="#52161d" opacity="0.65"/>
+        <path d="M840 76H720l20 178h100Z" fill="#52161d" opacity="0.65"/>
+        <polygon points="100,320 900,320 960,520 40,520" fill="#2b313a" stroke="#101318" stroke-width="3"/>
+        <rect x="210" y="352" width="380" height="92" rx="6" fill="#1b2028" stroke="#7d8a9a" stroke-width="2.5"/>
+        <rect x="248" y="370" width="44" height="56" rx="4" fill="#2f3742" stroke="#d8be90" stroke-width="2"/><rect x="330" y="370" width="44" height="56" rx="4" fill="#2f3742" stroke="#d8be90" stroke-width="2"/><rect x="412" y="370" width="44" height="56" rx="4" fill="#2f3742" stroke="#d8be90" stroke-width="2"/><rect x="494" y="370" width="44" height="56" rx="4" fill="#2f3742" stroke="#d8be90" stroke-width="2"/>
+        <rect x="640" y="348" width="160" height="92" rx="6" fill="#252c36" stroke="#c45c5c" stroke-width="2"/>
+        <text x="720" y="399" text-anchor="middle" fill="#9ed8a2" font-size="18" font-family="monospace">00:13</text>
+        <rect x="330" y="458" width="190" height="44" fill="#232830" stroke="#c7a576" stroke-width="2"/>
+        <text x="425" y="485" text-anchor="middle" fill="#f3dfc0" font-size="12">NGĂN CUE KHÓA</text>
+        <rect width="1000" height="562" fill="url(#btLight)"/>
+      </svg>

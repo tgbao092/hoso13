@@ -1,0 +1,15 @@
+<svg viewBox="0 0 1000 562" class="scene-svg" role="img" aria-label="Phòng trực ga">
+        <rect width="1000" height="562" fill="#1a181c"/>
+        <rect x="0" y="394" width="1000" height="168" fill="#2c1f18"/>
+        <rect x="74" y="128" width="188" height="266" fill="#3b281c" stroke="#1a110b" stroke-width="4"/>
+        <rect x="92" y="150" width="152" height="68" fill="#4f3626" stroke="#856545" stroke-width="2"/>
+        <rect x="782" y="136" width="140" height="190" fill="#30241e" stroke="#a08056" stroke-width="3"/>
+        <circle cx="814" cy="200" r="6" fill="#e8c589"/><circle cx="840" cy="200" r="6" fill="#e8c589"/><circle cx="866" cy="200" r="6" fill="#e8c589"/><circle cx="892" cy="200" r="6" fill="#e8c589"/>
+        <g transform="translate(458,158)">
+          <path d="M16 154c6-48 20-68 42-68s36 20 42 68Z" fill="#1d2d3d"/>
+          <ellipse cx="58" cy="60" rx="20" ry="22" fill="#d3b095"/>
+        </g>
+        <rect x="304" y="314" width="430" height="128" fill="#472d1f" stroke="#1a110b" stroke-width="4"/>
+        <rect x="348" y="326" width="128" height="52" fill="#e8dac0" stroke="#5c422c" stroke-width="2"/>
+        <circle cx="626" cy="306" r="24" fill="#e8c589" opacity="0.6"/>
+      </svg>

@@ -1,0 +1,10 @@
+<svg viewBox="0 0 1000 562" class="scene-svg" role="img" aria-label="Toa tàu cuối tiếng vọng 00:13">
+        <rect width="1000" height="562" fill="#0a1824"/>
+        <rect x="0" y="392" width="1000" height="170" fill="#132635"/>
+        <rect x="58" y="106" width="142" height="286" fill="#1a3b52" stroke="#8ecae6" stroke-width="3"/>
+        <rect x="366" y="114" width="290" height="168" rx="8" fill="#143247" stroke="#8ecae6" stroke-width="3"/>
+        
+        <rect x="448" y="328" width="286" height="90" fill="#223645" stroke="#8ecae6" stroke-width="2"/>
+        <rect x="518" y="294" width="74" height="40" rx="4" fill="#27313d" stroke="#e8c589" stroke-width="2"/>
+        <rect x="598" y="406" width="66" height="26" rx="3" fill="#d9c39b" stroke="#5c422c" stroke-width="1.8"/>
+      </svg>

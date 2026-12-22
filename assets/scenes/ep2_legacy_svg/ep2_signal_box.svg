@@ -1,0 +1,11 @@
+<svg viewBox="0 0 1000 562" class="scene-svg" role="img" aria-label="Trạm gác ghi">
+        <rect width="1000" height="562" fill="#131a24"/>
+        <rect x="110" y="64" width="780" height="192" fill="#0d1722" stroke="#475869" stroke-width="6"/>
+        <rect x="0" y="352" width="1000" height="210" fill="#231c18"/>
+        <line x1="120" y1="250" x2="132" y2="420" stroke="#6c7a89" stroke-width="10"/><line x1="156" y1="250" x2="168" y2="420" stroke="#d06565" stroke-width="10"/><line x1="192" y1="250" x2="204" y2="420" stroke="#6c7a89" stroke-width="10"/><line x1="228" y1="250" x2="240" y2="420" stroke="#6c7a89" stroke-width="10"/>
+        <ellipse cx="204" cy="402" rx="34" ry="18" fill="#2b3038" stroke="#9ea6b3" stroke-width="2"/>
+        <rect x="366" y="266" width="286" height="122" rx="8" fill="#1f2833" stroke="#8ecae6" stroke-width="2.5"/>
+        <circle cx="420" cy="316" r="12" fill="#2e3844" stroke="#a0b0bf" stroke-width="2"/><circle cx="478" cy="316" r="12" fill="#2e3844" stroke="#a0b0bf" stroke-width="2"/><circle cx="536" cy="316" r="12" fill="#2e3844" stroke="#a0b0bf" stroke-width="2"/><circle cx="594" cy="316" r="12" fill="#2e3844" stroke="#a0b0bf" stroke-width="2"/>
+        <rect x="424" y="400" width="170" height="58" fill="#242b35" stroke="#c7a576" stroke-width="2.5"/>
+        <rect x="760" y="206" width="160" height="216" fill="#2a333f" stroke="#7d8a9a" stroke-width="3"/>
+      </svg>

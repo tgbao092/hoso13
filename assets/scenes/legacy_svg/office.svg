@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="562" viewBox="0 0 1000 562" class="scene-svg" role="img" aria-label="Văn phòng giám đốc">
+        <defs><radialGradient id="ofLight" cx="48%" cy="28%" r="60%"><stop offset="0%" stop-color="#e8c589" stop-opacity="0.32"/><stop offset="100%" stop-color="#0b0909" stop-opacity="0.93"/></radialGradient></defs>
+        <rect width="1000" height="562" fill="#221814"/>
+        <rect x="0" y="392" width="1000" height="170" fill="#302018"/>
+        <rect x="60" y="96" width="210" height="296" fill="#3c281c" stroke="#1e130d" stroke-width="4"/>
+        <rect x="78" y="116" width="174" height="72" fill="#4f3525" stroke="#856545" stroke-width="2"/>
+        <rect x="78" y="206" width="174" height="72" fill="#4f3525" stroke="#856545" stroke-width="2"/>
+        <text x="165" y="158" text-anchor="middle" fill="#e8d4ac" font-size="14">TỦ HỒ SƠ</text>
+        <rect x="330" y="310" width="440" height="135" fill="#472d1f" stroke="#1f140d" stroke-width="4"/>
+        <rect x="378" y="324" width="132" height="54" fill="#3a2f22" stroke="#d8be90" stroke-width="2"/>
+        <rect x="640" y="286" width="76" height="52" rx="8" fill="#1e2228" stroke="#9ea6b3" stroke-width="2"/>
+        <text x="678" y="318" text-anchor="middle" fill="#8ecae6" font-size="11">ĐIỆN THOẠI</text>
+        <g transform="translate(490,152)">
+          <path d="M18 160c5-48 20-70 42-70s38 22 42 70Z" fill="#5e1f27" stroke="#180d0e" stroke-width="3"/>
+          <ellipse cx="60" cy="64" rx="20" ry="24" fill="#d4b096" stroke="#261916" stroke-width="2"/>
+          <path d="M38 66c0-22 10-32 23-32 13 0 22 11 22 32-5-14-12-18-22-18s-17 4-23 18Z" fill="#8f8b88"/>
+          <text x="60" y="142" text-anchor="middle" fill="#f3dfc0" font-size="13">HÒA</text>
+        </g>
+        
+        <rect width="1000" height="562" fill="url(#ofLight)"/>
+      </svg>

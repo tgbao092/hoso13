@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="562" viewBox="0 0 1000 562" class="scene-svg" role="img" aria-label="Hậu trường">
+        <defs><radialGradient id="bsLight" cx="45%" cy="22%" r="60%"><stop offset="0%" stop-color="#e8c589" stop-opacity="0.28"/><stop offset="100%" stop-color="#090c12" stop-opacity="0.93"/></radialGradient></defs>
+        <rect width="1000" height="562" fill="#171413"/>
+        <rect x="0" y="388" width="1000" height="174" fill="#2b201a"/>
+        <line x1="160" y1="0" x2="160" y2="388" stroke="#3c3027" stroke-width="10"/>
+        <line x1="480" y1="0" x2="480" y2="388" stroke="#3c3027" stroke-width="10"/>
+        <line x1="780" y1="0" x2="780" y2="388" stroke="#3c3027" stroke-width="10"/>
+        <rect x="92" y="268" width="190" height="140" fill="#4f3827" stroke="#1e140e" stroke-width="3"/>
+        <rect x="118" y="290" width="138" height="96" fill="none" stroke="#856545" stroke-width="2"/>
+        <text x="187" y="346" text-anchor="middle" fill="#e6d6b8" font-size="14">HỘP ĐẠO CỤ</text>
+        <rect x="330" y="138" width="115" height="252" fill="#32383f" stroke="#7d8691" stroke-width="3"/>
+        <text x="387" y="176" text-anchor="middle" fill="#dce3eb" font-size="12">TỦ CHÌA KHÓA</text>
+        <rect x="520" y="128" width="145" height="260" fill="#2c1d18" stroke="#a08056" stroke-width="3"/>
+        <text x="592" y="168" text-anchor="middle" fill="#e8c589" font-size="13">KHO HẬU TRƯỜNG</text>
+        <rect x="745" y="160" width="160" height="228" fill="#1d2530" stroke="#7c96ad" stroke-width="3"/>
+        <text x="825" y="200" text-anchor="middle" fill="#b8d0e3" font-size="13">ĐIỀU KHIỂN</text>
+        <path d="M235 445c8 2 18 2 22 10-8 6-20 4-24-2Z" fill="#706254" opacity="0.55"/>
+        <path d="M285 432c8 2 18 2 22 10-8 6-20 4-24-2Z" fill="#706254" opacity="0.55"/>
+        <rect width="1000" height="562" fill="url(#bsLight)"/>
+      </svg>

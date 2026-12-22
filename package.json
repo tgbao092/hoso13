@@ -1,0 +1,11 @@
+{
+  "name": "ho-so-13-tap-1-nha-hat-man-den",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Hồ Sơ 13 — Tập 1: Nhà Hát Màn Đen & Tập 2: Ga Bạch Liễu (game điều tra kinh dị 2D offline)",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/game.test.mjs test/ep2.test.mjs"
+  }
+}

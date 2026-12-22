@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="562" viewBox="0 0 1000 562" class="scene-svg" role="img" aria-label="Phòng hóa trang">
+        <defs><radialGradient id="drLight" cx="56%" cy="32%" r="60%"><stop offset="0%" stop-color="#e8c589" stop-opacity="0.3"/><stop offset="100%" stop-color="#090c12" stop-opacity="0.93"/></radialGradient></defs>
+        <rect width="1000" height="562" fill="#201715"/>
+        <rect x="0" y="392" width="1000" height="170" fill="#2e201a"/>
+        <rect x="65" y="165" width="195" height="215" fill="#2c2427" stroke="#6f5a44" stroke-width="3"/>
+        <path d="M115 215l28 16v115h-56V231Z" fill="#7a1f28" stroke="#1e0b0e" stroke-width="2"/>
+        <path d="M175 215l26 16v105h-52V231Z" fill="#3a4554" stroke="#121820" stroke-width="2"/>
+        <rect x="330" y="318" width="440" height="105" fill="#3d291e" stroke="#1b120e" stroke-width="3"/>
+        
+          <rect x="430" y="92" width="240" height="226" fill="#5e707d" stroke="#a08056" stroke-width="8"/>
+          <path d="M446 116L648 292" stroke="#dce9f2" stroke-width="3" opacity="0.85"/>
+          <path d="M510 176L488 238M568 220L612 198" stroke="#b8d5e8" stroke-width="2" opacity="0.7"/>
+          <circle cx="445" cy="112" r="5" fill="#f3dfc0"/><circle cx="515" cy="100" r="5" fill="#f3dfc0"/><circle cx="585" cy="100" r="5" fill="#f3dfc0"/><circle cx="655" cy="112" r="5" fill="#f3dfc0"/>
+        
+        <rect x="360" y="330" width="76" height="52" fill="#cfc3ad" stroke="#4a3a2c" stroke-width="2"/>
+        <rect x="680" y="330" width="78" height="52" fill="#e9dec7" stroke="#5b4631" stroke-width="2"/>
+        <text x="860" y="190" text-anchor="middle" fill="#d8be90" font-size="15">TƯỜNG PHÒNG 12</text>
+        <rect width="1000" height="562" fill="url(#drLight)"/>
+      </svg>
