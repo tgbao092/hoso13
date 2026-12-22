@@ -89,7 +89,7 @@ const EPISODE_META = {
     kicker: 'HỒ SƠ 13 • TẬP 1',
     title: 'Nhà Hát Màn Đen',
     tagline: 'Mỗi đêm, đúng 00:13, nhà hát cũ bật đèn và phát lại một câu thoại từ buổi diễn cuối cách đây 13 năm.',
-    introTag: '[rèm sân khấu kéo chậm • tiếng vỗ tay vọng lại từ xa]',
+    introTag: '[rèm sân khấu kéo chậm • ba tiếng gõ vọng lại từ xa]',
     introText: INTRO_TEXT,
     introBtn: 'Bước vào sảnh nhà hát',
     defaultScene: 'foyer',
@@ -473,7 +473,7 @@ function getHotspots(sceneId) {
           h: 16,
           done: false,
           onClick: () => {
-            showLine('investigator', 'Nhà hát Màn Đen đóng cửa sau đêm mất điện 13 phút ngày 14/11/2013. Sắp được cải tạo vào tuần tới.');
+            showLine('investigator', 'Nhà hát Màn Đen đóng cửa sau đêm mất điện 13 phút đêm 14 rạng sáng 15/11/2013. Sắp được cải tạo vào tuần tới.');
           },
         },
         ...(f.found_train_ticket
@@ -575,8 +575,8 @@ function getHotspots(sceneId) {
             audio.playRealEcho();
             triggerFlash();
             triggerShake();
-            showSubtitle('[tiếng vọng không rõ nguồn]', 'Ba nhịp vỗ tay ngắt quãng — “Cảnh cuối… bắt đầu.”');
-            addNote(state, 'note_first_echo', 'Âm thanh rộng, không định hướng, khác hẳn loa sảnh. Đèn sân khấu tự sáng hai giây dù không thấy người điều khiển — chưa rõ nguồn.', 'Tiếng vọng', 'unknown');
+            showSubtitle('[tiếng vọng không rõ nguồn]', 'Ba tiếng gõ vang rộng, không xác định được hướng — “Cảnh cuối… bắt đầu.”');
+            addNote(state, 'note_first_echo', 'Ba tiếng gõ lan rộng, không xác định được hướng, khác hẳn loa sảnh. Đèn sân khấu tự sáng hai giây dù không thấy người điều khiển — chưa rõ nguồn.', 'Tiếng vọng', 'unknown');
             showLine('echo', '“Cảnh cuối… bắt đầu.” (Đèn sân khấu sáng hai giây rồi tắt. Không có bóng người nào trên sân khấu.)', [
               { label: 'So sánh âm thanh', cls: 'btn-sm btn-primary', onClick: openSoundCompareModal },
             ]);
@@ -596,9 +596,9 @@ function getHotspots(sceneId) {
             state.flags.checked_curtain = true;
             state.flags.found_speaker_wire = true;
             audio.playFakeKnock(-0.8);
-            showSubtitle('[loa sau rèm]', 'Ba nhịp gõ đều nhau phát cố định từ phía rèm trái.');
+            showSubtitle('[loa sau rèm]', 'Ba tiếng gõ khô, đều nhau phát cố định từ phía rèm trái.');
             collectEvidence('ev_speaker_wire');
-            addNote(state, 'note_speaker_wire', 'Dây loa mới sau rèm trái phát 3 nhịp gõ khô, đều, cố định một hướng. Xác nhận có trò dàn dựng hiện tại — không giải thích được tiếng vọng 00:13.', 'Thiết bị Khoa', 'confirmed');
+            addNote(state, 'note_speaker_wire', 'Dây loa mới sau rèm trái phát ba tiếng gõ khô, đều, cố định một hướng. Xác nhận có trò dàn dựng hiện tại — không giải thích được tiếng vọng 00:13.', 'Thiết bị Khoa', 'confirmed');
             showLine('investigator', 'Bụi dưới rèm trái có vệt kéo mới. Lần theo sợi dây điện mới dọc rèm thấy dẫn thẳng ra hộp đạo cụ ở hậu trường.', [
               { label: 'So sánh loa giả & tiếng vọng', cls: 'btn-sm btn-primary', onClick: openSoundCompareModal },
             ]);
@@ -658,7 +658,7 @@ function getHotspots(sceneId) {
             state.flags.inspected_prop_box = true;
             state.flags.found_speaker_wire = true;
             audio.playFakeKnock(0.75);
-            showSubtitle('[loa sau rèm]', 'Ba nhịp gõ khô phát từ chiếc loa giấu trong hộp đạo cụ.');
+            showSubtitle('[loa sau rèm]', 'Ba tiếng gõ khô, đều phát từ chiếc loa giấu trong hộp đạo cụ.');
             collectEvidence('ev_prop_dust');
             collectEvidence('ev_speaker_wire');
             addNote(state, 'note_prop_box', 'Trong hộp đạo cụ giấu loa nhỏ nối dây ra rèm trái. Trên nóc tủ có vệt vuông sạch bụi mới đặt thiết bị.', 'Thiết bị Khoa');
@@ -1020,7 +1020,7 @@ function handleKhoaClick() {
     playDialogue(DIALOGUES.khoa_intro, () => {
       state.flags.talked_to_khoa = true;
       addNote(state, 'note_khoa_intro', 'Khoa đưa chìa khóa khu công cộng, nói lo đợt cải tạo tuần tới sẽ xóa dấu vết của Phúc. (Lời khai ban đầu — cần kiểm chứng độc lập.)', 'Lời khai', 'testimony');
-      addTestimony(state, 'test_khoa_1', 'Khoa', 'Nói nghe tiếng vỗ tay và giọng nói lúc nửa đêm, không tìm ra nguồn.');
+      addTestimony(state, 'test_khoa_1', 'Khoa', 'Nói nghe ba tiếng gõ và giọng nói lúc nửa đêm, không tìm ra nguồn.');
       showToast('Nhận chìa khóa khu công cộng từ Khoa.');
       showLine('khoa', 'Khán phòng đã mở. Trước khi bạn vào trong, chiếc đồng hồ ở sảnh vừa kêu một tiếng.', [
         { label: 'Vào Khán phòng', cls: 'btn-sm btn-primary', onClick: () => navigate('auditorium') },
@@ -1038,7 +1038,7 @@ function handleKhoaClick() {
         state,
         'test_khoa_1',
         'Khoa',
-        'Thú nhận dàn dựng 3 nhịp gõ và dãy đèn đầu để ép bên lưu trữ tới trước đợt cải tạo. Vẫn phải chịu trách nhiệm thao túng hiện trường; khẳng định không tạo tiếng vọng 00:13.',
+        'Thú nhận dàn dựng ba tiếng gõ và dãy đèn đầu để ép bên lưu trữ tới trước đợt cải tạo. Vẫn phải chịu trách nhiệm thao túng hiện trường; khẳng định không tạo tiếng vọng 00:13.',
         true
       );
       upsertNote(state, 'note_khoa_confess', 'Khoa thú nhận dựng tiếng gõ và dãy đèn đầu (hồ sơ ghi nhận trách nhiệm, không mặc định đáng tin). Phần tiếng vọng 00:13 vẫn chưa được giải thích bằng thiết bị của Khoa.', 'Lời khai', 'testimony');
@@ -1075,7 +1075,7 @@ function handleHoaClick() {
   if (!state.flags.talked_to_hoa) {
     playDialogue(DIALOGUES.hoa_first, () => {
       state.flags.talked_to_hoa = true;
-      addTestimony(state, 'test_hoa_1', 'Hòa', 'Khai đêm 14/11/2013 chỉ là sự cố điện và Phúc rời thị trấn trước khi mất điện.');
+      addTestimony(state, 'test_hoa_1', 'Hòa', 'Khai đêm 14 rạng sáng 15/11/2013 chỉ là sự cố điện và Phúc rời thị trấn trước khi mất điện.');
       maybeAutoSaveChapter();
       renderScene();
     });
@@ -1315,7 +1315,7 @@ function openLightPuzzleModal() {
         state.flags.solved_light_sequence = true;
         state.flags.inspected_light_log = true;
         collectEvidence('ev_light_log');
-        addNote(state, 'note_light_log', 'Nhật ký 14/11/2013: 00:13 mất nguồn; 00:17 có tín hiệu cue 13 từ bàn số 2 không nguồn; 00:26 điện trở lại.', 'Kỹ thuật');
+        addNote(state, 'note_light_log', 'Nhật ký đêm 14 rạng sáng 15/11/2013: 00:13 mất nguồn; 00:17 có tín hiệu cue 13 từ bàn số 2 không nguồn; 00:26 điện trở lại.', 'Kỹ thuật');
         audio.playClick();
         saveGame(false);
         renderScene();
@@ -1336,11 +1336,11 @@ function openSoundCompareModal() {
       state,
       onPlayFake: () => {
         audio.playFakeKnock(-0.8);
-        showSubtitle('[loa sau rèm]', 'Ba nhịp gõ khô, đều nhau, phát cố định từ bên trái.');
+        showSubtitle('[loa sau rèm]', 'Ba tiếng gõ khô, đều nhau, phát cố định từ bên trái.');
       },
       onPlayEcho: () => {
         audio.playRealEcho();
-        showSubtitle('[tiếng vọng không rõ nguồn]', 'Âm nền tắt trước khi tiếng vọng rộng hai bên xuất hiện.');
+        showSubtitle('[tiếng vọng không rõ nguồn]', 'Âm nền tắt trước khi ba tiếng gõ vọng lan rộng, không xác định được hướng xuất hiện.');
       },
       onSave: () => saveGame(false),
     });
@@ -1366,7 +1366,7 @@ function openCassetteModal() {
 }
 
 function openTimelineModal() {
-  openModal('Câu đố 4 — Dựng dòng thời gian đêm 14/11/2013', (body) => {
+  openModal('Câu đố 4 — Dựng dòng thời gian đêm 14 rạng sáng 15/11/2013', (body) => {
     renderTimelinePuzzle(body, {
       state,
       onSolve: () => {

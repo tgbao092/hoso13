@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DIALOGUES, EVIDENCE, INITIAL_REQUIRED_FLAGS, SCENE_ORDER } from '../js/data.js';
+import { DIALOGUES, EVIDENCE, HINTS, INITIAL_REQUIRED_FLAGS, SCENE_ORDER } from '../js/data.js';
 import {
   SCENE_ASSET_FILES,
   SCENE_IMAGE_DIR,
@@ -430,4 +430,22 @@ test('regression: blueprint has no auto-snap button, note certainty persists, in
       assert.doesNotMatch(cleaned, /\banh\b/i, `Gendered pronoun found in DIALOGUES.${key}: ${line.text}`);
     }
   }
+});
+
+test('regression: ep1 sound motif uses "ba tiếng gõ" and keeps directional vs wide echo contrast', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const appSrc = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  const htmlSrc = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const dataBlob = [
+    ...Object.values(DIALOGUES).flat().map((line) => line.text),
+    ...EVIDENCE.map((ev) => `${ev.text} ${ev.proves}`),
+    ...Object.values(HINTS).flatMap((h) => [h.title, ...h.levels]),
+    appSrc,
+    htmlSrc,
+  ].join('\n');
+
+  assert.doesNotMatch(dataBlob, /vỗ tay/i);
+  const wire = EVIDENCE.find((ev) => ev.id === 'ev_speaker_wire');
+  assert.match(wire.text, /ba tiếng gõ khô, đều/i);
+  assert.match(wire.text, /lan rộng, không xác định được hướng/i);
 });

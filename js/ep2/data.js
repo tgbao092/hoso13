@@ -115,7 +115,7 @@ export const EP2_EVIDENCE = [
     name: 'Mẫu kìm bấm vé BL-02',
     location: 'Quầy vé — Phòng chờ',
     category: 'Soát vé',
-    text: 'Chiếc kìm sắt khắc mã BL-02 cắt lỗ tam giác khuyết lệch 2 mm. Mọi vé hợp lệ qua cổng Ga Bạch Liễu đêm 14/11/2013 đều bấm cùng mẫu này.',
+    text: 'Chiếc kìm sắt khắc mã BL-02 cắt lỗ tam giác khuyết lệch 2 mm. Mọi vé hợp lệ qua cổng Ga Bạch Liễu đêm 14 rạng sáng 15/11/2013 đều bấm cùng mẫu này.',
     proves: 'Tạo chuẩn vật lý để kiểm tra xem vé ghế 13 của Phúc đã được soát hay chưa.',
   },
   {
@@ -130,7 +130,7 @@ export const EP2_EVIDENCE = [
   {
     id: 'ev2_shift_sheet',
     num: 7,
-    name: 'Bảng phân ca đêm 14/11/2013',
+    name: 'Bảng phân ca đêm 14 rạng sáng 15/11/2013',
     location: 'Phòng chờ',
     category: 'Nhân chứng',
     text: 'Ghi rõ chuyến cuối năm 2013 vào ga trễ lúc 00:52 ở ray số 1. Ông Tùng trực cổng soát vé, chỉ thu được 12 cuống vé.',
@@ -142,7 +142,7 @@ export const EP2_EVIDENCE = [
     name: 'Sổ hành khách 2013',
     location: 'Bàn — Phòng trực ga',
     category: 'Che giấu 2013',
-    text: 'Trang đêm 14–15/11/2013 có số tổng 13 bị sửa mực đè thành 12. Dòng thứ 13 bị cạo giấy trắng; sát lề còn hằn dấu 13 nét gạch song song.',
+    text: 'Trang đêm 14 rạng sáng 15/11/2013 có số tổng 13 bị sửa mực đè thành 12. Dòng thứ 13 bị cạo giấy trắng; sát lề còn hằn dấu 13 nét gạch song song.',
     proves: 'Chứng minh sổ hành khách có đúng một người bị xóa — chưa chứng minh người đó là Phúc.',
   },
   {
@@ -187,7 +187,7 @@ export const EP2_EVIDENCE = [
     name: 'Nhật ký cảm biến ray 2013',
     location: 'Hộc thép — Trạm gác ghi',
     category: 'Kỹ thuật',
-    text: 'Băng in tự động đêm 15/11/2013: 00:13 mất nguồn; 00:13–00:26 cảm biến ray số 2 báo có toa dừng; 00:52 chuyến tàu thật vào ray số 1.',
+    text: 'Băng in tự động đêm 14 rạng sáng 15/11/2013: 00:13 mất nguồn; 00:13–00:26 cảm biến ray số 2 báo có toa dừng; 00:52 chuyến tàu thật vào ray số 1.',
     proves: 'Khớp độc lập với lời khai ông Tùng nghe tiếng phanh tàu trên sân ga trống lúc 00:13.',
   },
   {
@@ -443,7 +443,7 @@ export const EP2_DIALOGUES = {
   ],
   minh_first: [
     { speaker: 'investigator', text: '“Ông Minh, ông phụ trách Ga Bạch Liễu cả năm 2013 lẫn hiện tại?”' },
-    { speaker: 'minh', text: '“Tôi giữ sổ sách đúng quy định. Đêm 14/11/2013 có đúng 12 hành khách, khớp đủ 12 cuống vé.”' },
+    { speaker: 'minh', text: '“Tôi giữ sổ sách đúng quy định. Đêm 14 rạng sáng 15/11/2013 có đúng 12 hành khách, khớp đủ 12 cuống vé.”' },
     { speaker: 'investigator', text: '“Vậy sao có dấu hiệu thiếu người trên chuyến cuối?”' },
     { speaker: 'minh', text: '“Nếu điều tra viên định đổ chuyện ga sắp tháo dỡ cho sai phạm cũ thì không có bằng chứng đâu.”' },
   ],

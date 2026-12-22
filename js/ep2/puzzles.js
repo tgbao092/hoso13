@@ -323,7 +323,7 @@ export function renderEp2TimelinePuzzle(body, ctx) {
   let activeCardId = null;
 
   body.innerHTML = `
-    <p>Chọn một <strong>thẻ sự kiện</strong> rồi bấm vào <strong>mốc thời gian</strong> tương ứng (tách bạch rõ sự kiện đêm 14–15/11/2013 và việc kéo cần S-2 năm 2026).</p>
+    <p>Chọn một <strong>thẻ sự kiện</strong> rồi bấm vào <strong>mốc thời gian</strong> tương ứng (tách bạch rõ sự kiện đêm 14 rạng sáng 15/11/2013 và việc kéo cần S-2 năm 2026).</p>
     <div class="tl-pool-label">Kho thẻ sự kiện:</div>
     <div id="ep2-tl-pool" class="tl-card-pool" role="group" aria-label="Thẻ sự kiện Tập 2"></div>
     <div id="ep2-tl-list" class="tl-slot-list"></div>

@@ -228,7 +228,7 @@ export function validateLightSequence(order) {
   return {
     ok,
     message: ok
-      ? 'Ngăn bàn cue bật mở! Tìm thấy Nhật ký ánh sáng ngày 14/11/2013.'
+      ? 'Ngăn bàn cue bật mở! Tìm thấy Nhật ký ánh sáng đêm 14 rạng sáng 15/11/2013.'
       : 'Đèn sân khấu nháy nhẹ rồi tắt. Thứ tự chưa đúng với lời nhắc: “ánh trăng / cửa mở / còi tàu / cắt toàn bộ”. Bạn có thể thử lại không giới hạn.',
   };
 }
@@ -312,7 +312,7 @@ export function validateDeductionGroups(selected) {
 export function getFinalSubmissionBlockers(state) {
   const blockers = [];
   if (!state.flags.solved_timeline) {
-    blockers.push('hoàn thành Dòng thời gian đêm 14/11/2013');
+    blockers.push('hoàn thành Dòng thời gian đêm 14 rạng sáng 15/11/2013');
   }
   if (!validateDeductionGroups(state.deductionGroups).ok) {
     blockers.push('ghép đúng 4 nhóm chứng cứ (Phần A)');

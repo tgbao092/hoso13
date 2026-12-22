@@ -198,7 +198,7 @@ export function renderLightPuzzle(body, ctx) {
       <button id="light-reset" class="btn btn-sm" type="button">Xếp lại</button>
     </div>
     <div id="light-feedback" class="puzzle-feedback ${state.flags.solved_light_sequence ? 'ok' : ''}">
-      ${state.flags.solved_light_sequence ? 'Ngăn bàn đã mở — bạn đã lấy được Nhật ký ánh sáng 14/11/2013.' : 'Nhấp lần lượt vào 4 thẻ cue (nhấp vào ô bên dưới để gỡ).'}
+      ${state.flags.solved_light_sequence ? 'Ngăn bàn đã mở — bạn đã lấy được Nhật ký ánh sáng đêm 14 rạng sáng 15/11/2013.' : 'Nhấp lần lượt vào 4 thẻ cue (nhấp vào ô bên dưới để gỡ).'}
     </div>
   `;
 
@@ -290,15 +290,15 @@ export function renderSoundComparePuzzle(body, ctx) {
     <p>Phân biệt rõ dấu hiệu âm thanh của <strong>người sống dàn dựng</strong> và <strong>tiếng vọng 00:13</strong> (phụ đề &amp; dạng sóng trực quan luôn hiển thị để không phụ thuộc âm thanh).</p>
     <div class="waveform-box">
       <div class="wave-card">
-        <strong>[loa sau rèm] — Tiếng gõ giả</strong>
+        <strong>[loa sau rèm] — Ba tiếng gõ giả</strong>
         <div class="wave-bars" aria-label="Biểu đồ 3 nhịp bằng nhau">${fakeBars}</div>
-        <p style="font-size:0.86rem;margin:0 0 0.5rem;">3 nhịp bằng nhau, khô, cố định một hướng trái/phải.</p>
+        <p style="font-size:0.86rem;margin:0 0 0.5rem;">Ba tiếng gõ khô, đều nhau, cố định một hướng trái/phải.</p>
         <button id="btn-play-fake" class="btn btn-sm" type="button">Nghe mô phỏng (trái)</button>
       </div>
       <div class="wave-card">
         <strong>[tiếng vọng không rõ nguồn] — 00:13</strong>
         <div class="wave-bars" aria-label="Biểu đồ sóng rộng không cố định">${echoBars}</div>
-        <p style="font-size:0.86rem;margin:0 0 0.5rem;">Nhạc nền tắt trước khi vang, không xác định được hướng.</p>
+        <p style="font-size:0.86rem;margin:0 0 0.5rem;">Nhạc nền tắt trước khi ba tiếng gõ vọng lan rộng, không xác định được hướng.</p>
         <button id="btn-play-echo" class="btn btn-sm" type="button">Nghe mô phỏng</button>
       </div>
     </div>
@@ -381,7 +381,7 @@ export function renderTimelinePuzzle(body, ctx) {
   let activeCardId = null;
 
   body.innerHTML = `
-    <p>Chọn một <strong>thẻ sự kiện</strong> bên dưới, rồi bấm vào <strong>mốc thời gian</strong> tương ứng đêm 14/11/2013 để gắn (hoặc bấm lại mốc để gỡ). Hỗ trợ chuột, chạm và bàn phím.</p>
+    <p>Chọn một <strong>thẻ sự kiện</strong> bên dưới, rồi bấm vào <strong>mốc thời gian</strong> tương ứng đêm 14 rạng sáng 15/11/2013 để gắn (hoặc bấm lại mốc để gỡ). Hỗ trợ chuột, chạm và bàn phím.</p>
     <div class="tl-pool-label">Kho thẻ sự kiện:</div>
     <div id="timeline-pool" class="tl-card-pool" role="group" aria-label="Thẻ sự kiện"></div>
     <div id="timeline-list" class="tl-slot-list"></div>
@@ -499,7 +499,7 @@ export function renderDeductionBoard(body, ctx) {
   function renderPrereqBanner() {
     const groupOk = validateDeductionGroups(groups).ok;
     const checks = [
-      { ok: Boolean(state.flags.solved_timeline), label: 'Hoàn thành Dòng thời gian đêm 14/11/2013', action: 'timeline' },
+      { ok: Boolean(state.flags.solved_timeline), label: 'Hoàn thành Dòng thời gian đêm 14 rạng sáng 15/11/2013', action: 'timeline' },
       { ok: groupOk, label: 'Ghép đúng 4 nhóm chứng cứ (Phần A)', action: null },
       { ok: Boolean(state.flags.confronted_hoa), label: 'Đối chất bà Hòa tại Văn phòng giám đốc', action: 'office' },
     ];
