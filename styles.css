@@ -85,28 +85,45 @@ button, input, select { font: inherit; color: inherit; }
   align-items: center;
   overflow: hidden;
   padding: 1.5rem;
-  background: radial-gradient(circle at center, #26161a 0%, #0b0e15 72%);
+  background: #0b0e15;
 }
-.title-curtain-left, .title-curtain-right {
+.title-backdrop {
   position: absolute;
-  top: 0; bottom: 0; width: 22vw;
-  background: linear-gradient(90deg, #3c0c12, #7a1f28 55%, #2b090d);
-  opacity: 0.65;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
   pointer-events: none;
 }
-.title-curtain-left { left: 0; border-right: 2px solid rgba(232, 197, 137, 0.25); }
-.title-curtain-right { right: 0; border-left: 2px solid rgba(232, 197, 137, 0.25); transform: scaleX(-1); }
+.title-backdrop-img,
+.title-backdrop-svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  user-select: none;
+}
+.title-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(8, 11, 17, 0.14) 0%, rgba(7, 10, 15, 0.34) 72%, rgba(5, 7, 11, 0.56) 100%),
+    linear-gradient(180deg, rgba(8, 10, 16, 0.28) 0%, rgba(8, 10, 16, 0.12) 50%, rgba(8, 10, 16, 0.4) 100%);
+}
 .title-card {
   position: relative;
-  z-index: 1;
-  max-width: 560px;
+  z-index: 2;
+  max-width: 880px;
   width: 100%;
-  background: rgba(16, 18, 24, 0.92);
-  border: 1px solid var(--amber-dim);
-  border-radius: 12px;
-  padding: 2.2rem 2rem;
+  background: rgba(12, 15, 22, 0.86);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(232, 197, 137, 0.42);
+  border-radius: 14px;
+  padding: 2.15rem 2rem;
   text-align: center;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+  box-shadow: 0 24px 68px rgba(0, 0, 0, 0.78);
 }
 .series-kicker {
   margin: 0 0 0.5rem;
@@ -116,13 +133,14 @@ button, input, select { font: inherit; color: inherit; }
   font-weight: 600;
 }
 .game-title {
-  margin: 0 0 1rem;
+  margin: 0 0 0.85rem;
   font-family: var(--font-ui-title);
   font-weight: 700;
   font-size: clamp(2rem, 5vw, 3rem);
   color: var(--amber);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
 }
-.game-tagline { color: var(--text-muted); margin: 0 0 1.6rem; }
+.game-tagline { color: #dbd5c9; margin: 0 auto 1.5rem; max-width: 600px; }
 .title-actions {
   display: flex;
   flex-wrap: wrap;
@@ -149,6 +167,24 @@ button, input, select { font: inherit; color: inherit; }
   padding: 2rem;
   border-top: 1px solid var(--amber-dim);
   border-bottom: 1px solid var(--amber-dim);
+}
+.intro-portrait {
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 1rem;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid var(--amber-dim);
+  background: #141922;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+.intro-portrait svg,
+.portrait-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: inherit;
 }
 .audio-tag { color: var(--echo); font-size: 0.9rem; margin-bottom: 1.2rem; }
 .intro-quote {
@@ -198,6 +234,34 @@ button, input, select { font: inherit; color: inherit; }
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
 }
 .hud-title-group { display: flex; flex-direction: column; min-width: 0; }
+.hud-investigator-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  flex-shrink: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid rgba(232, 197, 137, 0.6);
+  background: #141922;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.hud-investigator-btn:hover,
+.hud-investigator-btn:focus-visible {
+  border-color: var(--echo);
+  box-shadow: 0 0 0 2px rgba(142, 202, 230, 0.35);
+  outline: none;
+}
+.hud-investigator-portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hud-investigator-portrait svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
 .hud-title-group strong { font-size: 0.88rem; line-height: 1.15; }
 .hud-goal {
   font-size: 0.74rem;
@@ -566,11 +630,18 @@ button, input, select { font: inherit; color: inherit; }
   margin-bottom: 0.25rem;
   flex-wrap: wrap;
 }
-.dialogue-portrait svg {
-  width: 26px;
-  height: 26px;
+.dialogue-portrait {
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
-  border: 1px solid rgba(232, 197, 137, 0.45);
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(232, 197, 137, 0.55);
+  background: #141922;
+}
+.dialogue-portrait svg {
+  width: 100%;
+  height: 100%;
   display: block;
 }
 #dialogue-speaker { font-size: 0.85rem; color: var(--amber); }
@@ -668,8 +739,46 @@ button, input, select { font: inherit; color: inherit; }
   padding: 0.2rem 0.55rem;
 }
 .dock-btn:hover, .dock-btn:focus-visible { border-color: var(--amber); background: #262934; outline: none; }
+.dock-btn.is-ready {
+  border-color: var(--amber);
+  background: #232836;
+  box-shadow: 0 0 0 1px rgba(232, 197, 137, 0.35);
+}
 .dock-btn span { font-weight: 600; font-size: 0.78rem; }
 .dock-btn small { color: var(--echo); font-size: 0.72rem; }
+.notebook-investigator-card {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 0.9rem;
+  border-radius: 10px;
+  background: rgba(20, 26, 36, 0.85);
+  border: 1px solid rgba(232, 197, 137, 0.3);
+}
+.notebook-investigator-avatar {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid var(--amber-dim);
+  background: #141922;
+}
+.notebook-investigator-avatar svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.notebook-investigator-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+.notebook-investigator-meta strong { color: var(--amber); font-size: 0.96rem; }
+.notebook-investigator-meta small { color: var(--text-muted); font-size: 0.8rem; }
+.notebook-investigator-meta span { color: var(--echo-bright); font-size: 0.78rem; }
 
 /* Modal */
 .modal-backdrop {
@@ -1064,8 +1173,8 @@ button, input, select { font: inherit; color: inherit; }
     gap: 0.3rem;
   }
   .scene-exits { max-width: 100%; justify-content: center; }
-  .bottom-dock { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; }
-  .dock-btn { flex-direction: column; gap: 0.05rem; min-height: 36px; padding: 0.2rem 0.25rem; }
+  .bottom-dock { display: flex; width: 100%; }
+  .dock-btn { flex: 1 1 0; flex-direction: column; gap: 0.05rem; min-height: 36px; padding: 0.2rem 0.25rem; }
   .dock-btn span { font-size: 0.72rem; }
   .dock-btn small { font-size: 0.66rem; }
   .subtitle-bar {
@@ -1080,46 +1189,59 @@ button, input, select { font: inherit; color: inherit; }
   .waveform-box, .ending-ticket-box, .ending-summary, .bp-controls { grid-template-columns: 1fr; }
 }
 
-/* Episode Picker & Tập 2 — Ga Bạch Liễu Theme */
+/* Episode Picker & Tập 2 / Tập 3 Themes */
 .episode-picker {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0.65rem;
-  margin: 0 0 1.35rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin: 0 0 1.4rem;
   text-align: left;
   width: 100%;
 }
 .episode-card {
   display: flex;
-  align-items: center;
-  gap: 0.65rem;
+  align-items: flex-start;
+  gap: 0.58rem;
   width: 100%;
   min-width: 0;
-  min-height: 62px;
-  padding: 0.65rem 0.8rem;
+  min-height: 78px;
+  padding: 0.72rem 0.75rem;
   border-radius: 10px;
   border: 1.5px solid var(--border);
-  background: rgba(24, 29, 39, 0.9);
+  background: rgba(20, 25, 35, 0.92);
   cursor: pointer;
   overflow: hidden;
   transition: border-color 0.16s ease, background 0.16s ease;
 }
 .episode-card:hover, .episode-card:focus-visible {
   border-color: var(--amber);
-  background: #232a36;
+  background: #232a38;
   outline: none;
+}
+.episode-card:focus-visible {
+  box-shadow: 0 0 0 2px rgba(232, 197, 137, 0.45);
 }
 .episode-card.active {
   border-color: var(--echo);
   background: #142838;
-  box-shadow: 0 0 0 1px rgba(142, 202, 230, 0.35);
+  box-shadow: 0 0 0 1px rgba(142, 202, 230, 0.38);
+}
+.episode-card.is-locked {
+  border-style: dashed;
+  border-color: rgba(181, 146, 91, 0.42);
+  background: rgba(16, 19, 27, 0.82);
+}
+.episode-card.is-locked.active {
+  border-style: solid;
+  border-color: var(--amber-dim);
+  background: rgba(34, 27, 23, 0.9);
 }
 .episode-card .ep-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
   border-radius: 8px;
   background: rgba(232, 197, 137, 0.12);
@@ -1129,36 +1251,61 @@ button, input, select { font: inherit; color: inherit; }
   background: rgba(142, 202, 230, 0.18);
   color: var(--echo-bright);
 }
+.episode-card.is-locked .ep-icon {
+  background: rgba(181, 146, 91, 0.12);
+  color: var(--amber-dim);
+}
 .episode-card .ep-meta {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
   min-width: 0;
-  gap: 0.12rem;
+  gap: 0.22rem;
+}
+.ep-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
 }
 .episode-card .ep-meta strong {
-  font-size: 0.9rem;
-  line-height: 1.2;
+  font-size: 0.89rem;
+  line-height: 1.25;
   color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .episode-card .ep-meta small {
   font-size: 0.74rem;
-  color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.3;
+  color: #cbc4b8;
+}
+.ep-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--amber);
+  border: 1px solid rgba(232, 197, 137, 0.48);
+  background: rgba(122, 31, 40, 0.35);
   white-space: nowrap;
 }
-
-body.episode-ep2 .title-screen {
-  background: radial-gradient(circle at center, #112433 0%, #070d14 74%);
+.episode-card:not(.is-locked) .ep-status-pill {
+  color: var(--echo-bright);
+  border-color: rgba(142, 202, 230, 0.55);
+  background: rgba(20, 56, 78, 0.55);
 }
-body.episode-ep2 .title-curtain-left,
-body.episode-ep2 .title-curtain-right {
-  background: linear-gradient(90deg, #0d1d2b, #1d3c52 55%, #09131c);
-  border-color: rgba(142, 202, 230, 0.25);
+
+body.episode-ep2 .title-scrim {
+  background:
+    radial-gradient(circle at 50% 48%, rgba(8, 20, 30, 0.22) 0%, rgba(6, 12, 20, 0.58) 72%, rgba(4, 8, 14, 0.82) 100%),
+    linear-gradient(180deg, rgba(6, 14, 24, 0.42) 0%, rgba(6, 14, 24, 0.24) 50%, rgba(5, 10, 18, 0.58) 100%);
+}
+body.episode-ep3 .title-scrim {
+  background:
+    radial-gradient(circle at 50% 48%, rgba(16, 14, 26, 0.24) 0%, rgba(9, 10, 18, 0.6) 72%, rgba(5, 6, 12, 0.84) 100%),
+    linear-gradient(180deg, rgba(12, 12, 22, 0.44) 0%, rgba(10, 12, 20, 0.26) 50%, rgba(6, 8, 14, 0.6) 100%);
 }
 body.episode-ep2 .badge-chapter {
   background: #1e4b63;

@@ -25,11 +25,13 @@ import {
   canConfrontMinh,
   canConfrontTung,
   canEnterEchoCar,
+  canOpenEp2DeductionBoard,
   canSubmitEp2FinalDeduction,
   createEp2InitialState,
   deserializeEp2State,
   getEp2ActiveHintContext,
   getEp2CurrentChapter,
+  getEp2DeductionBoardMissingSteps,
   getEp2SceneLockHint,
   isEp2SceneUnlocked,
   serializeEp2State,
@@ -47,8 +49,10 @@ import {
   serializeState,
 } from '../js/state.js';
 import {
+  EPISODE_CATALOG_IDS,
   EPISODE_SAVE_KEYS,
   clearEpisodeState,
+  getEpisode3Status,
   loadEpisodeState,
   saveEpisodeState,
 } from '../js/storage.js';
@@ -481,4 +485,42 @@ test('regression: ep2 overnight date phrasing standardized to đêm 14 rạng s�
   assert.match(combined, /đêm 14 rạng sáng 15\/11\/2013/i);
   assert.doesNotMatch(combined, /đêm 15\/11\/2013/i);
   assert.doesNotMatch(combined, /đêm 14–15\/11\/2013/i);
+});
+
+test('ep2 deduction board gate unlocks only after investigation completes', () => {
+  const s = createEp2InitialState();
+  assert.equal(canOpenEp2DeductionBoard(s), false);
+  assert.equal(getEp2DeductionBoardMissingSteps(s).length, 4);
+
+  s.flags.confronted_linh = true;
+  s.flags.confronted_minh = true;
+  s.flags.solved_radio_tuning = true;
+  assert.equal(canOpenEp2DeductionBoard(s), false);
+
+  s.flags.solved_timeline = true;
+  assert.equal(canOpenEp2DeductionBoard(s), true);
+  assert.equal(getEp2DeductionBoardMissingSteps(s).length, 0);
+});
+
+test('episode 3 is visible in selector with clear unlock condition (distinct from chapter 3)', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const htmlSrc = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.deepEqual(EPISODE_CATALOG_IDS, ['ep1', 'ep2', 'ep3']);
+  assert.match(htmlSrc, /id="ep-card-ep3"[^>]*data-episode="ep3"/);
+  assert.match(htmlSrc, /Tập 3\s*—\s*Đài Khuya/);
+
+  const locked = getEpisode3Status(null);
+  assert.equal(locked.locked, true);
+  assert.equal(locked.playable, false);
+  assert.match(locked.cardSubtitle, /Tập 2/);
+  assert.doesNotMatch(locked.detailSummary, /Chương 3/i);
+
+  const doneEp2 = createEp2InitialState();
+  doneEp2.flags.submitted_final_deduction = true;
+  const unlocked = getEpisode3Status(doneEp2);
+  assert.equal(unlocked.locked, false);
+  assert.equal(unlocked.unlockedByProgress, true);
+  assert.equal(unlocked.playable, false);
+  assert.match(unlocked.detailSummary, /FM 91\.3/);
+  assert.match(unlocked.detailSummary, /Đài Khuya/);
 });

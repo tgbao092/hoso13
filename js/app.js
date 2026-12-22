@@ -14,6 +14,7 @@ import {
 } from './data.js';
 import {
   SETTINGS_KEY,
+  getEpisode3Status,
   getEpisodeSaveSummary,
   loadEpisodeState,
   saveEpisodeState,
@@ -27,12 +28,14 @@ import {
   addTestimony,
   canConfrontHoa,
   canConfrontKhoa,
+  canOpenDeductionBoard,
   canOpenHiddenDoor,
   canSubmitFinalDeduction,
   createInitialState,
   deserializeState,
   getActiveHintContext,
   getCurrentChapter,
+  getDeductionBoardMissingSteps,
   getHiddenDoorMissingSteps,
   getSceneLockHint,
   isSceneUnlocked,
@@ -41,6 +44,7 @@ import {
   upsertNote,
 } from './state.js';
 import {
+  INVESTIGATOR_PORTRAIT_ASSET,
   getSceneImageSpec,
   renderEvidenceSvg,
   renderLegacySceneSvg,
@@ -48,6 +52,7 @@ import {
   renderPortraitSvg,
   renderSceneSvg,
   renderTally13Svg,
+  renderTitleBackdropSvg,
 } from './art.js';
 import {
   computeBubblePlacement,
@@ -82,6 +87,28 @@ const EP1_DEFAULT_ENDING = {
   replayLabel: 'Chơi lại từ đầu',
   returnLabel: 'Quay lại nhà hát',
   nextEpisode: 'ep2',
+  nextLabel: 'Sang Tập 2 — Ga Bạch Liễu',
+};
+
+const EPISODE_TITLE_META = {
+  ep1: {
+    kicker: 'HỒ SƠ 13 • TẬP 1',
+    title: 'Nhà Hát Màn Đen',
+    tagline: 'Mỗi đêm, đúng 00:13, nhà hát cũ bật đèn và phát lại một câu thoại từ buổi diễn cuối cách đây 13 năm.',
+    label: 'Tập 1 — Nhà Hát Màn Đen',
+  },
+  ep2: {
+    kicker: 'HỒ SƠ 13 • TẬP 2',
+    title: 'Ga Bạch Liễu',
+    tagline: 'Chuyến tàu cuối dừng ở sân ga dù không có trong lịch chạy. Vé ghế 13 của Phúc chưa từng được soát.',
+    label: 'Tập 2 — Ga Bạch Liễu',
+  },
+  ep3: {
+    kicker: 'HỒ SƠ 13 • TẬP 3',
+    title: 'Đài Khuya',
+    tagline: 'Đầu mối FM 91.3 • Kênh Đêm dẫn về phòng máy analog đã cắt điện lưới từ năm 2022.',
+    label: 'Tập 3 — Đài Khuya',
+  },
 };
 
 const EPISODE_META = {
@@ -107,6 +134,8 @@ const EPISODE_META = {
     isSceneUnlocked,
     getSceneLockHint,
     canSubmitFinalDeduction,
+    canOpenDeductionBoard,
+    getDeductionBoardMissingSteps,
   },
 };
 
@@ -141,6 +170,7 @@ const ep2 = createEp2Controller({
   maybeAutoSaveChapter,
   startEchoTimer,
   stopEchoTimer,
+  mountInvestigatorCard,
 });
 
 function getEpConfig(epId = activeEpisode) {
@@ -151,17 +181,59 @@ function isEp2() {
   return activeEpisode === 'ep2';
 }
 
+function initTitleBackdropFallback() {
+  const wrap = $('title-backdrop');
+  const img = $('title-backdrop-img');
+  if (!wrap || !img) return;
+  const swapToSvg = () => {
+    wrap.innerHTML = renderTitleBackdropSvg();
+  };
+  img.addEventListener('error', swapToSvg, { once: true });
+  if (img.complete && img.naturalWidth === 0) {
+    swapToSvg();
+  }
+}
+
+function mountPortrait(container, characterId, svgFn = renderPortraitSvg) {
+  if (!container) return;
+  if (characterId === 'investigator') {
+    container.innerHTML = `<img class="portrait-img" src="${INVESTIGATOR_PORTRAIT_ASSET}" alt="" draggable="false">`;
+    const img = container.querySelector('.portrait-img');
+    img?.addEventListener(
+      'error',
+      () => {
+        container.innerHTML = svgFn('investigator');
+      },
+      { once: true }
+    );
+    return;
+  }
+  container.innerHTML = svgFn(characterId);
+}
+
+function mountInvestigatorCard(container, subtitleText) {
+  if (!container) return;
+  const chars = getEpConfig().characters;
+  const inv = chars.investigator || { name: 'Điều tra viên', role: 'Người được kho lưu trữ cử đến' };
+  const card = document.createElement('div');
+  card.className = 'notebook-investigator-card';
+  card.innerHTML = `
+    <div class="notebook-investigator-avatar" aria-hidden="true"></div>
+    <div class="notebook-investigator-meta">
+      <strong>${inv.name}</strong>
+      <small>${inv.role}</small>
+      <span>${subtitleText}</span>
+    </div>`;
+  mountPortrait(card.querySelector('.notebook-investigator-avatar'), 'investigator');
+  container.prepend(card);
+}
+
 function selectEpisode(epId) {
-  if (epId !== 'ep1' && epId !== 'ep2') return;
+  if (!EPISODE_TITLE_META[epId]) return;
   activeEpisode = epId;
   document.body.classList.toggle('episode-ep2', epId === 'ep2');
-  const meta = epId === 'ep2'
-    ? {
-        kicker: 'HỒ SƠ 13 • TẬP 2',
-        title: 'Ga Bạch Liễu',
-        tagline: 'Chuyến tàu cuối dừng ở sân ga dù không có trong lịch chạy. Vé ghế 13 của Phúc chưa từng được soát.',
-      }
-    : EPISODE_META.ep1;
+  document.body.classList.toggle('episode-ep3', epId === 'ep3');
+  const meta = EPISODE_TITLE_META[epId];
   $('title-kicker').textContent = meta.kicker;
   $('title-heading').textContent = meta.title;
   $('title-tagline').textContent = meta.tagline;
@@ -217,24 +289,45 @@ function updateTitleSaveSummary() {
     totalEvidence: EVIDENCE.length,
     defaultSceneName: 'Sảnh',
   });
-  const ep2Summary = getEpisodeSaveSummary(loadSavedGame('ep2'), {
+  const ep2Saved = loadSavedGame('ep2');
+  const ep2Summary = getEpisodeSaveSummary(ep2Saved, {
     getChapter: ep2.getCurrentChapter,
     scenes: ep2.scenes,
     totalEvidence: ep2.totalEvidence,
     defaultSceneName: 'Sân ga Bạch Liễu',
   });
+  const ep3Status = getEpisode3Status(ep2Saved);
+
   const ep1Label = $('ep-save-ep1');
   const ep2Label = $('ep-save-ep2');
+  const ep3Label = $('ep-save-ep3');
+  const ep3Badge = $('ep-badge-ep3');
+  const ep3Card = $('ep-card-ep3');
   if (ep1Label) ep1Label.textContent = ep1Summary.text;
   if (ep2Label) ep2Label.textContent = ep2Summary.text;
+  if (ep3Label) ep3Label.textContent = ep3Status.cardSubtitle;
+  if (ep3Badge) ep3Badge.textContent = ep3Status.badgeText;
+  if (ep3Card) ep3Card.classList.toggle('is-locked', ep3Status.locked);
 
-  const activeSummary = activeEpisode === 'ep2' ? ep2Summary : ep1Summary;
   const btnContinue = $('btn-continue');
+  const btnNewGame = $('btn-new-game');
   const summary = $('save-summary');
+
+  if (activeEpisode === 'ep3') {
+    btnContinue.disabled = true;
+    btnNewGame.disabled = true;
+    btnNewGame.textContent = ep3Status.actionLabel;
+    summary.textContent = ep3Status.detailSummary;
+    return;
+  }
+
+  btnNewGame.disabled = false;
+  btnNewGame.textContent = 'Hồ sơ mới';
+  const activeSummary = activeEpisode === 'ep2' ? ep2Summary : ep1Summary;
   btnContinue.disabled = !activeSummary.hasSave;
   summary.textContent = activeSummary.hasSave
     ? `Bản lưu gần nhất (${activeEpisode === 'ep2' ? 'Tập 2' : 'Tập 1'}): ${activeSummary.text}`
-    : `Chưa có bản lưu cho ${activeEpisode === 'ep2' ? 'Tập 2 — Ga Bạch Liễu' : 'Tập 1 — Nhà Hát Màn Đen'}.`;
+    : `Chưa có bản lưu cho ${EPISODE_TITLE_META[activeEpisode].label}.`;
 }
 
 function showToast(message) {
@@ -381,9 +474,7 @@ function renderBubble(speakerId, text, actions = [], hintText = '') {
   const chars = getEpConfig().characters;
   const person = chars[speakerId] || chars.investigator;
   const bubble = $('dialogue-bubble');
-  $('dialogue-portrait').innerHTML = isEp2()
-    ? ep2.renderPortraitSvg(person.id)
-    : renderPortraitSvg(person.id);
+  mountPortrait($('dialogue-portrait'), person.id, isEp2() ? ep2.renderPortraitSvg : renderPortraitSvg);
   $('dialogue-speaker').textContent = person.name;
   $('dialogue-role').textContent = person.role;
   $('dialogue-text').textContent = text;
@@ -488,7 +579,14 @@ function getHotspots(sceneId) {
                 echo: true,
                 done: f.submitted_final_deduction,
                 onClick: () => {
-                  showLine('investigator', 'Đường ray cũ dẫn về Ga Bạch Liễu — nơi vé tàu ghế 13 của Phúc hướng tới. Chốt hồ sơ tại Bảng suy luận trước khi lên đường.');
+                  const unlocked = canOpenDeductionBoard(state);
+                  showLine(
+                    'investigator',
+                    unlocked
+                      ? 'Đường ray cũ dẫn về Ga Bạch Liễu — nơi vé tàu ghế 13 của Phúc hướng tới. Bảng suy luận cuối tập đã mở.'
+                      : 'Đường ray cũ dẫn về Ga Bạch Liễu — nơi vé tàu ghế 13 của Phúc hướng tới. Hãy hoàn tất điều tra để mở Bảng suy luận cuối tập.',
+                    unlocked ? [{ label: 'Mở Bảng suy luận', cls: 'btn-sm btn-accent', onClick: openDeductionModal }] : []
+                  );
                 },
               },
             ]
@@ -1112,14 +1210,26 @@ function handleHoaClick() {
             true
           );
           upsertNote(state, 'note_hoa_confront', 'Hòa đối diện hậu quả việc sửa hồ sơ và giấu khu vực bịt kín trước đợt cải tạo. Nỗi sợ năm 2013 giải thích động cơ, không miễn trách nhiệm.', 'Lời khai', 'testimony');
-          showToast('Đã hoàn tất đối chất bà Hòa! Mở Bảng suy luận để khép hồ sơ.');
+          updateHud();
+          if (canOpenDeductionBoard(state)) {
+            showToast('Đã hoàn tất điều tra! Bảng suy luận cuối tập đã mở.');
+          } else {
+            const missing = getDeductionBoardMissingSteps(state);
+            showToast(`Đã đối chất bà Hòa! Hoàn tất thêm để mở Bảng suy luận: ${missing.join('; ')}.`);
+          }
           saveGame(false);
           renderScene();
         });
       },
     });
   } else if (state.flags.confronted_hoa) {
-    actions.push({ label: 'Mở Bảng suy luận', cls: 'btn-sm btn-accent', onClick: openDeductionModal });
+    if (canOpenDeductionBoard(state)) {
+      actions.push({ label: 'Mở Bảng suy luận', cls: 'btn-sm btn-accent', onClick: openDeductionModal });
+    } else if (!state.flags.solved_tape && state.flags.found_phuc_tape) {
+      actions.push({ label: 'Lắp băng cassette', cls: 'btn-sm btn-primary', onClick: openCassetteModal });
+    } else if (!state.flags.solved_timeline) {
+      actions.push({ label: 'Mở Dòng thời gian', cls: 'btn-sm btn-primary', onClick: openTimelineModal });
+    }
   }
 
   showLine(
@@ -1358,6 +1468,10 @@ function openCassetteModal() {
         showSubtitle('[băng cassette]', '“Vân, mọi người ra hết chưa? Có tiếng ở trong phòng cũ. Bạch Liễu. Chuyến cuối. Có một ghế không có tên.”');
         addNote(state, 'note_tape_solved', 'Băng của Phúc (A → B → C): nhắc Bạch Liễu, chuyến cuối, và “một ghế không có tên”.', 'Phòng 13');
         maybeAutoSaveChapter();
+        updateHud();
+        if (canOpenDeductionBoard(state) && !state.flags.submitted_final_deduction) {
+          showToast('Đã hoàn tất điều tra! Bảng suy luận cuối tập đã mở.');
+        }
         saveGame(false);
       },
       onSave: () => saveGame(false),
@@ -1372,6 +1486,10 @@ function openTimelineModal() {
       onSolve: () => {
         state.flags.solved_timeline = true;
         addNote(state, 'note_timeline_done', 'Dòng thời gian đã khớp: 23:58 → 00:13 → 00:17 → 00:20 → 00:26 → Chưa rõ.', 'Thời gian');
+        updateHud();
+        if (canOpenDeductionBoard(state) && !state.flags.submitted_final_deduction) {
+          showToast('Đã hoàn tất điều tra! Bảng suy luận cuối tập đã mở.');
+        }
         saveGame(false);
       },
       onSave: () => saveGame(false),
@@ -1380,6 +1498,11 @@ function openTimelineModal() {
 }
 
 function openDeductionModal() {
+  if (!canOpenDeductionBoard(state)) {
+    const missing = getDeductionBoardMissingSteps(state);
+    showToast(`Bảng suy luận chỉ mở sau khi hoàn tất điều tra. Còn thiếu: ${missing.join('; ')}.`);
+    return;
+  }
   openModal('Câu đố 5 — Bảng suy luận & Kết luận cuối', (body) => {
     renderDeductionBoard(body, {
       state,
@@ -1449,8 +1572,12 @@ function openNotebookModal() {
               </div>`;
             }).join('')}
           </div>
-          <div class="row-actions"><button id="nb-open-tl" class="btn btn-primary btn-sm" type="button">${state.flags.solved_timeline ? 'Xem lại câu đố Dòng thời gian' : 'Mở câu đố Dòng thời gian'}</button></div>`;
+          <div class="row-actions">
+            <button id="nb-open-tl" class="btn btn-primary btn-sm" type="button">${state.flags.solved_timeline ? 'Xem lại câu đố Dòng thời gian' : 'Mở câu đố Dòng thời gian'}</button>
+            ${canOpenDeductionBoard(state) ? '<button id="nb-open-ded" class="btn btn-accent btn-sm" type="button">Mở Bảng suy luận</button>' : ''}
+          </div>`;
         pane.querySelector('#nb-open-tl').addEventListener('click', openTimelineModal);
+        pane.querySelector('#nb-open-ded')?.addEventListener('click', openDeductionModal);
       } else {
         pane.innerHTML = `
           <div class="puzzle-feedback">
@@ -1468,6 +1595,7 @@ function openNotebookModal() {
         draw();
       });
     });
+    mountInvestigatorCard(body, `Chương ${getCurrentChapter(state)}/${CHAPTERS.length} • ${state.evidence.length}/${EVIDENCE.length} vật chứng`);
     draw();
   });
 }
@@ -1709,11 +1837,11 @@ function updateHud() {
   $('dock-evidence-count').textContent = `${state.evidence.length}/${cfg.totalEvidence}`;
   const unlockedCount = cfg.sceneOrder.filter((id) => cfg.isSceneUnlocked(state, id)).length;
   $('dock-scenes-count').textContent = `${unlockedCount}/${cfg.sceneOrder.length}`;
-  $('dock-deduction-status').textContent = state.flags.submitted_final_deduction
-    ? 'Hoàn tất'
-    : cfg.canSubmitFinalDeduction(state)
-      ? 'Sẵn sàng'
-      : 'Chưa chốt';
+  const deductionUnlocked = cfg.canOpenDeductionBoard(state);
+  const deductionBtn = $('dock-deduction');
+  deductionBtn.classList.toggle('hidden', !deductionUnlocked);
+  deductionBtn.classList.toggle('is-ready', deductionUnlocked && !state.flags.submitted_final_deduction);
+  $('dock-deduction-status').textContent = state.flags.submitted_final_deduction ? 'Hoàn tất' : 'Sẵn sàng';
 
   const timerBadge = $('hud-echo-timer');
   if (state.echoActive && state.scene === cfg.echoScene) {
@@ -1850,9 +1978,15 @@ function renderEnding() {
   $('btn-ending-return').textContent = data.returnLabel;
   const nextBtn = $('btn-ending-next');
   nextBtn.classList.toggle('hidden', !data.nextEpisode);
+  if (data.nextLabel) nextBtn.textContent = data.nextLabel;
 }
 
 function startNewGame(epId = activeEpisode) {
+  if (epId === 'ep3') {
+    const status = getEpisode3Status(loadSavedGame('ep2'));
+    showToast(status.detailSummary);
+    return;
+  }
   selectEpisode(epId);
   const cfg = getEpConfig(epId);
   audio.startAmbient();
@@ -1863,6 +1997,7 @@ function startNewGame(epId = activeEpisode) {
   $('intro-audio-tag').textContent = cfg.introTag;
   $('intro-text').textContent = cfg.introText;
   $('btn-enter-foyer').textContent = cfg.introBtn;
+  mountPortrait($('intro-portrait'), 'investigator');
   setScreen('intro');
 }
 
@@ -1906,6 +2041,11 @@ function bindEvents() {
   });
 
   $('btn-hint').addEventListener('click', () => (isEp2() ? ep2.openHintModal() : openHintModal()));
+  $('btn-hud-investigator').addEventListener('click', () => {
+    audio.playClick();
+    if (isEp2()) ep2.openNotebookModal();
+    else openNotebookModal();
+  });
   $('btn-save').addEventListener('click', () => saveGame(true));
   $('btn-settings').addEventListener('click', openSettingsModal);
   $('btn-fullscreen').addEventListener('click', toggleFullscreen);
@@ -1972,11 +2112,20 @@ function bindEvents() {
   });
   $('btn-ending-next').addEventListener('click', () => {
     audio.playClick();
+    if (isEp2()) {
+      saveGame(false);
+      setScreen('title');
+      selectEpisode('ep3');
+      return;
+    }
     startNewGame('ep2');
   });
 }
 
 applyVisualSettings();
+initTitleBackdropFallback();
+mountPortrait($('hud-investigator-portrait'), 'investigator');
+mountPortrait($('intro-portrait'), 'investigator');
 bindEvents();
 selectEpisode('ep1');
 updateFullscreenButton();

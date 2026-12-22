@@ -327,6 +327,19 @@ export function canSubmitFinalDeduction(state) {
   return getFinalSubmissionBlockers(state).length === 0;
 }
 
+export function getDeductionBoardMissingSteps(state) {
+  const f = state?.flags || {};
+  const missing = [];
+  if (!f.solved_tape) missing.push('giải mã băng cassette của Phúc');
+  if (!f.solved_timeline) missing.push('hoàn thành Dòng thời gian đêm 14 rạng sáng 15/11/2013');
+  if (!f.confronted_hoa) missing.push('đối chất bà Hòa tại Văn phòng giám đốc');
+  return missing;
+}
+
+export function canOpenDeductionBoard(state) {
+  return Boolean(state?.flags?.submitted_final_deduction || getDeductionBoardMissingSteps(state).length === 0);
+}
+
 export function validateFinalSubmission(state, answers) {
   const blockers = getFinalSubmissionBlockers(state);
   if (blockers.length > 0) {

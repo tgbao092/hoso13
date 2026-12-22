@@ -87,14 +87,59 @@ export function renderPortraitSvg(characterId) {
         <text x="48" y="53" text-anchor="middle" fill="#b8e3f5" font-size="14" font-family="serif">00:13</text>
       </svg>`,
     investigator: `
-      <svg viewBox="0 0 96 96" aria-hidden="true">
-        <rect width="96" height="96" rx="8" fill="#17191d"/>
-        <path d="M18 96c5-23 14-31 30-31s25 8 30 31Z" fill="#3a332b" stroke="#120f0d" stroke-width="2"/>
-        <path d="M35 66l13 18 13-18" fill="#63584b"/>
-        <ellipse cx="48" cy="41" rx="14" ry="16" fill="#2c2623" stroke="#d8be90" stroke-width="1.2"/>
-        <path d="M24 34h48l-6-4H30Z" fill="#261f1a" stroke="#b99c6b" stroke-width="1.2"/>
-        <path d="M33 30c2-11 8-14 15-14s13 3 15 14Z" fill="#261f1a" stroke="#b99c6b" stroke-width="1.2"/>
-        <circle cx="48" cy="52" r="2" fill="#e8c589" opacity="0.6"/>
+      <svg viewBox="0 0 160 160" aria-hidden="true">
+        <defs>
+          <radialGradient id="invBg" cx="50%" cy="36%" r="66%">
+            <stop offset="0%" stop-color="#2a3542"/>
+            <stop offset="54%" stop-color="#151c26"/>
+            <stop offset="100%" stop-color="#090c12"/>
+          </radialGradient>
+          <radialGradient id="invAmber" cx="72%" cy="68%" r="50%">
+            <stop offset="0%" stop-color="#e8c589" stop-opacity="0.38"/>
+            <stop offset="48%" stop-color="#b57e3e" stop-opacity="0.12"/>
+            <stop offset="100%" stop-color="#0c1018" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="invCyan" cx="24%" cy="30%" r="48%">
+            <stop offset="0%" stop-color="#8ecae6" stop-opacity="0.25"/>
+            <stop offset="100%" stop-color="#0c1018" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="coatGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#3e4742"/>
+            <stop offset="48%" stop-color="#282f2c"/>
+            <stop offset="100%" stop-color="#151918"/>
+          </linearGradient>
+          <linearGradient id="headGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#161a1f"/>
+            <stop offset="68%" stop-color="#1f2327"/>
+            <stop offset="100%" stop-color="#4e4032"/>
+          </linearGradient>
+          <linearGradient id="dossierGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#4f392b"/>
+            <stop offset="100%" stop-color="#211610"/>
+          </linearGradient>
+        </defs>
+        <rect width="160" height="160" rx="14" fill="url(#invBg)"/>
+        <rect width="160" height="160" rx="14" fill="url(#invCyan)"/>
+        <rect width="160" height="160" rx="14" fill="url(#invAmber)"/>
+        <path d="M16 160 C22 122 44 106 80 100 C116 106 138 122 144 160 Z" fill="url(#coatGrad)" stroke="#0c0f11" stroke-width="2.2"/>
+        <path d="M22 150 C30 120 48 106 66 102" fill="none" stroke="#8ecae6" stroke-width="1.6" opacity="0.45" stroke-linecap="round"/>
+        <path d="M138 150 C130 120 112 106 94 102" fill="none" stroke="#e8c589" stroke-width="1.6" opacity="0.52" stroke-linecap="round"/>
+        <rect x="70" y="82" width="20" height="24" rx="6" fill="#181c20"/>
+        <path d="M80 32 C95 32 102 45 100 62 C99 71 96 78 90 84 C86 89 83 90 80 90 C77 90 74 89 70 84 C64 78 61 71 60 62 C58 45 65 32 80 32 Z" fill="url(#headGrad)"/>
+        <path d="M58 65 C55 50 58 34 69 29 C78 24 91 25 99 33 C105 40 106 52 102 64 C101 54 98 47 92 44 C84 40 75 43 68 45 C62 48 59 56 58 65 Z" fill="#12151a"/>
+        <path d="M100 62 C99 71 96 78 90 84 C87 87 84 89 82 90" fill="none" stroke="#e8c589" stroke-width="1.5" opacity="0.65" stroke-linecap="round"/>
+        <path d="M46 112 L58 78 L80 105 L66 124 Z" fill="#29302d" stroke="#0c0f11" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M114 112 L102 78 L80 105 L94 124 Z" fill="#333b37" stroke="#0c0f11" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M102 78 L114 112 L94 124" fill="none" stroke="#f0d092" stroke-width="1.5" opacity="0.82" stroke-linejoin="round"/>
+        <path d="M36 128 L87 120 L96 160 L43 160 Z" fill="url(#dossierGrad)" stroke="#100a07" stroke-width="1.8"/>
+        <circle cx="75" cy="139" r="2" fill="#b5925b"/>
+        <g transform="translate(110,127) rotate(-24)">
+          <rect x="-4" y="-1" width="8" height="29" rx="3" fill="#242930" stroke="#0b0e12" stroke-width="1.3"/>
+          <rect x="-3.5" y="2" width="7" height="3" fill="#b5925b"/>
+          <ellipse cx="0" cy="-1" rx="3.4" ry="2" fill="#fff2ce"/>
+          <circle cx="0" cy="-4" r="10" fill="#e8c589" opacity="0.34"/>
+        </g>
+        <rect x="2" y="2" width="156" height="156" rx="12" fill="none" stroke="#b5925b" stroke-width="1.2" opacity="0.4"/>
       </svg>`,
   };
   return portraits[characterId] || portraits.investigator;
@@ -129,6 +174,109 @@ export function renderEvidenceSvg(evidenceId) {
     ev_chalk_marks: wrap(`<path d="M22 64L48 44l18 6 16-24" fill="none" stroke="#d9f0fa" stroke-width="4" stroke-linecap="round" stroke-dasharray="6 5"/><circle cx="84" cy="24" r="3" fill="#8ecae6"/>`, '#0b1926'),
   };
   return map[evidenceId] || wrap(`<circle cx="60" cy="42" r="18" fill="#8ecae6"/>`);
+}
+
+export const TITLE_BACKDROP_ASSET = 'assets/scenes/title_backdrop.png';
+export const TITLE_BACKDROP_SVG_ASSET = 'assets/scenes/title_backdrop.svg';
+export const INVESTIGATOR_PORTRAIT_ASSET = 'assets/characters/investigator_portrait.png';
+export const INVESTIGATOR_PORTRAIT_SVG_ASSET = 'assets/characters/investigator_portrait.svg';
+
+export function renderTitleBackdropSvg() {
+  return `<svg viewBox="0 0 1600 900" class="title-backdrop-svg" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="tbSky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#070a10"/>
+        <stop offset="48%" stop-color="#0c131f"/>
+        <stop offset="100%" stop-color="#141820"/>
+      </linearGradient>
+      <radialGradient id="tbAmber" cx="18%" cy="40%" r="36%">
+        <stop offset="0%" stop-color="#e8c589" stop-opacity="0.48"/>
+        <stop offset="42%" stop-color="#b57d3e" stop-opacity="0.16"/>
+        <stop offset="100%" stop-color="#0c1018" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="tbCyan" cx="84%" cy="48%" r="40%">
+        <stop offset="0%" stop-color="#8ecae6" stop-opacity="0.28"/>
+        <stop offset="50%" stop-color="#2c536d" stop-opacity="0.14"/>
+        <stop offset="100%" stop-color="#0c1018" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="tbRed" cx="85%" cy="39%" r="10%">
+        <stop offset="0%" stop-color="#d06565" stop-opacity="0.72"/>
+        <stop offset="45%" stop-color="#9e2d38" stop-opacity="0.2"/>
+        <stop offset="100%" stop-color="#0c1018" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="tbCenter" cx="50%" cy="54%" r="38%">
+        <stop offset="0%" stop-color="#090c13" stop-opacity="0.9"/>
+        <stop offset="65%" stop-color="#0c1018" stop-opacity="0.55"/>
+        <stop offset="100%" stop-color="#0c1018" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="tbVelvet" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#350b11"/>
+        <stop offset="42%" stop-color="#7a1f28"/>
+        <stop offset="72%" stop-color="#4d131a"/>
+        <stop offset="100%" stop-color="#1b090c"/>
+      </linearGradient>
+    </defs>
+    <rect width="1600" height="900" fill="url(#tbSky)"/>
+    <ellipse cx="800" cy="560" rx="900" ry="180" fill="#182433" opacity="0.28"/>
+    <g opacity="0.34" stroke="#5b7896" fill="none">
+      <path d="M980 510 L1000 185 L1020 510" stroke-width="2.2"/>
+      <line x1="985" y1="430" x2="1015" y2="430" stroke-width="1.6"/>
+      <line x1="989" y1="360" x2="1011" y2="360" stroke-width="1.6"/>
+      <line x1="993" y1="295" x2="1007" y2="295" stroke-width="1.5"/>
+      <line x1="996" y1="238" x2="1004" y2="238" stroke-width="1.4"/>
+      <path d="M985 430 L1011 360 M1015 430 L989 360 M989 360 L1007 295 M1011 360 L993 295 M993 295 L1004 238 M1007 295 L996 238" stroke-width="1"/>
+      <line x1="1000" y1="185" x2="1000" y2="148" stroke-width="1.8"/>
+      <circle cx="1000" cy="148" r="3" fill="#d06565" stroke="none" opacity="0.7"/>
+    </g>
+    <rect x="0" y="610" width="1600" height="290" fill="#0d1119"/>
+    <g opacity="0.16" stroke="#8e9aa8" stroke-width="1.2">
+      <path d="M0 660 H1600 M0 708 H1600 M0 762 H1600 M0 826 H1600"/>
+      <path d="M120 660 L90 708 M280 660 L250 708 M440 660 L420 708 M1160 660 L1180 708 M1320 660 L1350 708 M1480 660 L1520 708"/>
+    </g>
+    <g>
+      <rect x="0" y="0" width="330" height="680" fill="#1b1210"/>
+      <rect x="0" y="0" width="210" height="690" fill="#241612" stroke="#0d0807" stroke-width="4"/>
+      <path d="M210 0 L345 0 L345 640 L210 665 Z" fill="#150d0c" stroke="#3c2a21" stroke-width="3"/>
+      <path d="M0 0 H290 C268 180 245 360 278 655 H0 Z" fill="url(#tbVelvet)"/>
+      <path d="M55 0 C40 200 62 420 42 660" fill="none" stroke="#26070c" stroke-width="14" opacity="0.55"/>
+      <path d="M122 0 C105 190 132 410 112 658" fill="none" stroke="#9e2d38" stroke-width="10" opacity="0.32"/>
+      <path d="M198 0 C182 210 208 420 185 656" fill="none" stroke="#24070a" stroke-width="12" opacity="0.6"/>
+      <path d="M286 0 C264 180 242 360 274 654" fill="none" stroke="#b5925b" stroke-width="3" opacity="0.55"/>
+      <rect x="292" y="295" width="12" height="390" fill="#1b1716"/>
+      <path d="M276 295 H320 L312 246 H284 Z" fill="#2e241b" stroke="#b5925b" stroke-width="2"/>
+      <path d="M286 256 H310 L306 286 H290 Z" fill="#e8c589" opacity="0.9"/>
+      <path d="M272 246 L298 228 L324 246 Z" fill="#1d1816"/>
+    </g>
+    <g>
+      <path d="M1110 900 L1295 570" stroke="#7892a8" stroke-width="4" opacity="0.55"/>
+      <path d="M1220 900 L1340 570" stroke="#7892a8" stroke-width="4" opacity="0.55"/>
+      <path d="M1370 900 L1410 570" stroke="#6d869c" stroke-width="3.5" opacity="0.45"/>
+      <path d="M1500 900 L1462 570" stroke="#6d869c" stroke-width="3.5" opacity="0.45"/>
+      <g stroke="#2a221d" stroke-width="4" opacity="0.65">
+        <line x1="1125" y1="840" x2="1245" y2="840"/>
+        <line x1="1158" y1="780" x2="1268" y2="780"/>
+        <line x1="1192" y1="726" x2="1288" y2="726"/>
+        <line x1="1224" y1="678" x2="1306" y2="678"/>
+        <line x1="1252" y1="636" x2="1320" y2="636"/>
+      </g>
+      <path d="M1600 90 L1235 165 L1260 205 L1600 150 Z" fill="#151d26" stroke="#314150" stroke-width="3"/>
+      <rect x="1450" y="165" width="16" height="515" fill="#131921" stroke="#2c3a48" stroke-width="2"/>
+      <path d="M1450 220 Q1390 198 1345 186" fill="none" stroke="#3a4c5e" stroke-width="4"/>
+      <path d="M1466 238 Q1525 198 1580 176" fill="none" stroke="#3a4c5e" stroke-width="4"/>
+      <rect x="1352" y="332" width="10" height="248" fill="#1a222b"/>
+      <rect x="1344" y="316" width="26" height="58" rx="6" fill="#0d131a" stroke="#3b4c5e" stroke-width="2"/>
+      <circle cx="1357" cy="336" r="7" fill="#d06565"/>
+      <circle cx="1357" cy="358" r="5" fill="#23303d"/>
+      <path d="M1395 196 V240" stroke="#485a6b" stroke-width="2"/>
+      <ellipse cx="1395" cy="252" rx="10" ry="13" fill="#8ecae6" opacity="0.72"/>
+    </g>
+    <rect width="1600" height="900" fill="url(#tbAmber)"/>
+    <rect width="1600" height="900" fill="url(#tbCyan)"/>
+    <rect width="1600" height="900" fill="url(#tbRed)"/>
+    <ellipse cx="820" cy="615" rx="620" ry="92" fill="#8ecae6" opacity="0.06"/>
+    <ellipse cx="640" cy="655" rx="480" ry="68" fill="#b8e3f5" opacity="0.04"/>
+    <rect width="1600" height="900" fill="url(#tbCenter)"/>
+  </svg>`;
 }
 
 export const SCENE_IMAGE_DIR = 'assets/scenes/nano_banana_3';

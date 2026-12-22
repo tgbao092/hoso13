@@ -5,22 +5,30 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DIALOGUES, EVIDENCE, HINTS, INITIAL_REQUIRED_FLAGS, SCENE_ORDER } from '../js/data.js';
 import {
+  INVESTIGATOR_PORTRAIT_ASSET,
+  INVESTIGATOR_PORTRAIT_SVG_ASSET,
   SCENE_ASSET_FILES,
   SCENE_IMAGE_DIR,
+  TITLE_BACKDROP_ASSET,
+  TITLE_BACKDROP_SVG_ASSET,
   getSceneImageSpec,
   renderLegacySceneSvg,
+  renderPortraitSvg,
   renderSceneSvg,
+  renderTitleBackdropSvg,
 } from '../js/art.js';
 import {
   addEvidence,
   addNote,
   canConfrontHoa,
   canConfrontKhoa,
+  canOpenDeductionBoard,
   canOpenHiddenDoor,
   canSubmitFinalDeduction,
   createInitialState,
   deserializeState,
   getCurrentChapter,
+  getDeductionBoardMissingSteps,
   isSceneUnlocked,
   sanitizeSettings,
   serializeState,
@@ -448,4 +456,59 @@ test('regression: ep1 sound motif uses "ba tiếng gõ" and keeps directional vs
   const wire = EVIDENCE.find((ev) => ev.id === 'ev_speaker_wire');
   assert.match(wire.text, /ba tiếng gõ khô, đều/i);
   assert.match(wire.text, /lan rộng, không xác định được hướng/i);
+});
+
+test('deduction board stays hidden until end-of-episode investigation completes', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const htmlSrc = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(htmlSrc, /id="dock-deduction"[^>]*class="[^"]*\bhidden\b/);
+
+  const s = createInitialState();
+  assert.equal(canOpenDeductionBoard(s), false);
+  assert.equal(getDeductionBoardMissingSteps(s).length, 3);
+
+  // Confronting Hoa alone or mid-episode must keep board closed
+  s.flags.confronted_hoa = true;
+  assert.equal(canOpenDeductionBoard(s), false);
+  s.flags.solved_tape = true;
+  assert.equal(canOpenDeductionBoard(s), false);
+
+  // Once tape + timeline + Hoa confrontation are complete -> board opens
+  s.flags.solved_timeline = true;
+  assert.equal(canOpenDeductionBoard(s), true);
+  assert.equal(getDeductionBoardMissingSteps(s).length, 0);
+});
+
+test('neutral investigator portrait and 16:9 title backdrop assets with offline SVG fallbacks', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+  // Title backdrop PNG (16:9) + SVG fallback (no text)
+  const backdropPng = fs.readFileSync(path.join(root, TITLE_BACKDROP_ASSET));
+  assert.ok(backdropPng.length > 0);
+  const w = backdropPng.readUInt32BE(16);
+  const h = backdropPng.readUInt32BE(20);
+  assert.ok(Math.abs(w / h - 16 / 9) < 0.05, `Expected 16:9 backdrop, got ${w}x${h}`);
+
+  const backdropSvgFile = fs.readFileSync(path.join(root, TITLE_BACKDROP_SVG_ASSET), 'utf8');
+  assert.match(backdropSvgFile, /<svg /);
+  assert.doesNotMatch(backdropSvgFile, /<text\b/i);
+  const backdropInlineSvg = renderTitleBackdropSvg();
+  assert.match(backdropInlineSvg, /viewBox="0 0 1600 900"/);
+  assert.doesNotMatch(backdropInlineSvg, /<text\b/i);
+
+  // Neutral investigator portrait PNG (1:1) + SVG fallback (no fedora, no text)
+  const invPng = fs.readFileSync(path.join(root, INVESTIGATOR_PORTRAIT_ASSET));
+  assert.ok(invPng.length > 0);
+  const iw = invPng.readUInt32BE(16);
+  const ih = invPng.readUInt32BE(20);
+  assert.equal(iw, ih, `Expected square investigator portrait, got ${iw}x${ih}`);
+
+  const invSvgFile = fs.readFileSync(path.join(root, INVESTIGATOR_PORTRAIT_SVG_ASSET), 'utf8');
+  assert.match(invSvgFile, /<svg /);
+  assert.doesNotMatch(invSvgFile, /<text\b/i);
+
+  const invInlineSvg = renderPortraitSvg('investigator');
+  assert.match(invInlineSvg, /<svg /);
+  assert.doesNotMatch(invInlineSvg, /<text\b/i);
+  assert.doesNotMatch(invInlineSvg, /fedora|mũ|nón|nam|nữ|tuổi/i);
 });
