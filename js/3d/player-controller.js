@@ -18,6 +18,7 @@ export const PLAYER_DEFAULTS = {
   headBobEnabled: true,
   headBobAmplitude: 0.024,
   headBobFrequency: 8.5,
+  reducedShake: false,
 };
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -60,6 +61,11 @@ export function createPlayerController(scene, canvas, options = {}) {
   let bobPhase = 0;
   let bobOffset = 0;
   let appliedBob = 0;
+  let shakeTime = 0;
+  let shakeDuration = 0;
+  let shakeAmount = 0;
+  let appliedShakePitch = 0;
+  let appliedShakeYaw = 0;
 
   const pressedKeys = new Set();
   const maxPitchRad = (config.maxPitchDeg * Math.PI) / 180;
@@ -99,7 +105,31 @@ export function createPlayerController(scene, canvas, options = {}) {
     if (patch.headBobEnabled === false) {
       bobOffset = 0;
     }
+    if (patch.reducedShake === true) {
+      shakeDuration = 0;
+      shakeAmount = 0;
+    }
   };
+
+  const triggerShake = (amount = 0.003, durationSec = 0.25) => {
+    if (config.reducedShake || amount <= 0 || durationSec <= 0) return;
+    shakeAmount = amount;
+    shakeDuration = durationSec;
+    shakeTime = 0;
+  };
+
+  const getOrientation = () => ({
+    position: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
+    forward: {
+      x: Math.sin(yaw) * Math.cos(pitch),
+      y: -Math.sin(pitch),
+      z: Math.cos(yaw) * Math.cos(pitch),
+    },
+    flatForward: { x: Math.sin(yaw), y: 0, z: Math.cos(yaw) },
+    up: { x: 0, y: 1, z: 0 },
+    yaw,
+    pitch,
+  });
 
   const onKeyDown = (event) => {
     const tag = event.target?.tagName;
@@ -185,18 +215,48 @@ export function createPlayerController(scene, canvas, options = {}) {
   };
   camera.inputs.add(movementInput);
 
-  // Tách head-bob khỏi vị trí vật lý để va chạm sàn luôn thấy y = 1.65 ổn định
+  // Tách head-bob và micro-shake khỏi vị trí/góc vật lý để va chạm sàn luôn ổn định
   const beforeRenderObserver = scene.onBeforeCameraRenderObservable.add((cam) => {
-    if (cam !== camera || Math.abs(bobOffset) <= 1e-4) return;
-    appliedBob = bobOffset;
-    camera.position.y += appliedBob;
-    camera.getViewMatrix(true);
+    if (cam !== camera) return;
+    let dirty = false;
+
+    if (Math.abs(bobOffset) > 1e-4) {
+      appliedBob = bobOffset;
+      camera.position.y += appliedBob;
+      dirty = true;
+    }
+
+    if (shakeDuration > 0 && !config.reducedShake) {
+      const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05);
+      shakeTime += dt;
+      if (shakeTime >= shakeDuration) {
+        shakeDuration = 0;
+        shakeAmount = 0;
+      } else {
+        const decay = 1 - shakeTime / shakeDuration;
+        appliedShakePitch = Math.sin(shakeTime * 52) * shakeAmount * decay;
+        appliedShakeYaw = Math.cos(shakeTime * 41) * shakeAmount * decay * 0.7;
+        camera.rotation.x += appliedShakePitch;
+        camera.rotation.y += appliedShakeYaw;
+        dirty = true;
+      }
+    }
+
+    if (dirty) camera.getViewMatrix(true);
   });
 
   const afterRenderObserver = scene.onAfterCameraRenderObservable.add((cam) => {
-    if (cam !== camera || appliedBob === 0) return;
-    camera.position.y -= appliedBob;
-    appliedBob = 0;
+    if (cam !== camera) return;
+    if (appliedBob !== 0) {
+      camera.position.y -= appliedBob;
+      appliedBob = 0;
+    }
+    if (appliedShakePitch !== 0 || appliedShakeYaw !== 0) {
+      camera.rotation.x -= appliedShakePitch;
+      camera.rotation.y -= appliedShakeYaw;
+      appliedShakePitch = 0;
+      appliedShakeYaw = 0;
+    }
   });
 
   window.addEventListener('keydown', onKeyDown);
@@ -249,6 +309,8 @@ export function createPlayerController(scene, canvas, options = {}) {
     spawnAt,
     setActive,
     setConfig,
+    triggerShake,
+    getOrientation,
     requestLock,
     exitLock,
     isLocked: () => isLocked,

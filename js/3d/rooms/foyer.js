@@ -51,6 +51,13 @@ export const FOYER_CONFIG = {
     barCount: 5,
   },
   currentPlan: { x: 2.85, y: 0.99, z: 5.98, width: 0.28, height: 0.02, depth: 0.16 },
+  waitingChair: {
+    basePos: { x: -3.35, y: 0, z: 2.6 },
+    baseRotY: 0.42,
+    shiftedPos: { x: -2.95, y: 0, z: 3.15 },
+    shiftedRotY: 1.28,
+    lookHeight: 0.55,
+  },
 };
 
 function drawClockFaceTexture(texture) {
@@ -292,6 +299,7 @@ export function createFoyerRoom(scene) {
   }
 
   // --- 3. Cửa đơn Văn phòng door_foyer_to_office (hé nhẹ góc Đông-Bắc) ---
+  let officeDoorHinge = null;
   {
     const id = 'door_foyer_to_office';
     const label = 'Cửa vào Văn phòng';
@@ -310,6 +318,7 @@ export function createFoyerRoom(scene) {
     hingePivot.parent = root;
     hingePivot.position.set(cfg.x - leafW / 2, cfg.y - 0.02, cfg.z - 0.03);
     hingePivot.rotation.y = cfg.ajarAngleRad;
+    officeDoorHinge = hingePivot;
 
     tagInteractable(makeBox(id, { x: leafW, y: cfg.height - 0.04, z: 0.04 }, { x: leafW / 2, y: 0, z: 0 }, matLeaf, { parent: hingePivot }), id, label);
     tagInteractable(makeBox(`${id}_handle`, { x: 0.05, y: 0.05, z: 0.05 }, { x: leafW - 0.1, y: -0.05, z: -0.04 }, matBrass, { parent: hingePivot }), id, label);
@@ -450,6 +459,28 @@ export function createFoyerRoom(scene) {
     interactables.push({ id, label });
   }
 
+  // --- 9. Đạo cụ phụ KHÔNG phải vật chứng: ghế gỗ chờ cạnh vách Tây ---
+  const chairCfg = FOYER_CONFIG.waitingChair;
+  const chairRoot = new TransformNode('foyer_prop_chair_root', scene);
+  chairRoot.parent = root;
+  chairRoot.position.set(chairCfg.basePos.x, chairCfg.basePos.y, chairCfg.basePos.z);
+  chairRoot.rotation.y = chairCfg.baseRotY;
+  {
+    const matWood = makeMaterial('foyer_prop_chair_wood', [0.33, 0.22, 0.14]);
+    const legOffsets = [
+      [-0.18, -0.17],
+      [0.18, -0.17],
+      [-0.18, 0.17],
+      [0.18, 0.17],
+    ];
+    for (let i = 0; i < legOffsets.length; i++) {
+      const [lx, lz] = legOffsets[i];
+      makeBox(`foyer_prop_chair_leg_${i}`, { x: 0.05, y: 0.44, z: 0.05 }, { x: lx, y: 0.22, z: lz }, matWood, { checkCollisions: false, isPickable: false, parent: chairRoot });
+    }
+    makeBox('foyer_prop_chair_seat', { x: 0.44, y: 0.04, z: 0.42 }, { x: 0, y: 0.46, z: 0 }, matWood, { checkCollisions: false, isPickable: false, parent: chairRoot });
+    makeBox('foyer_prop_chair_back', { x: 0.44, y: 0.44, z: 0.04 }, { x: 0, y: 0.7, z: -0.19 }, matWood, { checkCollisions: false, isPickable: false, parent: chairRoot });
+  }
+
   let disposed = false;
   const dispose = () => {
     if (disposed) return;
@@ -461,5 +492,22 @@ export function createFoyerRoom(scene) {
     root.dispose();
   };
 
-  return { id: 'foyer', root, interactables, dispose };
+  return {
+    id: 'foyer',
+    root,
+    interactables,
+    lights: {
+      ambient,
+      ceilingLight,
+      lampBulbMat,
+      ceilingBaseIntensity: lampCfg.intensity,
+      ambientBaseIntensity: ambient.intensity,
+    },
+    officeDoorHinge,
+    movableProp: {
+      node: chairRoot,
+      ...chairCfg,
+    },
+    dispose,
+  };
 }
