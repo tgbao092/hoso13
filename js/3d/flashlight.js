@@ -8,15 +8,15 @@ export function createFlashlight(scene, camera, options = {}) {
     'player_flashlight',
     new Vector3(0.12, -0.1, 0.05),
     new Vector3(-0.02, 0.02, 1).normalize(),
-    Math.PI / 3.4,
-    12,
+    Math.PI * 0.72,
+    5.5,
     scene
   );
   light.parent = camera;
-  light.intensity = 2.3;
-  light.range = 14;
+  light.intensity = 1.9;
+  light.range = 14.5;
   light.diffuse = new Color3(1.0, 0.94, 0.82);
-  light.specular = new Color3(0.45, 0.42, 0.36);
+  light.specular = new Color3(0.22, 0.2, 0.16);
 
   let enabled = options.initialEnabled !== false;
   light.setEnabled(enabled);

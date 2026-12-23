@@ -2,6 +2,8 @@
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
 import { Color4 } from '@babylonjs/core/Maths/math.color';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Viewport } from '@babylonjs/core/Maths/math.viewport';
 import { CHAPTERS, EVIDENCE, HINTS } from './data.js';
 import { createInitialState, getCurrentChapter } from './state.js';
 import { getSpawnPoint } from './3d/doors.js';
@@ -40,7 +42,7 @@ function loadInitialSettings() {
 export function initFoyerApp(canvas) {
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false });
   const scene = new Scene(engine);
-  scene.clearColor = new Color4(0.03, 0.04, 0.06, 1);
+  scene.clearColor = new Color4(0.051, 0.043, 0.039, 1);
 
   const titleScreen = document.getElementById('title-screen');
   const gameScreen = document.getElementById('game-screen');
@@ -58,6 +60,10 @@ export function initFoyerApp(canvas) {
   const subtitleBar = document.getElementById('subtitle-bar');
   const subtitleSource = document.getElementById('subtitle-source');
   const subtitleText = document.getElementById('subtitle-text');
+  const khoaBubbleEl = document.getElementById('khoa-speech-bubble');
+  const khoaBubbleText = document.getElementById('khoa-bubble-text');
+  const topHud = document.querySelector('#game-screen .top-hud');
+  const bottomDock = document.querySelector('#game-screen .bottom-dock');
   const modalBackdrop = document.getElementById('modal-backdrop');
   const modalTitle = document.getElementById('modal-title');
   const modalBody = document.getElementById('modal-body');
@@ -109,12 +115,20 @@ export function initFoyerApp(canvas) {
     }, 2800);
   };
 
+  const KHOA_BUBBLE_ANCHOR = new Vector3(-1.25, 2.02, 6.1);
+  const bubbleViewport = new Viewport(0, 0, 1, 1);
+  const bubbleProjected = new Vector3();
+  const bubbleViewProj = new Matrix();
+  const khoaBubble = { active: false, text: '', fallbackShown: false, timer: null };
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
   const showSubtitle = ({ source, text, mode, durationMs }) => {
     if (!subtitleBar || !subtitleSource || !subtitleText) return;
     if (!settings.subtitlesEnabled) {
       subtitleBar.classList.add('hidden');
       return;
     }
+    khoaBubble.fallbackShown = false;
     subtitleSource.textContent = source || '';
     subtitleText.textContent = text || '';
     subtitleBar.classList.toggle('is-echo', mode === 'echo');
@@ -131,7 +145,105 @@ export function initFoyerApp(canvas) {
       window.clearTimeout(subtitleTimer);
       subtitleTimer = null;
     }
+    khoaBubble.fallbackShown = false;
     subtitleBar?.classList.add('hidden');
+  };
+
+  const hideKhoaBubble = () => {
+    if (khoaBubble.timer) {
+      window.clearTimeout(khoaBubble.timer);
+      khoaBubble.timer = null;
+    }
+    khoaBubble.active = false;
+    khoaBubbleEl?.classList.add('hidden');
+    if (khoaBubble.fallbackShown) {
+      khoaBubble.fallbackShown = false;
+      subtitleBar?.classList.add('hidden');
+    }
+  };
+
+  const updateKhoaBubblePosition = () => {
+    if (!khoaBubble.active || !khoaBubbleEl) return;
+    if (!inGame || modalOpen || !settings.subtitlesEnabled) {
+      khoaBubbleEl.classList.add('hidden');
+      if (!settings.subtitlesEnabled && khoaBubble.fallbackShown) {
+        khoaBubble.fallbackShown = false;
+        subtitleBar?.classList.add('hidden');
+      }
+      return;
+    }
+    const vw = canvas.clientWidth;
+    const vh = canvas.clientHeight;
+    if (vw <= 0 || vh <= 0) return;
+
+    const cam = player.camera;
+    const orient = player.getOrientation();
+    const dx = KHOA_BUBBLE_ANCHOR.x - orient.position.x;
+    const dy = KHOA_BUBBLE_ANCHOR.y - orient.position.y;
+    const dz = KHOA_BUBBLE_ANCHOR.z - orient.position.z;
+    const dot = orient.forward.x * dx + orient.forward.y * dy + orient.forward.z * dz;
+
+    cam.getViewMatrix().multiplyToRef(cam.getProjectionMatrix(), bubbleViewProj);
+    bubbleViewport.width = vw;
+    bubbleViewport.height = vh;
+    Vector3.ProjectToRef(
+      KHOA_BUBBLE_ANCHOR,
+      Matrix.IdentityReadOnly,
+      bubbleViewProj,
+      bubbleViewport,
+      bubbleProjected
+    );
+
+    const tooLong = khoaBubble.text.length > 95;
+    const inFront = dot > 0 && bubbleProjected.z >= 0 && bubbleProjected.z <= 1;
+    const inFrame =
+      bubbleProjected.x >= 0 && bubbleProjected.x <= vw && bubbleProjected.y >= 0 && bubbleProjected.y <= vh;
+
+    if (tooLong || !inFront || !inFrame) {
+      khoaBubbleEl.classList.add('hidden');
+      if (subtitleBar && subtitleSource && subtitleText) {
+        subtitleSource.textContent = 'Khoa:';
+        subtitleText.textContent = khoaBubble.text;
+        subtitleBar.classList.remove('is-echo', 'hidden');
+        khoaBubble.fallbackShown = true;
+      }
+      return;
+    }
+
+    if (khoaBubble.fallbackShown) {
+      khoaBubble.fallbackShown = false;
+      subtitleBar?.classList.add('hidden');
+    }
+
+    khoaBubbleEl.classList.remove('hidden');
+    const bw = khoaBubbleEl.offsetWidth || 260;
+    const bh = khoaBubbleEl.offsetHeight || 64;
+    const topSafe = Math.max(72, (topHud?.getBoundingClientRect().bottom || 64) + 12);
+    const bottomSafe = Math.min(vh - 96, (bottomDock?.getBoundingClientRect().top || vh - 88) - 14);
+    const minX = bw / 2 + 14;
+    const maxX = Math.max(minX, vw - bw / 2 - 14);
+    const clampedX = clamp(bubbleProjected.x, minX, maxX);
+    const minY = topSafe + bh;
+    const maxY = Math.max(minY, bottomSafe);
+    const clampedY = clamp(bubbleProjected.y - 12, minY, maxY);
+    const tailOffset = clamp(bubbleProjected.x - clampedX, -(bw / 2 - 22), bw / 2 - 22);
+
+    khoaBubbleEl.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px, 0) translate(-50%, -100%)`;
+    khoaBubbleEl.style.setProperty('--tail-offset', `${tailOffset.toFixed(1)}px`);
+  };
+
+  const showKhoaBubble = (text, durationMs = 5200) => {
+    if (!text) return;
+    hideKhoaBubble();
+    if (!settings.subtitlesEnabled) return;
+    khoaBubble.active = true;
+    khoaBubble.text = text;
+    if (khoaBubbleText) khoaBubbleText.textContent = text;
+    khoaBubble.timer = window.setTimeout(() => {
+      khoaBubble.timer = null;
+      hideKhoaBubble();
+    }, Math.max(1800, durationMs || 5200));
+    updateKhoaBubblePosition();
   };
 
   const syncSaveSummary = () => {
@@ -267,6 +379,7 @@ export function initFoyerApp(canvas) {
     },
     audio,
     showToast,
+    showKhoaBubble,
     openModal,
     closeModal: () => closeModal({ resumeLock: true }),
     scheduleTimeout,
@@ -307,6 +420,7 @@ export function initFoyerApp(canvas) {
     });
     if (!settings.subtitlesEnabled) {
       hideSubtitle();
+      hideKhoaBubble();
       audioIndicator?.classList.add('hidden');
     }
     audio.updateVolumes();
@@ -433,6 +547,7 @@ export function initFoyerApp(canvas) {
       closeModal();
       interaction.clearTarget();
       hideSubtitle();
+      hideKhoaBubble();
       audioIndicator?.classList.add('hidden');
       gameScreen?.classList.remove('is-paused');
       pauseOverlay?.classList.add('hidden');
@@ -536,6 +651,12 @@ export function initFoyerApp(canvas) {
     updateAudioHud(audio.getTelemetry());
   });
 
+  // Cập nhật bong bóng thoại Khoa sau player-controller (headBob/shake) để không trễ 1 frame
+  const bubbleCameraObserver = scene.onBeforeCameraRenderObservable.add((cam) => {
+    if (cam !== player.camera) return;
+    updateKhoaBubblePosition();
+  });
+
   syncHudState();
   syncSaveSummary();
 
@@ -554,7 +675,9 @@ export function initFoyerApp(canvas) {
     if (subtitleTimer) window.clearTimeout(subtitleTimer);
     for (const id of scheduledTimers) window.clearTimeout(id);
     scheduledTimers.clear();
+    hideKhoaBubble();
     scene.onBeforeRenderObservable.remove(beforeRenderObserver);
+    scene.onBeforeCameraRenderObservable.remove(bubbleCameraObserver);
     window.removeEventListener('resize', onResize);
     window.removeEventListener('keydown', onGlobalKeyDown);
     document.removeEventListener('fullscreenchange', onFullscreenChange);
@@ -568,7 +691,7 @@ export function initFoyerApp(canvas) {
     engine.dispose();
   };
 
-  return { engine, scene, foyer, player, flashlight, interaction, audio, foyerEvents, dispose };
+  return { engine, scene, foyer, player, flashlight, interaction, audio, foyerEvents, showKhoaBubble, dispose };
 }
 
 const canvas = document.getElementById('render-canvas');
