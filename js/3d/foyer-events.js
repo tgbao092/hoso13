@@ -35,6 +35,9 @@ export function createFoyerEvents({ foyer, player, audio, getSettings = () => ({
     if (lights.ceilingLight) {
       lights.ceilingLight.intensity = lights.ceilingBaseIntensity * k;
     }
+    if (lights.clockLight) {
+      lights.clockLight.intensity = lights.clockBaseIntensity * k;
+    }
     if (lights.ambient) {
       lights.ambient.intensity =
         AMBIENT_MIN_INTENSITY + (lights.ambientBaseIntensity - AMBIENT_MIN_INTENSITY) * k;

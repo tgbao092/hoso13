@@ -18,6 +18,7 @@ export function createFoyerInteractions({
   onStateChange,
   audio,
   showToast,
+  showKhoaBubble,
   openModal,
   closeModal,
   scheduleTimeout = (fn, ms) => window.setTimeout(fn, ms),
@@ -74,19 +75,7 @@ export function createFoyerInteractions({
   const openKhoaDialogue = () => {
     const state = getState();
     if (state.flags.talked_to_khoa) {
-      const body = el('div', 'foyer-dialogue');
-      body.appendChild(el('div', 'foyer-speaker', CHARACTERS.khoa.name));
-      body.appendChild(el('p', 'foyer-line', KHOA_REMINDER));
-      const actions = el('div', 'foyer-modal-actions');
-      const closeBtn = el('button', 'btn btn-primary', 'Rời khỏi hội thoại');
-      closeBtn.type = 'button';
-      closeBtn.addEventListener('click', () => {
-        audio?.playUiClick?.();
-        closeModal();
-      });
-      actions.appendChild(closeBtn);
-      body.appendChild(actions);
-      openModal('Khoa — Sảnh', body);
+      showKhoaBubble?.(KHOA_REMINDER, 5200);
       return;
     }
 
@@ -120,13 +109,8 @@ export function createFoyerInteractions({
         addNote(state, 'note_khoa_intro', KHOA_SUMMARY, 'Lời khai đầu', 'testimony');
         onStateChange?.();
         audio?.playClockChime?.();
-        showToast?.(`Khoa: ${KHOA_REMINDER}`);
-        openInfoCard(
-          'Khoa — Nhắc lại',
-          'Chương 1 • Sảnh',
-          [KHOA_REMINDER],
-          'Tiếp tục điều tra'
-        );
+        closeModal();
+        showKhoaBubble?.(KHOA_REMINDER, 5600);
       });
       actions.appendChild(nextBtn);
       body.appendChild(actions);
@@ -177,7 +161,7 @@ export function createFoyerInteractions({
           'confirmed'
         );
         onStateChange?.();
-        openInfoCard('Bảng thông báo cải tạo', 'Sảnh • 14/11/2026', [
+        openInfoCard('Bảng thông báo cải tạo', 'Sảnh • Thông báo cải tạo', [
           INTRO_TEXT,
           'Thông báo dán vội trên bảng gỗ: đội cải tạo sẽ vào công trường tuần tới, dự kiến tháo dỡ và đập vách khu hậu trường.',
         ]);

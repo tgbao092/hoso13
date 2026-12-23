@@ -176,6 +176,49 @@ body.mode-3d #subtitle-bar.is-echo .subtitle-source {
   color: #9dd4e4;
 }
 
+.khoa-speech-bubble {
+  --tail-offset: 0px;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 17;
+  max-width: min(320px, calc(100vw - 32px));
+  padding: 9px 13px;
+  border-radius: 10px;
+  background: rgba(14, 13, 18, 0.92);
+  border: 1px solid rgba(232, 194, 122, 0.58);
+  color: #f6f2e9;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  will-change: transform;
+}
+
+.khoa-speech-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  background: rgba(14, 13, 18, 0.92);
+  border-right: 1px solid rgba(232, 194, 122, 0.58);
+  border-bottom: 1px solid rgba(232, 194, 122, 0.58);
+  transform: translateX(calc(-50% + var(--tail-offset))) rotate(45deg);
+}
+
+.khoa-bubble-speaker {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f2cf88;
+}
+
 .hud-interact-prompt {
   position: fixed;
   top: calc(50% + 26px);
@@ -495,7 +538,8 @@ body.mode-3d #toast {
 
 @media (prefers-reduced-motion: reduce) {
   .hud-crosshair,
-  .audio-dir-icon svg {
+  .audio-dir-icon svg,
+  .khoa-speech-bubble {
     transition: none;
   }
 }
