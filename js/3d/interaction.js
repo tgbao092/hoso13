@@ -1,0 +1,94 @@
+// Raycast tương tác từ tâm crosshair (~3.0m), chặn vật sau tường, làm sáng nhẹ và bắt phím E.
+import '@babylonjs/core/Culling/ray';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+
+const HIGHLIGHT_BOOST = new Color3(0.22, 0.18, 0.11);
+
+export function createInteractionSystem(scene, camera, options = {}) {
+  const maxDistance = options.maxDistance ?? 3.0;
+  let currentTarget = null;
+  let highlighted = [];
+
+  const restoreHighlights = () => {
+    for (const entry of highlighted) {
+      if (entry.material && !entry.material.isDisposed?.()) {
+        entry.material.emissiveColor.copyFrom(entry.originalEmissive);
+      }
+    }
+    highlighted = [];
+  };
+
+  const applyHighlights = (interactId) => {
+    const seen = new Set();
+    for (const mesh of scene.meshes) {
+      if (mesh.metadata?.interactId !== interactId) continue;
+      const mat = mesh.material;
+      if (!mat || !mat.emissiveColor || seen.has(mat)) continue;
+      seen.add(mat);
+      const original = mat.emissiveColor.clone();
+      highlighted.push({ material: mat, originalEmissive: original });
+      mat.emissiveColor.set(
+        Math.min(1, original.r + HIGHLIGHT_BOOST.r),
+        Math.min(1, original.g + HIGHLIGHT_BOOST.g),
+        Math.min(1, original.b + HIGHLIGHT_BOOST.b)
+      );
+    }
+  };
+
+  const clearTarget = () => {
+    if (!currentTarget && highlighted.length === 0) return;
+    restoreHighlights();
+    currentTarget = null;
+    options.onTargetChange?.(null);
+  };
+
+  const isPickableMesh = (mesh) => mesh.isEnabled() && mesh.isPickable && mesh.isVisible;
+
+  const beforeRenderObserver = scene.onBeforeRenderObservable.add(() => {
+    if (options.isActive && !options.isActive()) {
+      clearTarget();
+      return;
+    }
+
+    const ray = camera.getForwardRay(maxDistance);
+    const hit = scene.pickWithRay(ray, isPickableMesh);
+    const meta = hit?.hit && hit.distance <= maxDistance ? hit.pickedMesh?.metadata : null;
+    const nextId = meta?.interactId || null;
+
+    if (nextId === (currentTarget?.id || null)) return;
+
+    restoreHighlights();
+    if (nextId) {
+      applyHighlights(nextId);
+      currentTarget = { id: nextId, label: meta.label || nextId };
+    } else {
+      currentTarget = null;
+    }
+    options.onTargetChange?.(currentTarget);
+  });
+
+  const onKeyDown = (event) => {
+    if (event.repeat || event.code !== 'KeyE') return;
+    const tag = event.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (options.isActive && !options.isActive()) return;
+    if (currentTarget) {
+      options.onInteract?.(currentTarget);
+    }
+  };
+
+  window.addEventListener('keydown', onKeyDown);
+
+  const dispose = () => {
+    window.removeEventListener('keydown', onKeyDown);
+    scene.onBeforeRenderObservable.remove(beforeRenderObserver);
+    restoreHighlights();
+    currentTarget = null;
+  };
+
+  return {
+    getTarget: () => currentTarget,
+    clearTarget,
+    dispose,
+  };
+}
