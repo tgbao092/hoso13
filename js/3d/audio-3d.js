@@ -310,14 +310,14 @@ export function createAudio3D({ getSettings = () => ({}), onSubtitle = null } = 
     }, 2600);
   };
 
-  const playDoorCreak = (pos = OFFICE_DOOR_SOUND_POS) => {
+  const playDoorCreak = (pos = OFFICE_DOOR_SOUND_POS, subtitle = null) => {
     setCue(
       'directional',
-      'Bản lề cửa',
+      subtitle?.label || 'Bản lề cửa',
       pos,
       1500,
-      '[cửa Văn phòng]',
-      'Bản lề cửa Văn phòng kẽo kẹt khe khẽ ở góc phải.'
+      subtitle?.source || '[cửa Văn phòng]',
+      subtitle?.text || 'Bản lề cửa Văn phòng kẽo kẹt khe khẽ ở góc phải.'
     );
     if (!ctx || ctx.state !== 'running') return;
     const vol = getSfxGain() * 0.28;
@@ -443,6 +443,8 @@ export function createAudio3D({ getSettings = () => ({}), onSubtitle = null } = 
     osc.stop(now + 0.1);
   };
 
+  const getAudioGraph = () => ({ ctx, masterGain, getSfxGain, getVoiceGain });
+
   const playUiClick = () => {
     if (!ctx || ctx.state !== 'running') return;
     const vol = getSfxGain() * 0.16;
@@ -562,6 +564,7 @@ export function createAudio3D({ getSettings = () => ({}), onSubtitle = null } = 
     playClockChime,
     playLockedDoor,
     playUiClick,
+    getAudioGraph,
     emitSubtitle,
     getTelemetry,
     dispose,

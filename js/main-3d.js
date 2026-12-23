@@ -15,6 +15,8 @@ import {
   save3dState,
 } from './3d/storage-3d.js';
 import { createFoyerRoom } from './3d/rooms/foyer.js';
+import { createExteriorWalk } from './3d/exterior-walk.js';
+import { createDispatchCall } from './3d/dispatch-call.js';
 import { createPlayerController } from './3d/player-controller.js';
 import { createFlashlight } from './3d/flashlight.js';
 import { createInteractionSystem } from './3d/interaction.js';
@@ -68,7 +70,9 @@ export function initFoyerApp(canvas) {
   const modalTitle = document.getElementById('modal-title');
   const modalBody = document.getElementById('modal-body');
   const hudChapter = document.getElementById('hud-chapter');
+  const hudSceneName = document.getElementById('hud-scene-name');
   const hudGoal = document.getElementById('hud-goal');
+  const pauseTitle = document.getElementById('pause-title');
   const dockEvidenceCount = document.getElementById('dock-evidence-count');
   const dockNotesCount = document.getElementById('dock-notes-count');
   const epSaveEp1 = document.getElementById('ep-save-ep1');
@@ -92,6 +96,9 @@ export function initFoyerApp(canvas) {
   let inGame = false;
   let enteringFoyer = false;
   let modalOpen = false;
+  let activeRoomId = null;
+  let activeRoom = null;
+  let foyerEvents = null;
   let toastTimer = null;
   let subtitleTimer = null;
   const scheduledTimers = new Set();
@@ -165,7 +172,7 @@ export function initFoyerApp(canvas) {
 
   const updateKhoaBubblePosition = () => {
     if (!khoaBubble.active || !khoaBubbleEl) return;
-    if (!inGame || modalOpen || !settings.subtitlesEnabled) {
+    if (activeRoomId !== 'foyer' || !inGame || modalOpen || !settings.subtitlesEnabled) {
       khoaBubbleEl.classList.add('hidden');
       if (!settings.subtitlesEnabled && khoaBubble.fallbackShown) {
         khoaBubble.fallbackShown = false;
@@ -262,7 +269,9 @@ export function initFoyerApp(canvas) {
     const chapterNum = getCurrentChapter(state);
     const chapterInfo = CHAPTERS.find((c) => c.id === chapterNum) || CHAPTERS[0];
     if (hudChapter) hudChapter.textContent = `Chương ${chapterNum}`;
+    if (hudSceneName) hudSceneName.textContent = 'Sảnh';
     if (hudGoal) hudGoal.textContent = chapterInfo.goal;
+    if (pauseTitle) pauseTitle.textContent = 'Tạm dừng — Sảnh';
     if (dockEvidenceCount) dockEvidenceCount.textContent = `${state.evidence.length}/${EVIDENCE.length}`;
     if (dockNotesCount) dockNotesCount.textContent = String(state.notes.length);
   };
@@ -274,7 +283,7 @@ export function initFoyerApp(canvas) {
       interactPrompt.classList.add('hidden');
       return;
     }
-    interactText.textContent = `Xem ${target.label}`;
+    interactText.textContent = target.promptText || `Xem ${target.label}`;
     interactPrompt.classList.remove('hidden');
   };
 
@@ -309,11 +318,23 @@ export function initFoyerApp(canvas) {
     }
   };
 
-  const foyer = createFoyerRoom(scene);
-
   const audio = createAudio3D({
     getSettings: () => settings,
     onSubtitle: showSubtitle,
+  });
+
+  const dispatchCall = createDispatchCall({
+    overlayEl: document.getElementById('dispatch-overlay'),
+    audio,
+    getSettings: () => settings,
+  });
+
+  const exteriorWalk = createExteriorWalk({
+    titleScreenEl: titleScreen,
+    walkGroupEl: document.getElementById('title-walk-group'),
+    curtainEl: titleScreen?.querySelector('.title-fade-curtain') || null,
+    skipBtnEl: document.getElementById('btn-walk-skip'),
+    audio,
   });
 
   const player = createPlayerController(scene, canvas, {
@@ -364,18 +385,11 @@ export function initFoyerApp(canvas) {
   });
   updateFlashlightHud(flashlight.isEnabled());
 
-  const foyerEvents = createFoyerEvents({
-    foyer,
-    player,
-    audio,
-    getSettings: () => settings,
-  });
-
   const foyerInteractions = createFoyerInteractions({
     getState: () => state,
     onStateChange: () => {
       syncHudState();
-      save3dState(state);
+      if (inGame && activeRoom) save3dState(state);
       syncSaveSummary();
     },
     audio,
@@ -392,6 +406,34 @@ export function initFoyerApp(canvas) {
     onTargetChange: updatePrompt,
     onInteract: (target) => foyerInteractions.handleInteract(target),
   });
+
+  const unloadCurrentRoom = () => {
+    interaction.clearTarget();
+    hideKhoaBubble();
+    foyerEvents = null;
+    if (activeRoom) {
+      activeRoom.dispose();
+      activeRoom = null;
+    }
+    activeRoomId = null;
+  };
+
+  const loadRoom = (roomId) => {
+    unloadCurrentRoom();
+    if (roomId === 'foyer') {
+      activeRoom = createFoyerRoom(scene);
+      activeRoomId = 'foyer';
+      foyerEvents = createFoyerEvents({
+        foyer: activeRoom,
+        player,
+        audio,
+        getSettings: () => settings,
+      });
+      foyerEvents.reset();
+      player.spawnAt(getSpawnPoint('foyer', 'foyer_from_exterior'));
+    }
+    syncHudState();
+  };
 
   const syncSettingsUi = () => {
     if (controls.subtitles) controls.subtitles.checked = settings.subtitlesEnabled;
@@ -453,7 +495,7 @@ export function initFoyerApp(canvas) {
   bindRangeAndToggle();
 
   const openTitleSettingsModal = () => {
-    if (enteringFoyer) return;
+    if (enteringFoyer || dispatchCall.isActive() || exteriorWalk.isActive()) return;
     const form = document.createElement('div');
     form.className = 'settings-modal-form';
 
@@ -532,7 +574,7 @@ export function initFoyerApp(canvas) {
 
   const unlockAudio = () => {
     audio.unlock();
-    audio.startAmbient();
+    if (inGame) audio.startAmbient();
   };
 
   const showScreen = (name) => {
@@ -548,6 +590,9 @@ export function initFoyerApp(canvas) {
       syncPauseState();
       player.requestLock();
     } else {
+      dispatchCall.cancel();
+      exteriorWalk.cancel();
+      unloadCurrentRoom();
       closeModal();
       interaction.clearTarget();
       hideSubtitle();
@@ -559,10 +604,10 @@ export function initFoyerApp(canvas) {
     }
   };
 
-  const enterFoyerFromTitle = (prepareStateFn) => {
-    if (enteringFoyer || inGame) return;
+  const enterFoyerFromTitle = (onTransitionDone) => {
+    if (enteringFoyer || inGame || dispatchCall.isActive() || exteriorWalk.isActive()) return;
     enteringFoyer = true;
-    unlockAudio();
+    audio.unlock();
     audio.playUiClick();
 
     const reducedMotion = Boolean(
@@ -571,30 +616,88 @@ export function initFoyerApp(canvas) {
     titleScreen?.classList.add('is-entering');
     if (reducedMotion) titleScreen?.classList.add('is-entering-reduced');
 
-    const durationMs = reducedMotion ? 190 : 1060;
+    const durationMs = reducedMotion ? 180 : 400;
     scheduleTimeout(() => {
-      prepareStateFn();
-      showScreen('game');
+      enteringFoyer = false;
+      titleScreen?.classList.remove('is-entering', 'is-entering-reduced');
+      onTransitionDone();
     }, durationMs);
   };
 
-  const startNewGame = () => {
-    enterFoyerFromTitle(() => {
-      state = createInitialState();
-      state.started = true;
-      state.screen = 'game';
-      foyerEvents.reset();
-      player.spawnAt(getSpawnPoint('foyer', 'foyer_from_exterior'));
-      save3dState(state);
+  const enterFoyerFresh = () => {
+    state = createInitialState();
+    state.started = true;
+    state.screen = 'game';
+    state.scene = 'foyer';
+    save3dState(state);
+    syncSaveSummary();
+    audio.startAmbient();
+    loadRoom('foyer');
+    showScreen('game');
+  };
+
+  const beginNewGamePrologue = () => {
+    if (enteringFoyer || inGame || dispatchCall.isActive() || exteriorWalk.isActive()) return;
+    audio.unlock();
+    audio.playUiClick();
+    gameScreen?.classList.remove('active');
+    titleScreen?.classList.add('active');
+    dispatchCall.start({
+      onComplete: () => {
+        exteriorWalk.start({ onComplete: enterFoyerFresh });
+      },
     });
   };
 
+  const startNewGame = () => {
+    if (enteringFoyer || inGame || dispatchCall.isActive() || exteriorWalk.isActive()) return;
+    const saved = load3dState();
+    if (saved?.started) {
+      const body = document.createElement('div');
+      body.className = 'foyer-evidence-card';
+      const meta = document.createElement('p');
+      meta.className = 'foyer-meta';
+      meta.textContent = `Bản lưu hiện tại: ${saved.evidence.length}/${EVIDENCE.length} vật chứng • Chương ${getCurrentChapter(saved)}`;
+      const msg = document.createElement('p');
+      msg.className = 'foyer-body-text';
+      msg.textContent = 'Bắt đầu hồ sơ mới sẽ ghi đè bản lưu 3D hiện tại khi bạn bước vào Sảnh. Tiếp tục?';
+      const actions = document.createElement('div');
+      actions.className = 'foyer-modal-actions';
+      const cancelBtn = document.createElement('button');
+      cancelBtn.className = 'btn btn-ghost';
+      cancelBtn.type = 'button';
+      cancelBtn.textContent = 'Hủy';
+      cancelBtn.addEventListener('click', () => {
+        audio.playUiClick();
+        closeModal({ resumeLock: false });
+      });
+      const confirmBtn = document.createElement('button');
+      confirmBtn.className = 'btn btn-accent';
+      confirmBtn.type = 'button';
+      confirmBtn.textContent = 'Ghi đè & Bắt đầu';
+      confirmBtn.addEventListener('click', () => {
+        audio.playUiClick();
+        closeModal({ resumeLock: false });
+        beginNewGamePrologue();
+      });
+      actions.append(cancelBtn, confirmBtn);
+      body.append(meta, msg, actions);
+      openModal('Ghi đè bản lưu hiện tại?', body);
+      return;
+    }
+    beginNewGamePrologue();
+  };
+
   const continueGame = () => {
-    if (btnContinue?.disabled) return;
+    if (btnContinue?.disabled || enteringFoyer || inGame || dispatchCall.isActive() || exteriorWalk.isActive()) return;
     enterFoyerFromTitle(() => {
       state = load3dState() || createInitialState();
       state.started = true;
       state.screen = 'game';
+      state.scene = 'foyer';
+      audio.startAmbient();
+      loadRoom('foyer');
+      showScreen('game');
     });
   };
 
@@ -638,6 +741,7 @@ export function initFoyerApp(canvas) {
     syncPauseState();
   });
   document.getElementById('btn-save')?.addEventListener('click', () => {
+    if (!inGame || !activeRoom) return;
     audio.playUiClick();
     const ok = save3dState(state);
     syncSaveSummary();
@@ -669,7 +773,9 @@ export function initFoyerApp(canvas) {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
     const orientation = player.getOrientation();
     audio.updateListener(orientation);
-    foyerEvents.update(dt, { isActive: isPlayingActive(), orientation });
+    if (activeRoomId === 'foyer') {
+      foyerEvents?.update(dt, { isActive: isPlayingActive(), orientation });
+    }
     updateAudioHud(audio.getTelemetry());
   });
 
@@ -706,14 +812,16 @@ export function initFoyerApp(canvas) {
     canvas.removeEventListener('click', onCanvasClick);
     interaction.dispose();
     flashlight.dispose();
+    dispatchCall.dispose();
+    exteriorWalk.dispose();
+    unloadCurrentRoom();
     player.dispose();
     audio.dispose();
-    foyer.dispose();
     scene.dispose();
     engine.dispose();
   };
 
-  return { engine, scene, foyer, player, flashlight, interaction, audio, foyerEvents, showKhoaBubble, dispose };
+  return { engine, scene, getActiveRoom: () => activeRoom, player, flashlight, interaction, audio, dispatchCall, showKhoaBubble, dispose };
 }
 
 const canvas = document.getElementById('render-canvas');

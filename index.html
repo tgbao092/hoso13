@@ -37,26 +37,28 @@
               <stop offset="100%" stop-color="#87a4b8" stop-opacity="0" />
             </radialGradient>
           </defs>
-          <image href="/3d/title/theater_exterior.webp" x="0" y="0" width="1344" height="756" />
-          <!-- Quầng sáng rất mờ quanh đèn đường & đèn hiên -->
-          <circle class="title-lamp-glow title-lamp-left" cx="102" cy="329" r="78" fill="url(#lamp-halo-grad)" />
-          <circle class="title-lamp-glow title-lamp-porch" cx="672" cy="408" r="56" fill="url(#lamp-halo-grad)" />
-          <circle class="title-lamp-glow title-lamp-right" cx="1242" cy="329" r="78" fill="url(#lamp-halo-grad)" />
-          <!-- Sương mù mỏng trôi chậm sát đường ray góc phải -->
-          <g class="title-track-mist">
-            <ellipse cx="1155" cy="618" rx="165" ry="34" fill="url(#track-mist-grad)" />
-            <ellipse cx="1235" cy="638" rx="125" ry="26" fill="url(#track-mist-grad)" />
-          </g>
-          <!-- Biển hiệu "NHÀ HÁT MÀN ĐEN" khóa tọa độ trong lòng biển đỏ (x=405..938, y=251..309) -->
-          <g class="title-marquee-group">
-            <ellipse cx="671.5" cy="280" rx="235" ry="25" fill="url(#marquee-backglow)" />
-            <text
-              class="title-marquee-text"
-              x="671.5"
-              y="294.5"
-              text-anchor="middle"
-              fill="url(#marquee-horror-grad)"
-            >NHÀ HÁT MÀN ĐEN</text>
+          <g id="title-walk-group">
+            <image href="/3d/title/theater_exterior.webp" x="0" y="0" width="1344" height="756" />
+            <!-- Quầng sáng rất mờ quanh đèn đường & đèn hiên -->
+            <circle class="title-lamp-glow title-lamp-left" cx="102" cy="329" r="78" fill="url(#lamp-halo-grad)" />
+            <circle class="title-lamp-glow title-lamp-porch" cx="672" cy="408" r="56" fill="url(#lamp-halo-grad)" />
+            <circle class="title-lamp-glow title-lamp-right" cx="1242" cy="329" r="78" fill="url(#lamp-halo-grad)" />
+            <!-- Sương mù mỏng trôi chậm sát đường ray góc phải -->
+            <g class="title-track-mist">
+              <ellipse cx="1155" cy="618" rx="165" ry="34" fill="url(#track-mist-grad)" />
+              <ellipse cx="1235" cy="638" rx="125" ry="26" fill="url(#track-mist-grad)" />
+            </g>
+            <!-- Biển hiệu "NHÀ HÁT MÀN ĐEN" khóa tọa độ trong lòng biển đỏ (x=405..938, y=251..309) -->
+            <g class="title-marquee-group">
+              <ellipse cx="671.5" cy="280" rx="235" ry="25" fill="url(#marquee-backglow)" />
+              <text
+                class="title-marquee-text"
+                x="671.5"
+                y="294.5"
+                text-anchor="middle"
+                fill="url(#marquee-horror-grad)"
+              >NHÀ HÁT MÀN ĐEN</text>
+            </g>
           </g>
         </svg>
       </div>
@@ -88,6 +90,7 @@
         <p id="save-summary" class="save-summary" aria-live="polite"></p>
       </div>
       <div class="title-fade-curtain" aria-hidden="true"></div>
+      <button id="btn-walk-skip" class="btn btn-ghost walk-skip-btn hidden" type="button">Bỏ qua [Esc]</button>
       <!-- Neo tương thích test/ep2.test.mjs (màn tiêu đề 3D chỉ hiển thị Tập 1) -->
       <template id="compat-ep3-anchor">
         <button id="ep-card-ep3" type="button" data-episode="ep3">Tập 3 — Đài Khuya</button>
@@ -237,6 +240,33 @@
         </nav>
       </div>
     </section>
+
+    <!-- CUỘC GỌI SỞ CHỈ HUY (Prologue Hồ sơ mới) -->
+    <div id="dispatch-overlay" class="dispatch-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="dispatch-caller">
+      <div class="dispatch-card">
+        <div class="dispatch-header">
+          <div class="dispatch-caller-group">
+            <span class="dispatch-dot" aria-hidden="true"></span>
+            <strong id="dispatch-caller">SỞ CHỈ HUY — ĐƯỜNG DÂY NỘI BỘ</strong>
+          </div>
+          <span id="dispatch-timer" class="dispatch-timer">00:00</span>
+        </div>
+        <p id="dispatch-dateline" class="dispatch-dateline">Vọng Lâm • 14/11/2026 • 00:08</p>
+        <p id="dispatch-status" class="dispatch-status" role="status" aria-live="polite">Đang đổ chuông…</p>
+        <div id="dispatch-transcript" class="dispatch-transcript" aria-live="polite">
+          <div class="dispatch-transcript-head">
+            <span class="dispatch-speaker">Sở chỉ huy</span>
+            <span id="dispatch-step" class="dispatch-step"></span>
+          </div>
+          <p id="dispatch-line-text" class="dispatch-line-text"></p>
+        </div>
+        <p id="dispatch-sub-off-note" class="dispatch-sub-off-note hidden">Phụ đề đang tắt — nhấn Tiếp tục hoặc Bỏ qua để tới nhà hát.</p>
+        <div class="dispatch-actions">
+          <button id="btn-dispatch-next" class="btn btn-primary" type="button">Nhấc máy</button>
+          <button id="btn-dispatch-skip" class="btn btn-ghost" type="button">Bỏ qua [Esc]</button>
+        </div>
+      </div>
+    </div>
 
     <!-- CỬA SỔ PHỤ (MODAL) -->
     <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">

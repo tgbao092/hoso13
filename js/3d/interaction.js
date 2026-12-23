@@ -60,7 +60,7 @@ export function createInteractionSystem(scene, camera, options = {}) {
     restoreHighlights();
     if (nextId) {
       applyHighlights(nextId);
-      currentTarget = { id: nextId, label: meta.label || nextId };
+      currentTarget = { id: nextId, label: meta.label || nextId, promptText: meta.promptText || null };
     } else {
       currentTarget = null;
     }
