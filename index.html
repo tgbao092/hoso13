@@ -67,6 +67,45 @@
 
       <div id="flash-overlay" class="flash-overlay" aria-hidden="true"></div>
 
+      <div id="hud-crosshair" class="hud-crosshair" aria-hidden="true"></div>
+
+      <div id="hud-interact-prompt" class="hud-interact-prompt hidden" role="status" aria-live="polite">
+        <kbd class="keycap">E</kbd>
+        <span id="hud-interact-text">Xem</span>
+      </div>
+
+      <div id="hud-flashlight-status" class="hud-flashlight-status" aria-live="polite">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6c0 2-2 2-2 4v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V10c0-2-2-2-2-4V2h12v4Z"/>
+          <path d="M6 6h12"/>
+          <path d="M12 12v1"/>
+        </svg>
+        <span id="hud-flashlight-text">Đèn pin: Bật [F]</span>
+      </div>
+
+      <div id="pause-overlay" class="pause-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <div class="pause-card">
+          <p class="pause-kicker">HỒ SƠ 13 • TẬP 1</p>
+          <h2 id="pause-title" class="pause-title">Tạm dừng — Sảnh</h2>
+          <p class="pause-hint">Nhấn Tiếp tục hoặc click vào không gian 3D để điều khiển.</p>
+          <ul class="pause-keys" aria-label="Phím điều khiển">
+            <li><kbd class="keycap">WASD / ↑↓←→</kbd><span>Di chuyển</span></li>
+            <li><kbd class="keycap">Chuột</kbd><span>Quan sát</span></li>
+            <li><kbd class="keycap">F</kbd><span>Bật/tắt đèn pin</span></li>
+            <li><kbd class="keycap">E</kbd><span>Tương tác</span></li>
+            <li><kbd class="keycap">Esc</kbd><span>Tạm dừng</span></li>
+          </ul>
+          <label class="pause-toggle" for="toggle-headbob">
+            <input id="toggle-headbob" type="checkbox" checked>
+            <span>Lắc đầu nhẹ khi bước</span>
+          </label>
+          <div class="pause-actions">
+            <button id="btn-resume" class="btn btn-primary" type="button">Tiếp tục điều tra</button>
+            <button id="btn-pause-menu" class="btn btn-ghost" type="button">Về màn hình chính</button>
+          </div>
+        </div>
+      </div>
+
       <div id="subtitle-bar" class="subtitle-bar hidden" role="status" aria-live="polite">
         <span id="subtitle-source" class="subtitle-source"></span>
         <span id="subtitle-text"></span>

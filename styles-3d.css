@@ -50,6 +50,204 @@ body.mode-3d #game-screen.active {
   pointer-events: none;
 }
 
+body.mode-3d #game-screen .top-hud button,
+body.mode-3d #game-screen .bottom-dock button,
+body.mode-3d #game-screen .scene-exits button {
+  pointer-events: auto;
+}
+
+.hud-crosshair {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(244, 238, 224, 0.78);
+  border: 1px solid rgba(12, 12, 16, 0.7);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 15;
+  transition: width 160ms ease, height 160ms ease, background-color 160ms ease, border-color 160ms ease;
+}
+
+.hud-crosshair.active {
+  width: 12px;
+  height: 12px;
+  background: rgba(232, 194, 122, 0.35);
+  border: 2px solid #e8c27a;
+}
+
+#game-screen.is-paused .hud-crosshair {
+  opacity: 0;
+}
+
+.hud-interact-prompt {
+  position: fixed;
+  top: calc(50% + 26px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(14, 15, 22, 0.88);
+  border: 1px solid rgba(232, 194, 122, 0.55);
+  color: #f4eee0;
+  font-size: 0.92rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  z-index: 16;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+}
+
+.hud-flashlight-status {
+  position: fixed;
+  left: 16px;
+  bottom: 84px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(14, 15, 22, 0.78);
+  border: 1px solid rgba(232, 194, 122, 0.35);
+  color: #f2e7cf;
+  font-size: 0.82rem;
+  pointer-events: none;
+  z-index: 14;
+  backdrop-filter: blur(4px);
+}
+
+.hud-flashlight-status.is-off {
+  color: #a9adbc;
+  border-color: rgba(169, 173, 188, 0.28);
+}
+
+.keycap {
+  display: inline-block;
+  min-width: 24px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(232, 194, 122, 0.5);
+  background: rgba(232, 194, 122, 0.14);
+  color: #f6e0b3;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.3;
+}
+
+.pause-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(8, 9, 14, 0.68);
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+}
+
+.pause-card {
+  width: min(100%, 420px);
+  padding: 24px;
+  border-radius: 14px;
+  background: rgba(19, 21, 29, 0.96);
+  border: 1px solid rgba(232, 194, 122, 0.3);
+  color: #f1ece1;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
+}
+
+.pause-kicker {
+  margin: 0 0 6px;
+  font-size: 0.74rem;
+  letter-spacing: 0.14em;
+  color: #e8c27a;
+}
+
+.pause-title {
+  margin: 0 0 8px;
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+
+.pause-hint {
+  margin: 0 0 16px;
+  font-size: 0.9rem;
+  color: #c7cbd6;
+  line-height: 1.5;
+}
+
+.pause-keys {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(10, 11, 16, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: grid;
+  gap: 8px;
+  font-size: 0.88rem;
+}
+
+.pause-keys li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #d9dde7;
+}
+
+.pause-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-bottom: 14px;
+  font-size: 0.9rem;
+  color: #e5e8f0;
+  cursor: pointer;
+}
+
+.pause-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: #e8c27a;
+  cursor: pointer;
+}
+
+.pause-actions {
+  display: grid;
+  gap: 10px;
+}
+
+.pause-actions .btn {
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.pause-actions .btn:focus-visible,
+.pause-toggle input:focus-visible {
+  outline: 2px solid #e8c27a;
+  outline-offset: 2px;
+}
+
+body.mode-3d #toast {
+  z-index: 40;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-crosshair {
+    transition: none;
+  }
+}
+
 .episode-picker-single {
   grid-template-columns: minmax(0, 420px);
   justify-content: center;
