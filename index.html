@@ -12,7 +12,55 @@
 
     <!-- MÀN HÌNH CHÍNH (chỉ hiển thị Tập 1 trên bản 3D) -->
     <section id="title-screen" class="screen title-screen active" aria-label="Màn hình chính">
-      <div class="title-card">
+      <div class="title-backdrop-stage" aria-hidden="true">
+        <svg class="title-backdrop-svg" viewBox="0 0 1344 756" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="marquee-horror-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#f2e4c1" />
+              <stop offset="44%" stop-color="#d6b475" />
+              <stop offset="78%" stop-color="#9c3527" />
+              <stop offset="100%" stop-color="#691915" />
+            </linearGradient>
+            <radialGradient id="marquee-backglow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#e8a75c" stop-opacity="0.16" />
+              <stop offset="70%" stop-color="#8c261c" stop-opacity="0.06" />
+              <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient id="lamp-halo-grad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffd58c" stop-opacity="0.34" />
+              <stop offset="45%" stop-color="#e69e4a" stop-opacity="0.12" />
+              <stop offset="100%" stop-color="#e69e4a" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient id="track-mist-grad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#a8c3d4" stop-opacity="0.22" />
+              <stop offset="60%" stop-color="#87a4b8" stop-opacity="0.08" />
+              <stop offset="100%" stop-color="#87a4b8" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <image href="/3d/title/theater_exterior.webp" x="0" y="0" width="1344" height="756" />
+          <!-- Quầng sáng rất mờ quanh đèn đường & đèn hiên -->
+          <circle class="title-lamp-glow title-lamp-left" cx="102" cy="329" r="78" fill="url(#lamp-halo-grad)" />
+          <circle class="title-lamp-glow title-lamp-porch" cx="672" cy="408" r="56" fill="url(#lamp-halo-grad)" />
+          <circle class="title-lamp-glow title-lamp-right" cx="1242" cy="329" r="78" fill="url(#lamp-halo-grad)" />
+          <!-- Sương mù mỏng trôi chậm sát đường ray góc phải -->
+          <g class="title-track-mist">
+            <ellipse cx="1155" cy="618" rx="165" ry="34" fill="url(#track-mist-grad)" />
+            <ellipse cx="1235" cy="638" rx="125" ry="26" fill="url(#track-mist-grad)" />
+          </g>
+          <!-- Biển hiệu "NHÀ HÁT MÀN ĐEN" khóa tọa độ trong lòng biển đỏ (x=405..938, y=251..309) -->
+          <g class="title-marquee-group">
+            <ellipse cx="671.5" cy="280" rx="235" ry="25" fill="url(#marquee-backglow)" />
+            <text
+              class="title-marquee-text"
+              x="671.5"
+              y="294.5"
+              text-anchor="middle"
+              fill="url(#marquee-horror-grad)"
+            >NHÀ HÁT MÀN ĐEN</text>
+          </g>
+        </svg>
+      </div>
+      <div class="title-rail">
         <p id="title-kicker" class="series-kicker">HỒ SƠ 13 • MÙA 1 • 3D</p>
         <h1 id="title-heading" class="game-title">Nhà Hát Màn Đen</h1>
         <p id="title-tagline" class="game-tagline">
@@ -21,7 +69,7 @@
         <div class="episode-picker episode-picker-single" role="tablist" aria-label="Chọn tập điều tra">
           <button id="ep-card-ep1" type="button" role="tab" aria-selected="true" class="episode-card active" data-episode="ep1">
             <span class="ep-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M3 5h18v14H3z"/>
                 <path d="M8 5v14M16 5v14M3 10h18"/>
               </svg>
@@ -39,6 +87,7 @@
         </div>
         <p id="save-summary" class="save-summary" aria-live="polite"></p>
       </div>
+      <div class="title-fade-curtain" aria-hidden="true"></div>
       <!-- Neo tương thích test/ep2.test.mjs (màn tiêu đề 3D chỉ hiển thị Tập 1) -->
       <template id="compat-ep3-anchor">
         <button id="ep-card-ep3" type="button" data-episode="ep3">Tập 3 — Đài Khuya</button>

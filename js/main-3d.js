@@ -90,6 +90,7 @@ export function initFoyerApp(canvas) {
   let settings = loadInitialSettings();
   let state = load3dState() || createInitialState();
   let inGame = false;
+  let enteringFoyer = false;
   let modalOpen = false;
   let toastTimer = null;
   let subtitleTimer = null;
@@ -452,6 +453,7 @@ export function initFoyerApp(canvas) {
   bindRangeAndToggle();
 
   const openTitleSettingsModal = () => {
+    if (enteringFoyer) return;
     const form = document.createElement('div');
     form.className = 'settings-modal-form';
 
@@ -535,6 +537,8 @@ export function initFoyerApp(canvas) {
 
   const showScreen = (name) => {
     inGame = name === 'game';
+    enteringFoyer = false;
+    titleScreen?.classList.remove('is-entering', 'is-entering-reduced');
     titleScreen?.classList.toggle('active', !inGame);
     gameScreen?.classList.toggle('active', inGame);
     player.setActive(inGame);
@@ -555,25 +559,43 @@ export function initFoyerApp(canvas) {
     }
   };
 
-  const startNewGame = () => {
+  const enterFoyerFromTitle = (prepareStateFn) => {
+    if (enteringFoyer || inGame) return;
+    enteringFoyer = true;
     unlockAudio();
     audio.playUiClick();
-    state = createInitialState();
-    state.started = true;
-    state.screen = 'game';
-    foyerEvents.reset();
-    player.spawnAt(getSpawnPoint('foyer', 'foyer_from_exterior'));
-    save3dState(state);
-    showScreen('game');
+
+    const reducedMotion = Boolean(
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    );
+    titleScreen?.classList.add('is-entering');
+    if (reducedMotion) titleScreen?.classList.add('is-entering-reduced');
+
+    const durationMs = reducedMotion ? 190 : 1060;
+    scheduleTimeout(() => {
+      prepareStateFn();
+      showScreen('game');
+    }, durationMs);
+  };
+
+  const startNewGame = () => {
+    enterFoyerFromTitle(() => {
+      state = createInitialState();
+      state.started = true;
+      state.screen = 'game';
+      foyerEvents.reset();
+      player.spawnAt(getSpawnPoint('foyer', 'foyer_from_exterior'));
+      save3dState(state);
+    });
   };
 
   const continueGame = () => {
-    unlockAudio();
-    audio.playUiClick();
-    state = load3dState() || createInitialState();
-    state.started = true;
-    state.screen = 'game';
-    showScreen('game');
+    if (btnContinue?.disabled) return;
+    enterFoyerFromTitle(() => {
+      state = load3dState() || createInitialState();
+      state.started = true;
+      state.screen = 'game';
+    });
   };
 
   const onCanvasClick = () => {
