@@ -21,6 +21,21 @@ body.mode-3d .app-shell {
   overflow: hidden;
 }
 
+/* Vignette tối 4 góc gom ánh sáng ấm vào giữa Sảnh, không chặn tương tác */
+body.mode-3d .app-shell::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 85% 85% at 50% 48%,
+    rgba(6, 5, 4, 0) 45%,
+    rgba(6, 5, 4, 0.34) 78%,
+    rgba(6, 5, 4, 0.68) 100%
+  );
+}
+
 #render-canvas {
   position: fixed;
   inset: 0;
