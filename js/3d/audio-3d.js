@@ -44,6 +44,8 @@ export function createAudio3D({ getSettings = () => ({}), onSubtitle = null } = 
   let analyserBuf = null;
   let ambientGain = null;
   let ambientOscs = [];
+  let ambientNodes = { low: null, hum: null };
+  let roomAmbience = 'foyer';
   let mutedForEcho = false;
   let echoRestoreTimer = null;
   let disposed = false;
@@ -127,8 +129,20 @@ export function createAudio3D({ getSettings = () => ({}), onSubtitle = null } = 
 
   const updateVolumes = () => {
     if (!ctx || !ambientGain) return;
-    const target = mutedForEcho ? 0 : getMusicGain() * 0.16;
+    const mult = roomAmbience === 'auditorium' ? 0.21 : 0.16;
+    const target = mutedForEcho ? 0 : getMusicGain() * mult;
     ambientGain.gain.setTargetAtTime(target, ctx.currentTime, 0.15);
+  };
+
+  const setRoomAmbience = (roomId) => {
+    roomAmbience = roomId === 'auditorium' ? 'auditorium' : 'foyer';
+    if (ctx && ambientNodes.low && ambientNodes.hum) {
+      const now = ctx.currentTime;
+      const isAud = roomAmbience === 'auditorium';
+      ambientNodes.low.frequency.setTargetAtTime(isAud ? 42 : 54, now, 0.25);
+      ambientNodes.hum.frequency.setTargetAtTime(isAud ? 84 : 110, now, 0.25);
+    }
+    updateVolumes();
   };
 
   const startAmbient = () => {
@@ -157,7 +171,8 @@ export function createAudio3D({ getSettings = () => ({}), onSubtitle = null } = 
     low.start();
     hum.start();
     ambientOscs = [low, hum];
-    updateVolumes();
+    ambientNodes = { low, hum };
+    setRoomAmbience(roomAmbience);
   };
 
   const muteAmbientForEcho = (muted) => {
@@ -545,6 +560,7 @@ export function createAudio3D({ getSettings = () => ({}), onSubtitle = null } = 
       }
     }
     ambientOscs = [];
+    ambientNodes = { low: null, hum: null };
     if (ctx && typeof ctx.close === 'function') {
       ctx.close().catch(() => {});
     }
@@ -555,6 +571,7 @@ export function createAudio3D({ getSettings = () => ({}), onSubtitle = null } = 
     unlock,
     startAmbient,
     updateVolumes,
+    setRoomAmbience,
     muteAmbientForEcho,
     updateListener,
     playThreeKnocks,

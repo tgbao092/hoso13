@@ -1,11 +1,12 @@
 // Khởi tạo Chặng 1 – Session 2: Sảnh greybox, âm thanh 3D, tương tác canon, tiếp cận và 3 sự kiện.
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
-import { Color4 } from '@babylonjs/core/Maths/math.color';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Viewport } from '@babylonjs/core/Maths/math.viewport';
-import { CHAPTERS, EVIDENCE, HINTS } from './data.js';
-import { createInitialState, getCurrentChapter } from './state.js';
+import { CHAPTERS, EVIDENCE, HINTS, SCENES, SCENE_ORDER } from './data.js';
+import { createInitialState, getActiveHintContext, getCurrentChapter, isSceneUnlocked } from './state.js';
+import { renderSoundComparePuzzle } from './puzzles.js';
 import { getSpawnPoint } from './3d/doors.js';
 import {
   SETTINGS_KEY_3D,
@@ -15,6 +16,7 @@ import {
   save3dState,
 } from './3d/storage-3d.js';
 import { createFoyerRoom } from './3d/rooms/foyer.js';
+import { createAuditoriumRoom } from './3d/rooms/auditorium.js';
 import { createExteriorWalk } from './3d/exterior-walk.js';
 import { createDispatchCall } from './3d/dispatch-call.js';
 import { createPlayerController } from './3d/player-controller.js';
@@ -23,6 +25,46 @@ import { createInteractionSystem } from './3d/interaction.js';
 import { createAudio3D } from './3d/audio-3d.js';
 import { createFoyerEvents } from './3d/foyer-events.js';
 import { createFoyerInteractions } from './3d/foyer-interactions.js';
+import { createAuditoriumInteractions } from './3d/auditorium-interactions.js';
+
+const AUDITORIUM_OFFSET = { x: 0, y: 0, z: 7.2 };
+const DOOR_THRESHOLD_Z = 7.1;
+const DOOR_HYSTERESIS_M = 0.25;
+const FOYER_INTERACT_IDS = new Set([
+  'foyer_khoa',
+  'foyer_clock',
+  'foyer_notice',
+  'foyer_ticket',
+  'ev_current_plan',
+  'door_foyer_to_office',
+  'door_foyer_to_ext',
+  'door_foyer_to_aud',
+]);
+const AUDITORIUM_INTERACT_IDS = new Set([
+  'aud_stage',
+  'aud_curtain',
+  'aud_seat4',
+  'door_aud_to_bs',
+  'door_aud_to_booth',
+  'door_foyer_to_aud',
+]);
+
+const FOYER_FOG = Color3.FromHexString('#0D0B0A');
+const AUD_WARM_FOG = Color3.FromHexString('#120d0e');
+const AUD_COLD_FOG = Color3.FromHexString('#091520');
+const FOYER_AMBIENT_DIFFUSE = new Color3(0.56, 0.5, 0.44);
+const FOYER_AMBIENT_GROUND = new Color3(0.2, 0.16, 0.13);
+const AUD_WARM_AMBIENT_DIFFUSE = Color3.FromHexString('#4a3a36');
+const AUD_WARM_AMBIENT_GROUND = Color3.FromHexString('#1a1213');
+const AUD_COLD_AMBIENT_DIFFUSE = Color3.FromHexString('#1f3b4d');
+const AUD_COLD_AMBIENT_GROUND = Color3.FromHexString('#091520');
+const AUD_WARM_SPOT_DIFFUSE = Color3.FromHexString('#e8c589');
+const AUD_COLD_SPOT_DIFFUSE = Color3.FromHexString('#8ecae6');
+
+const lerpNum = (a, b, t) => a + (b - a) * t;
+const lerpColor3ToRef = (a, b, t, out) => {
+  out.set(lerpNum(a.r, b.r, t), lerpNum(a.g, b.g, t), lerpNum(a.b, b.b, t));
+};
 
 function loadInitialSettings() {
   const hasSaved = (() => {
@@ -67,14 +109,20 @@ export function initFoyerApp(canvas) {
   const topHud = document.querySelector('#game-screen .top-hud');
   const bottomDock = document.querySelector('#game-screen .bottom-dock');
   const modalBackdrop = document.getElementById('modal-backdrop');
+  const modalHeader = modalBackdrop?.querySelector('.modal-header') || null;
   const modalTitle = document.getElementById('modal-title');
+  const modalCloseBtn = document.getElementById('btn-modal-close');
   const modalBody = document.getElementById('modal-body');
+  const puzzleModalBackdrop = document.getElementById('puzzle-modal-backdrop');
+  const puzzleModalTitle = document.getElementById('puzzle-modal-title');
+  const puzzleModalBody = document.getElementById('puzzle-modal-body');
   const hudChapter = document.getElementById('hud-chapter');
   const hudSceneName = document.getElementById('hud-scene-name');
   const hudGoal = document.getElementById('hud-goal');
   const pauseTitle = document.getElementById('pause-title');
   const dockEvidenceCount = document.getElementById('dock-evidence-count');
   const dockNotesCount = document.getElementById('dock-notes-count');
+  const dockScenesCount = document.getElementById('dock-scenes-count');
   const epSaveEp1 = document.getElementById('ep-save-ep1');
   const btnContinue = document.getElementById('btn-continue');
   const btnFullscreen = document.getElementById('btn-fullscreen');
@@ -96,9 +144,15 @@ export function initFoyerApp(canvas) {
   let inGame = false;
   let enteringFoyer = false;
   let modalOpen = false;
+  let dialogueModalOpen = false;
+  let puzzleModalOpen = false;
   let activeRoomId = null;
   let activeRoom = null;
+  let foyerRoom = null;
+  let auditoriumRoom = null;
   let foyerEvents = null;
+  let roomBlend = 0;
+  let debugBypassDoorLock = false;
   let toastTimer = null;
   let subtitleTimer = null;
   const scheduledTimers = new Set();
@@ -123,7 +177,10 @@ export function initFoyerApp(canvas) {
     }, 2800);
   };
 
-  const KHOA_BUBBLE_ANCHOR = new Vector3(-1.25, 2.02, 6.1);
+  const getKhoaBubbleAnchor = () =>
+    activeRoomId === 'foyer'
+      ? (foyerRoom?.khoa?.getBubbleAnchor?.() ?? foyerRoom?.khoa?.bubbleAnchor ?? null)
+      : null;
   const bubbleViewport = new Viewport(0, 0, 1, 1);
   const bubbleProjected = new Vector3();
   const bubbleViewProj = new Matrix();
@@ -172,9 +229,10 @@ export function initFoyerApp(canvas) {
 
   const updateKhoaBubblePosition = () => {
     if (!khoaBubble.active || !khoaBubbleEl) return;
-    if (activeRoomId !== 'foyer' || !inGame || modalOpen || !settings.subtitlesEnabled) {
+    const anchor = getKhoaBubbleAnchor();
+    if (!anchor || !inGame || modalOpen || puzzleModalOpen || !settings.subtitlesEnabled) {
       khoaBubbleEl.classList.add('hidden');
-      if (!settings.subtitlesEnabled && khoaBubble.fallbackShown) {
+      if ((!anchor || !settings.subtitlesEnabled) && khoaBubble.fallbackShown) {
         khoaBubble.fallbackShown = false;
         subtitleBar?.classList.add('hidden');
       }
@@ -186,16 +244,16 @@ export function initFoyerApp(canvas) {
 
     const cam = player.camera;
     const orient = player.getOrientation();
-    const dx = KHOA_BUBBLE_ANCHOR.x - orient.position.x;
-    const dy = KHOA_BUBBLE_ANCHOR.y - orient.position.y;
-    const dz = KHOA_BUBBLE_ANCHOR.z - orient.position.z;
+    const dx = anchor.x - orient.position.x;
+    const dy = anchor.y - orient.position.y;
+    const dz = anchor.z - orient.position.z;
     const dot = orient.forward.x * dx + orient.forward.y * dy + orient.forward.z * dz;
 
     cam.getViewMatrix().multiplyToRef(cam.getProjectionMatrix(), bubbleViewProj);
     bubbleViewport.width = vw;
     bubbleViewport.height = vh;
     Vector3.ProjectToRef(
-      KHOA_BUBBLE_ANCHOR,
+      anchor,
       Matrix.IdentityReadOnly,
       bubbleViewProj,
       bubbleViewport,
@@ -244,6 +302,7 @@ export function initFoyerApp(canvas) {
     if (!text) return;
     hideKhoaBubble();
     if (!settings.subtitlesEnabled) return;
+    if (!getKhoaBubbleAnchor()) return;
     khoaBubble.active = true;
     khoaBubble.text = text;
     if (khoaBubbleText) khoaBubbleText.textContent = text;
@@ -268,12 +327,17 @@ export function initFoyerApp(canvas) {
   const syncHudState = () => {
     const chapterNum = getCurrentChapter(state);
     const chapterInfo = CHAPTERS.find((c) => c.id === chapterNum) || CHAPTERS[0];
+    const sceneName = SCENES[activeRoomId || state.scene || 'foyer']?.name || 'Sảnh';
     if (hudChapter) hudChapter.textContent = `Chương ${chapterNum}`;
-    if (hudSceneName) hudSceneName.textContent = 'Sảnh';
+    if (hudSceneName) hudSceneName.textContent = sceneName;
     if (hudGoal) hudGoal.textContent = chapterInfo.goal;
-    if (pauseTitle) pauseTitle.textContent = 'Tạm dừng — Sảnh';
+    if (pauseTitle) pauseTitle.textContent = `Tạm dừng — ${sceneName}`;
     if (dockEvidenceCount) dockEvidenceCount.textContent = `${state.evidence.length}/${EVIDENCE.length}`;
     if (dockNotesCount) dockNotesCount.textContent = String(state.notes.length);
+    if (dockScenesCount) {
+      const unlockedCount = SCENE_ORDER.filter((id) => isSceneUnlocked(state, id)).length;
+      dockScenesCount.textContent = `${unlockedCount}/${SCENE_ORDER.length}`;
+    }
   };
 
   const updatePrompt = (target) => {
@@ -347,37 +411,85 @@ export function initFoyerApp(canvas) {
     onLockChange: () => syncPauseState(),
   });
 
+  const isAnyModalOpen = () => modalOpen || puzzleModalOpen;
+
   const syncPauseState = () => {
-    const paused = inGame && !player.isLocked() && !modalOpen;
-    gameScreen?.classList.toggle('is-paused', paused || modalOpen);
+    const anyModal = isAnyModalOpen();
+    const paused = inGame && !player.isLocked() && !anyModal;
+    gameScreen?.classList.toggle('is-paused', paused || anyModal);
     pauseOverlay?.classList.toggle('hidden', !paused);
-    if (paused || modalOpen) interaction.clearTarget();
+    if (paused || anyModal) interaction.clearTarget();
+  };
+
+  const clearDialogueHeaderMeta = () => {
+    modalHeader?.querySelectorAll('.dialogue-speaker-inline, .dialogue-step-inline').forEach((node) => node.remove());
   };
 
   const openModal = (title, contentNode) => {
+    const isDialogue = Boolean(contentNode?.classList?.contains('foyer-dialogue'));
     modalOpen = true;
+    dialogueModalOpen = isDialogue;
+    clearDialogueHeaderMeta();
     if (modalTitle) modalTitle.textContent = title;
+    if (isDialogue && modalHeader && modalCloseBtn) {
+      const head = contentNode.querySelector('.foyer-dialogue-head');
+      const speakerText = head?.querySelector('.foyer-speaker')?.textContent?.trim() || '';
+      const stepText = head?.querySelector('.foyer-step')?.textContent?.trim() || '';
+      const titleLead = String(title || '').split(/[—–-]/)[0].trim().toLowerCase();
+      if (speakerText && speakerText.toLowerCase() !== titleLead) {
+        const speakerBadge = document.createElement('span');
+        speakerBadge.className = 'dialogue-speaker-inline';
+        speakerBadge.textContent = speakerText;
+        modalHeader.insertBefore(speakerBadge, modalCloseBtn);
+      }
+      if (stepText) {
+        const stepBadge = document.createElement('span');
+        stepBadge.className = 'dialogue-step-inline';
+        stepBadge.textContent = stepText;
+        modalHeader.insertBefore(stepBadge, modalCloseBtn);
+      }
+      head?.remove();
+    }
     if (modalBody) {
       modalBody.textContent = '';
       if (contentNode) modalBody.appendChild(contentNode);
     }
+    modalBackdrop?.classList.toggle('modal-dialogue', isDialogue);
+    gameScreen?.classList.toggle('is-dialogue-open', isDialogue);
     modalBackdrop?.classList.remove('hidden');
     interaction.clearTarget();
     player.exitLock();
     syncPauseState();
+    if (isDialogue) {
+      modalBody?.querySelector('.foyer-modal-actions .btn-primary')?.focus({ preventScroll: true });
+    }
   };
 
   const closeModal = ({ resumeLock = false } = {}) => {
     if (!modalOpen) return;
     modalOpen = false;
+    dialogueModalOpen = false;
+    clearDialogueHeaderMeta();
+    modalBackdrop?.classList.remove('modal-dialogue');
+    gameScreen?.classList.remove('is-dialogue-open');
     modalBackdrop?.classList.add('hidden');
-    if (inGame && resumeLock) {
+    if (inGame && resumeLock && !puzzleModalOpen) {
       player.requestLock();
     }
     syncPauseState();
   };
 
-  const isPlayingActive = () => inGame && player.isLocked() && !modalOpen;
+  const closePuzzleModal = ({ resumeLock = false } = {}) => {
+    if (!puzzleModalOpen) return;
+    puzzleModalOpen = false;
+    puzzleModalBackdrop?.classList.add('hidden');
+    if (inGame && resumeLock && !modalOpen) {
+      player.requestLock();
+    }
+    syncPauseState();
+  };
+
+  const isPlayingActive = () => inGame && player.isLocked() && !isAnyModalOpen();
 
   const flashlight = createFlashlight(scene, player.camera, {
     isActive: isPlayingActive,
@@ -385,13 +497,31 @@ export function initFoyerApp(canvas) {
   });
   updateFlashlightHud(flashlight.isEnabled());
 
+  const canUnlockAuditoriumDoor = () =>
+    Boolean(state.flags.talked_to_khoa || state.flags.unlocked_backstage || debugBypassDoorLock);
+
+  const syncAuditoriumDoorPrompt = () => {
+    const door = foyerRoom?.auditoriumDoor;
+    if (!door) return;
+    if (door.isOpen()) {
+      door.setPrompt('Đóng cửa Khán phòng');
+    } else if (canUnlockAuditoriumDoor()) {
+      door.setPrompt('Mở cửa vào Khán phòng');
+    } else {
+      door.setPrompt('Cửa vào Khán phòng');
+    }
+  };
+
+  const handleStateChange = () => {
+    syncAuditoriumDoorPrompt();
+    syncHudState();
+    if (inGame && activeRoom) save3dState(state);
+    syncSaveSummary();
+  };
+
   const foyerInteractions = createFoyerInteractions({
     getState: () => state,
-    onStateChange: () => {
-      syncHudState();
-      if (inGame && activeRoom) save3dState(state);
-      syncSaveSummary();
-    },
+    onStateChange: handleStateChange,
     audio,
     showToast,
     showKhoaBubble,
@@ -400,40 +530,252 @@ export function initFoyerApp(canvas) {
     scheduleTimeout,
   });
 
-  const interaction = createInteractionSystem(scene, player.camera, {
-    maxDistance: 3.0,
-    isActive: isPlayingActive,
-    onTargetChange: updatePrompt,
-    onInteract: (target) => foyerInteractions.handleInteract(target),
-  });
+  let auditoriumInteractions = null;
+
+  function openSoundCompareModal() {
+    if (modalOpen) closeModal({ resumeLock: false });
+    puzzleModalOpen = true;
+    if (puzzleModalTitle) {
+      puzzleModalTitle.textContent = 'Câu đố 3 — Phân biệt tiếng gõ giả & tiếng vọng thật';
+    }
+    if (puzzleModalBody) {
+      puzzleModalBody.textContent = '';
+      renderSoundComparePuzzle(puzzleModalBody, {
+        state,
+        onPlayFake: () => auditoriumInteractions?.playCurtainFakeKnock?.(),
+        onPlayEcho: () => auditoriumInteractions?.playStageEcho?.(),
+        onSave: () => {
+          save3dState(state);
+          syncHudState();
+          syncSaveSummary();
+        },
+      });
+    }
+    puzzleModalBackdrop?.classList.remove('hidden');
+    interaction.clearTarget();
+    player.exitLock();
+    syncPauseState();
+  }
+
+  const updateSharedAtmosphere = (dt = 0) => {
+    if (!foyerRoom || !auditoriumRoom) return;
+    const targetBlend = activeRoomId === 'auditorium' ? 1 : 0;
+    if (dt <= 0) {
+      roomBlend = targetBlend;
+    } else {
+      const alpha = Math.min(1, dt * 3.5);
+      roomBlend = lerpNum(roomBlend, targetBlend, alpha);
+      if (Math.abs(roomBlend - targetBlend) < 0.002) roomBlend = targetBlend;
+    }
+
+    const lampFactor = foyerRoom.getLampFactor?.() ?? 1;
+    const echo = auditoriumRoom.getEchoState?.() || { factor: 0, peakSpotBoost: 0 };
+    const echoFactor = echo.factor || 0;
+
+    if (foyerRoom.lights?.ceilingLight) {
+      foyerRoom.lights.ceilingLight.intensity = lerpNum(1.65, 0.75, roomBlend) * lampFactor;
+    }
+
+    const stageSpot = auditoriumRoom.lights?.stageSpot;
+    if (stageSpot) {
+      stageSpot.intensity = lerpNum(1.55, 2.55, roomBlend) + (echo.peakSpotBoost || 0) * echoFactor;
+      lerpColor3ToRef(AUD_WARM_SPOT_DIFFUSE, AUD_COLD_SPOT_DIFFUSE, echoFactor, stageSpot.diffuse);
+    }
+
+    const sharedAmbient = foyerRoom.lights?.ambient;
+    if (sharedAmbient) {
+      const foyerAmbInt = 0.16 + 0.22 * lampFactor;
+      sharedAmbient.intensity = lerpNum(foyerAmbInt, 0.24, roomBlend);
+      lerpColor3ToRef(FOYER_AMBIENT_DIFFUSE, AUD_WARM_AMBIENT_DIFFUSE, roomBlend, sharedAmbient.diffuse);
+      if (echoFactor > 0) {
+        lerpColor3ToRef(sharedAmbient.diffuse, AUD_COLD_AMBIENT_DIFFUSE, echoFactor, sharedAmbient.diffuse);
+      }
+      lerpColor3ToRef(FOYER_AMBIENT_GROUND, AUD_WARM_AMBIENT_GROUND, roomBlend, sharedAmbient.groundColor);
+      if (echoFactor > 0) {
+        lerpColor3ToRef(sharedAmbient.groundColor, AUD_COLD_AMBIENT_GROUND, echoFactor, sharedAmbient.groundColor);
+      }
+    }
+
+    scene.fogDensity = lerpNum(0.032, 0.026, roomBlend);
+    lerpColor3ToRef(FOYER_FOG, AUD_WARM_FOG, roomBlend, scene.fogColor);
+    if (echoFactor > 0) {
+      lerpColor3ToRef(scene.fogColor, AUD_COLD_FOG, echoFactor, scene.fogColor);
+    }
+    scene.clearColor.set(scene.fogColor.r, scene.fogColor.g, scene.fogColor.b, 1);
+  };
+
+  const setActiveZone = (nextRoomId, { save = true } = {}) => {
+    const resolved = nextRoomId === 'auditorium' ? 'auditorium' : 'foyer';
+    activeRoomId = resolved;
+    activeRoom = resolved === 'auditorium' ? auditoriumRoom : foyerRoom;
+    state.scene = resolved;
+    foyerRoom?.khoa?.setPatrolPaused?.(resolved !== 'foyer');
+    if (resolved !== 'foyer') {
+      hideKhoaBubble();
+    }
+    audio.setRoomAmbience?.(resolved);
+    interaction.clearTarget();
+    syncHudState();
+    if (save && inGame) {
+      save3dState(state);
+      syncSaveSummary();
+    }
+  };
 
   const unloadCurrentRoom = () => {
     interaction.clearTarget();
     hideKhoaBubble();
+    auditoriumInteractions?.dispose?.();
     foyerEvents = null;
-    if (activeRoom) {
-      activeRoom.dispose();
-      activeRoom = null;
+    if (auditoriumRoom) {
+      auditoriumRoom.dispose();
+      auditoriumRoom = null;
     }
+    if (foyerRoom) {
+      foyerRoom.dispose();
+      foyerRoom = null;
+    }
+    activeRoom = null;
     activeRoomId = null;
+    scene.fogMode = Scene.FOGMODE_NONE;
+    scene.clearColor = new Color4(0.051, 0.043, 0.039, 1);
   };
 
-  const loadRoom = (roomId) => {
+  const loadRoom = (roomId, spawnId = null) => {
+    const resolvedRoom = roomId === 'auditorium' ? 'auditorium' : 'foyer';
     unloadCurrentRoom();
-    if (roomId === 'foyer') {
-      activeRoom = createFoyerRoom(scene);
-      activeRoomId = 'foyer';
-      foyerEvents = createFoyerEvents({
-        foyer: activeRoom,
-        player,
-        audio,
-        getSettings: () => settings,
-      });
-      foyerEvents.reset();
-      player.spawnAt(getSpawnPoint('foyer', 'foyer_from_exterior'));
+
+    foyerRoom = createFoyerRoom(scene, { sharedLighting: true });
+    auditoriumRoom = createAuditoriumRoom(scene, {
+      offset: AUDITORIUM_OFFSET,
+      seamlessFoyer: true,
+      sharedAmbient: foyerRoom.lights.ambient,
+      programCollected: state.evidence.includes('ev_program'),
+    });
+    foyerEvents = createFoyerEvents({
+      foyer: foyerRoom,
+      player,
+      audio,
+      getSettings: () => settings,
+    });
+    foyerEvents.reset();
+
+    if (resolvedRoom === 'auditorium') {
+      foyerRoom.auditoriumDoor?.setOpen(true, { immediate: true });
     }
-    syncHudState();
+    roomBlend = resolvedRoom === 'auditorium' ? 1 : 0;
+
+    const rawSpawn = getSpawnPoint(
+      resolvedRoom,
+      spawnId || (resolvedRoom === 'auditorium' ? 'aud_from_foyer' : 'foyer_from_exterior')
+    );
+    const spawn =
+      resolvedRoom === 'auditorium' && rawSpawn
+        ? {
+            ...rawSpawn,
+            position: {
+              x: rawSpawn.position.x + AUDITORIUM_OFFSET.x,
+              y: rawSpawn.position.y + AUDITORIUM_OFFSET.y,
+              z: rawSpawn.position.z + AUDITORIUM_OFFSET.z,
+            },
+          }
+        : rawSpawn;
+    player.spawnAt(spawn);
+
+    setActiveZone(resolvedRoom, { save: false });
+    syncAuditoriumDoorPrompt();
+    updateSharedAtmosphere(0);
+
+    if (inGame) {
+      save3dState(state);
+      syncSaveSummary();
+    }
   };
+
+  auditoriumInteractions = createAuditoriumInteractions({
+    getState: () => state,
+    getSettings: () => settings,
+    getActiveRoom: () => auditoriumRoom,
+    onStateChange: handleStateChange,
+    audio,
+    player,
+    showToast,
+    openModal,
+    closeModal,
+    openSoundCompareModal,
+    navigateToRoom: (roomId, spawnId) => {
+      if (roomId === 'foyer') {
+        foyerRoom?.auditoriumDoor?.setOpen(true);
+        syncAuditoriumDoorPrompt();
+        const sp = getSpawnPoint('foyer', spawnId || 'foyer_from_auditorium');
+        if (sp) player.spawnAt(sp);
+        setActiveZone('foyer');
+        return;
+      }
+      loadRoom(roomId, spawnId);
+    },
+    scheduleTimeout,
+  });
+
+  const handleAuditoriumDoorToggle = () => {
+    const door = foyerRoom?.auditoriumDoor;
+    if (!door) return;
+    if (!door.isOpen()) {
+      if (!canUnlockAuditoriumDoor()) {
+        audio.playLockedDoor();
+        showToast('Cửa Khán phòng đang khép khóa. Hãy nói chuyện với Khoa ở Sảnh trước.');
+        return;
+      }
+      door.setOpen(true);
+      audio.playDoorCreak(
+        { x: 0, y: 1.1, z: DOOR_THRESHOLD_Z },
+        {
+          label: 'Cửa Khán phòng',
+          source: '[cửa Khán phòng]',
+          text: 'Hai cánh cửa nhung đỏ kẽo kẹt mở ra — Khán phòng hiện ra phía trước.',
+        }
+      );
+      syncAuditoriumDoorPrompt();
+      interaction.clearTarget();
+      return;
+    }
+
+    const pos = player.getOrientation().position;
+    if (Math.abs(pos.z - DOOR_THRESHOLD_Z) < 0.95 && Math.abs(pos.x) < 1.0) {
+      showToast('Hãy bước lùi ra khỏi ngưỡng cửa trước khi đóng.');
+      return;
+    }
+    door.setOpen(false);
+    audio.playDoorCreak(
+      { x: 0, y: 1.1, z: DOOR_THRESHOLD_Z },
+      {
+        label: 'Cửa Khán phòng',
+        source: '[cửa Khán phòng]',
+        text: 'Hai cánh cửa nhung đỏ khép lại.',
+      }
+    );
+    syncAuditoriumDoorPrompt();
+    interaction.clearTarget();
+  };
+
+  const interaction = createInteractionSystem(scene, player.camera, {
+    maxDistance: 3.0,
+    isActive: isPlayingActive,
+    canPickTarget: (id) =>
+      activeRoomId === 'auditorium' ? AUDITORIUM_INTERACT_IDS.has(id) : FOYER_INTERACT_IDS.has(id),
+    onTargetChange: updatePrompt,
+    onInteract: (target) => {
+      if (target?.id === 'door_foyer_to_aud') {
+        handleAuditoriumDoorToggle();
+        return;
+      }
+      if (activeRoomId === 'foyer') {
+        foyerInteractions.handleInteract(target);
+      } else if (activeRoomId === 'auditorium') {
+        auditoriumInteractions.handleInteract(target);
+      }
+    },
+  });
 
   const syncSettingsUi = () => {
     if (controls.subtitles) controls.subtitles.checked = settings.subtitlesEnabled;
@@ -550,21 +892,22 @@ export function initFoyerApp(canvas) {
   };
 
   const openHintModal = () => {
+    const hint = HINTS[getActiveHintContext(state)] || HINTS.chapter1;
     const body = document.createElement('div');
     body.className = 'foyer-list-modal';
     const meta = document.createElement('p');
     meta.className = 'foyer-meta';
-    meta.textContent = HINTS.chapter1.title;
+    meta.textContent = hint.title;
     body.appendChild(meta);
     const list = document.createElement('ul');
     list.className = 'foyer-list';
-    for (let i = 0; i < HINTS.chapter1.levels.length; i++) {
+    for (let i = 0; i < hint.levels.length; i++) {
       const li = document.createElement('li');
       li.className = 'foyer-list-item';
       const strong = document.createElement('strong');
       strong.textContent = `Gợi ý ${i + 1}`;
       const p = document.createElement('p');
-      p.textContent = HINTS.chapter1.levels[i];
+      p.textContent = hint.levels[i];
       li.append(strong, p);
       list.appendChild(li);
     }
@@ -586,6 +929,7 @@ export function initFoyerApp(canvas) {
     player.setActive(inGame);
     if (inGame) {
       closeModal();
+      closePuzzleModal();
       syncHudState();
       syncPauseState();
       player.requestLock();
@@ -594,6 +938,7 @@ export function initFoyerApp(canvas) {
       exteriorWalk.cancel();
       unloadCurrentRoom();
       closeModal();
+      closePuzzleModal();
       interaction.clearTarget();
       hideSubtitle();
       hideKhoaBubble();
@@ -694,25 +1039,55 @@ export function initFoyerApp(canvas) {
       state = load3dState() || createInitialState();
       state.started = true;
       state.screen = 'game';
-      state.scene = 'foyer';
+      const room = state.scene === 'auditorium' ? 'auditorium' : 'foyer';
       audio.startAmbient();
-      loadRoom('foyer');
+      loadRoom(room);
       showScreen('game');
     });
   };
 
   const onCanvasClick = () => {
     unlockAudio();
-    if (inGame && !modalOpen && !player.isLocked()) {
+    if (inGame && !isAnyModalOpen() && !player.isLocked()) {
       player.requestLock();
     }
   };
   canvas.addEventListener('click', onCanvasClick);
 
   const onGlobalKeyDown = (event) => {
-    if (event.code === 'Escape' && modalOpen) {
-      event.preventDefault();
-      closeModal({ resumeLock: false });
+    if (event.code === 'Escape') {
+      if (puzzleModalOpen) {
+        event.preventDefault();
+        closePuzzleModal({ resumeLock: false });
+        return;
+      }
+      if (modalOpen) {
+        event.preventDefault();
+        closeModal({ resumeLock: false });
+      }
+      return;
+    }
+    if (
+      modalOpen &&
+      dialogueModalOpen &&
+      !event.repeat &&
+      (event.code === 'Enter' || event.code === 'Space')
+    ) {
+      const activeTag = document.activeElement?.tagName;
+      if (
+        activeTag === 'BUTTON' ||
+        activeTag === 'A' ||
+        activeTag === 'INPUT' ||
+        activeTag === 'SELECT' ||
+        activeTag === 'TEXTAREA'
+      ) {
+        return;
+      }
+      const nextBtn = modalBody?.querySelector('.foyer-modal-actions .btn-primary');
+      if (nextBtn) {
+        event.preventDefault();
+        nextBtn.click();
+      }
     }
   };
   window.addEventListener('keydown', onGlobalKeyDown);
@@ -737,6 +1112,7 @@ export function initFoyerApp(canvas) {
   document.getElementById('btn-pause-menu')?.addEventListener('click', () => showScreen('title'));
   document.getElementById('btn-settings')?.addEventListener('click', () => {
     closeModal();
+    closePuzzleModal();
     player.exitLock();
     syncPauseState();
   });
@@ -745,22 +1121,61 @@ export function initFoyerApp(canvas) {
     audio.playUiClick();
     const ok = save3dState(state);
     syncSaveSummary();
-    showToast(ok ? 'Đã lưu tiến độ Chặng 1 (3D).' : 'Không thể lưu cục bộ.');
+    showToast(ok ? 'Đã lưu tiến độ (3D).' : 'Không thể lưu cục bộ.');
   });
   document.getElementById('btn-hint')?.addEventListener('click', openHintModal);
-  document.getElementById('btn-modal-close')?.addEventListener('click', () => {
+  modalCloseBtn?.addEventListener('click', () => {
     audio.playUiClick();
     closeModal({ resumeLock: inGame });
+  });
+  document.getElementById('btn-puzzle-modal-close')?.addEventListener('click', () => {
+    audio.playUiClick();
+    closePuzzleModal({ resumeLock: inGame });
   });
   document.getElementById('dock-evidence')?.addEventListener('click', () =>
     foyerInteractions.renderSimpleListModal('evidence')
   );
-  document.getElementById('dock-notebook')?.addEventListener('click', () =>
-    foyerInteractions.renderSimpleListModal('notebook')
-  );
-  document.getElementById('dock-map')?.addEventListener('click', () =>
-    foyerInteractions.renderSimpleListModal('map')
-  );
+  document.getElementById('dock-notebook')?.addEventListener('click', () => {
+    foyerInteractions.renderSimpleListModal('notebook');
+    if ((state.flags.inspected_stage_sound || state.flags.found_speaker_wire) && modalBody) {
+      const actions = document.createElement('div');
+      actions.className = 'foyer-modal-actions';
+      const compareBtn = document.createElement('button');
+      compareBtn.className = 'btn btn-accent';
+      compareBtn.type = 'button';
+      compareBtn.textContent = 'Mở Câu đố 3 — So sánh âm thanh';
+      compareBtn.addEventListener('click', () => {
+        audio.playUiClick();
+        openSoundCompareModal();
+      });
+      actions.appendChild(compareBtn);
+      modalBody.appendChild(actions);
+    }
+  });
+  document.getElementById('dock-map')?.addEventListener('click', () => {
+    const body = document.createElement('div');
+    body.className = 'foyer-list-modal';
+    const meta = document.createElement('p');
+    meta.className = 'foyer-meta';
+    meta.textContent = 'Bản 3D hiện dựng: Sảnh & Khán phòng';
+    body.appendChild(meta);
+    const list = document.createElement('ul');
+    list.className = 'foyer-list';
+    for (const id of SCENE_ORDER) {
+      const info = SCENES[id];
+      if (!info) continue;
+      const unlocked = isSceneUnlocked(state, id);
+      const isCurrent = id === (activeRoomId || state.scene);
+      const li = document.createElement('li');
+      li.className = 'foyer-list-item';
+      const strong = document.createElement('strong');
+      strong.textContent = `${info.name} — ${unlocked ? 'Đã mở' : 'Khóa'}${isCurrent ? ' (bạn đang ở đây)' : ''}`;
+      li.appendChild(strong);
+      list.appendChild(li);
+    }
+    body.appendChild(list);
+    openModal('Bản đồ', body);
+  });
   btnFullscreen?.addEventListener('click', () => {
     if (document.fullscreenElement) {
       document.exitFullscreen?.().catch(() => {});
@@ -773,8 +1188,20 @@ export function initFoyerApp(canvas) {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
     const orientation = player.getOrientation();
     audio.updateListener(orientation);
-    if (activeRoomId === 'foyer') {
+
+    if (foyerRoom && auditoriumRoom && inGame) {
+      if (activeRoomId === 'foyer' && orientation.position.z > DOOR_THRESHOLD_Z + DOOR_HYSTERESIS_M) {
+        setActiveZone('auditorium');
+      } else if (activeRoomId === 'auditorium' && orientation.position.z < DOOR_THRESHOLD_Z - DOOR_HYSTERESIS_M) {
+        setActiveZone('foyer');
+      }
+    }
+
+    if (activeRoomId === 'foyer' || Boolean(foyerEvents?.getState().activeEvent)) {
       foyerEvents?.update(dt, { isActive: isPlayingActive(), orientation });
+    }
+    if (foyerRoom && auditoriumRoom) {
+      updateSharedAtmosphere(dt);
     }
     updateAudioHud(audio.getTelemetry());
   });
@@ -795,10 +1222,40 @@ export function initFoyerApp(canvas) {
     scene.render();
   });
 
+  if (typeof window !== 'undefined') {
+    window.__hoso13Debug = {
+      openAuditoriumDoor: (immediate = false) => {
+        debugBypassDoorLock = true;
+        foyerRoom?.auditoriumDoor?.setOpen(true, { immediate });
+        syncAuditoriumDoorPrompt();
+      },
+      closeAuditoriumDoor: (immediate = false) => {
+        foyerRoom?.auditoriumDoor?.setOpen(false, { immediate });
+        syncAuditoriumDoorPrompt();
+      },
+      teleportTo: (x, y, z, facingYawDeg = 0) => {
+        player.spawnAt({ position: { x, y, z }, facingYaw: facingYawDeg });
+      },
+      getInfo: () => ({
+        activeRoomId,
+        lightCount: scene.lights.length,
+        lightNames: scene.lights.map((l) => l.name),
+        doorOpen: Boolean(foyerRoom?.auditoriumDoor?.isOpen()),
+        doorClearWidth: foyerRoom?.auditoriumDoor?.getClearWidth?.() ?? 0,
+        khoaPatrolPaused: Boolean(foyerRoom?.khoa?.isPatrolPaused?.()),
+        auditoriumOffset: { ...AUDITORIUM_OFFSET },
+        playerPosition: player.getOrientation().position,
+      }),
+    };
+  }
+
   let disposed = false;
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    if (typeof window !== 'undefined' && window.__hoso13Debug) {
+      delete window.__hoso13Debug;
+    }
     if (toastTimer) window.clearTimeout(toastTimer);
     if (subtitleTimer) window.clearTimeout(subtitleTimer);
     for (const id of scheduledTimers) window.clearTimeout(id);
@@ -814,6 +1271,7 @@ export function initFoyerApp(canvas) {
     flashlight.dispose();
     dispatchCall.dispose();
     exteriorWalk.dispose();
+    closePuzzleModal({ resumeLock: false });
     unloadCurrentRoom();
     player.dispose();
     audio.dispose();

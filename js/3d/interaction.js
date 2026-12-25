@@ -53,7 +53,10 @@ export function createInteractionSystem(scene, camera, options = {}) {
     const ray = camera.getForwardRay(maxDistance);
     const hit = scene.pickWithRay(ray, isPickableMesh);
     const meta = hit?.hit && hit.distance <= maxDistance ? hit.pickedMesh?.metadata : null;
-    const nextId = meta?.interactId || null;
+    let nextId = meta?.interactId || null;
+    if (nextId && options.canPickTarget && !options.canPickTarget(nextId)) {
+      nextId = null;
+    }
 
     if (nextId === (currentTarget?.id || null)) return;
 

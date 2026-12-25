@@ -30,6 +30,10 @@ export function createFoyerEvents({ foyer, player, audio, getSettings = () => ({
 
   const applyLampFactor = (factor) => {
     const k = Math.max(0, Math.min(1, factor));
+    if (typeof foyer?.setLampFactor === 'function') {
+      foyer.setLampFactor(k);
+      return;
+    }
     const lights = foyer?.lights;
     if (!lights) return;
     if (lights.ceilingLight) {

@@ -19,6 +19,7 @@ import '@babylonjs/core/Particles/particleSystemComponent';
 import { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
 // Bắt buộc để Babylon 9 gắn enableEdgesRendering lên AbstractMesh (không kéo barrel @babylonjs/core)
 import '@babylonjs/core/Rendering/edgesRenderer';
+import { createKhoaEntity } from '../entities/khoa.js';
 
 export const FOYER_CONFIG = {
   bounds: {
@@ -52,7 +53,26 @@ export const FOYER_CONFIG = {
     office: { x: 3.85, y: 1.05, z: 6.96, width: 0.9, height: 2.1, ajarAngleRad: -0.14 },
   },
   clock: { x: 0, y: 2.68, z: 6.95, diameter: 0.84, depth: 0.08 },
-  khoa: { x: -1.25, y: 0, z: 6.1, height: 1.7, colliderWidth: 0.5, colliderDepth: 0.36, yaw: -0.18 },
+  khoa: {
+    x: -1.25,
+    y: 0,
+    z: 6.1,
+    height: 1.7,
+    colliderWidth: 0.5,
+    colliderDepth: 0.36,
+    yaw: -0.18,
+    patrol: {
+      waypoints: [
+        { x: -1.25, z: 6.1 },
+        { x: -2.55, z: 4.9 },
+        { x: -1.15, z: 3.65 },
+      ],
+      speed: 1.4,
+      pauseDistance: 1.6,
+      idleMinSec: 3.2,
+      idleMaxSec: 4.8,
+    },
+  },
   notice: { x: -2.95, y: 1.65, z: 6.15, width: 1.4, height: 1.55, depth: 0.1 },
   ticket: {
     x: 2.35,
@@ -745,20 +765,6 @@ function drawCurrentPlanTexture(texture) {
   texture.update(true);
 }
 
-// Bóng tiếp đất elip mờ dưới chân Khoa nối liền xuống sàn ván gỗ
-function drawContactShadowTexture(texture) {
-  const ctx = texture.getContext();
-  const s = texture.getSize().width;
-  ctx.clearRect(0, 0, s, s);
-  const grad = ctx.createRadialGradient(s / 2, s / 2, s * 0.06, s / 2, s / 2, s * 0.48);
-  grad.addColorStop(0, 'rgba(12, 9, 7, 0.56)');
-  grad.addColorStop(0.55, 'rgba(12, 9, 7, 0.24)');
-  grad.addColorStop(1, 'rgba(12, 9, 7, 0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, s, s);
-  texture.update(true);
-}
-
 function createDustParticleTexture(scene) {
   const tex = new DynamicTexture('foyer_dust_tex', { width: 64, height: 64 }, scene, true);
   tex.hasAlpha = true;
@@ -774,7 +780,8 @@ function createDustParticleTexture(scene) {
   return tex;
 }
 
-export function createFoyerRoom(scene) {
+export function createFoyerRoom(scene, options = {}) {
+  const sharedLighting = Boolean(options.sharedLighting);
   const root = new TransformNode('room_foyer', scene);
   const meshes = [];
   const materials = [];
@@ -801,6 +808,7 @@ export function createFoyerRoom(scene) {
     mat.diffuseColor = new Color3(...diffuseRgb);
     if (emissiveRgb) mat.emissiveColor = new Color3(...emissiveRgb);
     mat.specularColor = specularRgb ? new Color3(...specularRgb) : new Color3(0.01, 0.01, 0.01);
+    mat.maxSimultaneousLights = 4;
     materials.push(mat);
     return mat;
   };
@@ -846,7 +854,7 @@ export function createFoyerRoom(scene) {
     return track(mesh, parent);
   };
 
-  // --- Ánh sáng: đúng 3 đèn tại Sảnh (+ 1 player_flashlight = 4 đèn tổng cộng) ---
+  // --- Ánh sáng: shared mode dùng 2 đèn tại Sảnh (+ 1 aud_stage_spot + 1 player_flashlight = 4 đèn toàn scene) ---
   const ambient = new HemisphericLight('foyer_ambient', new Vector3(0.1, 1, -0.2), scene);
   ambient.intensity = 0.38;
   ambient.diffuse = new Color3(0.56, 0.5, 0.44);
@@ -859,32 +867,51 @@ export function createFoyerRoom(scene) {
     new Vector3(lampCfg.position.x, lampCfg.position.y, lampCfg.position.z),
     scene
   );
-  ceilingLight.intensity = lampCfg.intensity;
-  ceilingLight.range = lampCfg.range;
+  ceilingLight.intensity = sharedLighting ? 1.65 : lampCfg.intensity;
+  ceilingLight.range = sharedLighting ? 11.5 : lampCfg.range;
   ceilingLight.diffuse = new Color3(1.0, 0.78, 0.48);
   ceilingLight.specular = new Color3(0.18, 0.14, 0.09);
   ceilingLight.parent = root;
   lights.push(ceilingLight);
 
-  const spotCfg = FOYER_CONFIG.clockSpot;
-  const clockLight = new SpotLight(
-    'foyer_clock_spot',
-    new Vector3(spotCfg.position.x, spotCfg.position.y, spotCfg.position.z),
-    new Vector3(
-      spotCfg.target.x - spotCfg.position.x,
-      spotCfg.target.y - spotCfg.position.y,
-      spotCfg.target.z - spotCfg.position.z
-    ).normalize(),
-    spotCfg.angle,
-    spotCfg.exponent,
-    scene
-  );
-  clockLight.intensity = spotCfg.intensity;
-  clockLight.range = spotCfg.range;
-  clockLight.diffuse = new Color3(1.0, 0.82, 0.52);
-  clockLight.specular = new Color3(0.16, 0.13, 0.08);
-  clockLight.parent = root;
-  lights.push(clockLight);
+  const ceilingBaseIntensity = ceilingLight.intensity;
+  const ambientBaseIntensity = ambient.intensity;
+
+  let clockLight = null;
+  let clockBaseIntensity = 0;
+  if (!sharedLighting) {
+    const spotCfg = FOYER_CONFIG.clockSpot;
+    clockLight = new SpotLight(
+      'foyer_clock_spot',
+      new Vector3(spotCfg.position.x, spotCfg.position.y, spotCfg.position.z),
+      new Vector3(
+        spotCfg.target.x - spotCfg.position.x,
+        spotCfg.target.y - spotCfg.position.y,
+        spotCfg.target.z - spotCfg.position.z
+      ).normalize(),
+      spotCfg.angle,
+      spotCfg.exponent,
+      scene
+    );
+    clockLight.intensity = spotCfg.intensity;
+    clockLight.range = spotCfg.range;
+    clockLight.diffuse = new Color3(1.0, 0.82, 0.52);
+    clockLight.specular = new Color3(0.16, 0.13, 0.08);
+    clockLight.parent = root;
+    clockBaseIntensity = clockLight.intensity;
+    lights.push(clockLight);
+  }
+
+  let lampFactor = 1;
+  const setLampFactor = (factor) => {
+    lampFactor = Math.max(0, Math.min(1, Number(factor)));
+    lampBulbMat.emissiveColor.set(0.95 * lampFactor, 0.78 * lampFactor, 0.42 * lampFactor);
+    if (!sharedLighting) {
+      ceilingLight.intensity = ceilingBaseIntensity * lampFactor;
+      if (clockLight) clockLight.intensity = clockBaseIntensity * lampFactor;
+      ambient.intensity = 0.16 + (ambientBaseIntensity - 0.16) * lampFactor;
+    }
+  };
 
   // Vỏ đèn trần (mặt cong, KHÔNG bật EdgesRenderer, không chắn raycast/va chạm)
   const lampStemMat = makeMaterial('foyer_lamp_stem_mat', [0.36, 0.28, 0.17], null, [0.16, 0.13, 0.07]);
@@ -977,7 +1004,6 @@ export function createFoyerRoom(scene) {
   const southSize = { x: width + t * 2, y: height, z: t };
   const westSize = { x: t, y: height, z: depth };
   const eastSize = { x: t, y: height, z: depth };
-  const northSize = { x: width + t * 2, y: height, z: t };
 
   makeBox('foyer_wall_south', southSize, { x: cx, y: cy, z: zMin - t / 2 }, wallMat, {
     checkCollisions: true,
@@ -994,11 +1020,53 @@ export function createFoyerRoom(scene) {
     wrap: true,
     faceUV: wallUV(eastSize, 0.58),
   });
-  makeBox('foyer_wall_north', northSize, { x: cx, y: cy, z: zMax + t / 2 }, wallMat, {
-    checkCollisions: true,
-    wrap: true,
-    faceUV: wallUV(northSize, 0.27),
-  });
+
+  // Khoét lỗ cửa đôi đỏ x ∈ [-0.75, +0.75], y ∈ [0, 2.10] giữ liên tục UV và đồng hồ 00:13 trên dầm trên
+  const northDepth = sharedLighting ? 0.1 : t;
+  const northZ = zMax + northDepth / 2;
+  const audDoorCfg = FOYER_CONFIG.doors.auditorium;
+  const doorHalfW = audDoorCfg.width / 2;
+  const doorH = audDoorCfg.height;
+  const northXStart = xMin - t;
+  const northXEnd = xMax + t;
+  const northSegmentUV = (segX0, segX1, segY0, segY1) =>
+    makeWorldBoxUVs(
+      { x: segX1 - segX0, y: segY1 - segY0, z: northDepth },
+      wallTileW,
+      height - wh,
+      {
+        vMin: (segY0 - wh) / (height - wh),
+        vMax: (segY1 - wh) / (height - wh),
+        uOffset: 0.27 + (segX0 - northXStart) / wallTileW,
+      }
+    );
+
+  const northLeftW = -doorHalfW - northXStart;
+  makeBox(
+    'foyer_wall_north_left',
+    { x: northLeftW, y: height, z: northDepth },
+    { x: (northXStart - doorHalfW) / 2, y: cy, z: northZ },
+    wallMat,
+    { checkCollisions: true, wrap: true, faceUV: northSegmentUV(northXStart, -doorHalfW, yMin, yMax) }
+  );
+
+  const northRightW = northXEnd - doorHalfW;
+  makeBox(
+    'foyer_wall_north_right',
+    { x: northRightW, y: height, z: northDepth },
+    { x: (doorHalfW + northXEnd) / 2, y: cy, z: northZ },
+    wallMat,
+    { checkCollisions: true, wrap: true, faceUV: northSegmentUV(doorHalfW, northXEnd, yMin, yMax) }
+  );
+
+  const lintelH = yMax - doorH;
+  makeBox(
+    'foyer_wall_north_lintel',
+    { x: audDoorCfg.width, y: lintelH, z: northDepth },
+    { x: 0, y: doorH + lintelH / 2, z: northZ },
+    wallMat,
+    { checkCollisions: true, wrap: true, faceUV: northSegmentUV(-doorHalfW, doorHalfW, doorH, yMax) }
+  );
 
   // 2 dầm gỗ áp trần (viền mực cạnh thẳng)
   makeBox('foyer_beam_1', { x: width, y: 0.12, z: 0.18 }, { x: cx, y: yMax - 0.06, z: 2.2 }, beamMat, {
@@ -1168,7 +1236,9 @@ export function createFoyerRoom(scene) {
     interactables.push({ id, label });
   }
 
-  // --- 2. Cửa đôi Khán phòng door_foyer_to_aud (aud_door_padded.webp + normal dịu 0.20) ---
+  // --- 2. Cửa đôi Khán phòng door_foyer_to_aud (2 cánh bản lề thật xoay mở +Z vào Khán phòng) ---
+  let auditoriumDoor = null;
+  let doorAnimObserver = null;
   {
     const id = 'door_foyer_to_aud';
     const label = 'Cửa vào Khán phòng';
@@ -1183,29 +1253,175 @@ export function createFoyerRoom(scene) {
       tex.wrapU = Texture.CLAMP_ADDRESSMODE;
       tex.wrapV = Texture.CLAMP_ADDRESSMODE;
     }
-    textures.push(audDiffTex, audNormTex);
+    const audDiffLeftTex = audDiffTex.clone();
+    audDiffLeftTex.uScale = 0.5;
+    audDiffLeftTex.uOffset = 0.0;
+    const audDiffRightTex = audDiffTex.clone();
+    audDiffRightTex.uScale = 0.5;
+    audDiffRightTex.uOffset = 0.5;
+    const audNormLeftTex = audNormTex.clone();
+    audNormLeftTex.uScale = 0.5;
+    audNormLeftTex.uOffset = 0.0;
+    const audNormRightTex = audNormTex.clone();
+    audNormRightTex.uScale = 0.5;
+    audNormRightTex.uOffset = 0.5;
+    textures.push(
+      audDiffTex,
+      audNormTex,
+      audDiffLeftTex,
+      audDiffRightTex,
+      audNormLeftTex,
+      audNormRightTex
+    );
 
-    const matLeafArt = makeMaterial(`${id}_leaf_art`, [0.95, 0.93, 0.9], null, [0.02, 0.016, 0.012]);
-    matLeafArt.diffuseTexture = audDiffTex;
-    matLeafArt.bumpTexture = audNormTex;
-    matLeafArt.bumpTexture.level = 0.2;
+    const matLeafLeftHalf = makeMaterial(`${id}_leaf_art_l`, [0.95, 0.93, 0.9], null, [0.02, 0.016, 0.012]);
+    matLeafLeftHalf.diffuseTexture = audDiffLeftTex;
+    matLeafLeftHalf.bumpTexture = audNormLeftTex;
+    matLeafLeftHalf.bumpTexture.level = 0.2;
 
-    tagInteractable(makeBox(`${id}_frame`, { x: cfg.frameWidth, y: cfg.frameHeight, z: cfg.depth }, { x: cfg.x, y: cfg.frameHeight / 2, z: cfg.z }, matFrame, { inkEdges: 0.75 }), id, label);
-    tagInteractable(makeBox(`${id}_trim_l`, { x: 0.1, y: cfg.height + 0.12, z: 0.06 }, { x: cfg.x - cfg.width / 2 - 0.05, y: (cfg.height + 0.12) / 2, z: cfg.z - 0.055 }, doorTrimMat, { inkEdges: 0.75 }), id, label);
-    tagInteractable(makeBox(`${id}_trim_r`, { x: 0.1, y: cfg.height + 0.12, z: 0.06 }, { x: cfg.x + cfg.width / 2 + 0.05, y: (cfg.height + 0.12) / 2, z: cfg.z - 0.055 }, doorTrimMat, { inkEdges: 0.75 }), id, label);
-    tagInteractable(makeBox(`${id}_trim_t`, { x: cfg.width + 0.26, y: 0.12, z: 0.08 }, { x: cfg.x, y: cfg.height + 0.06, z: cfg.z - 0.065 }, doorTrimMat, { inkEdges: 0.75 }), id, label);
-    tagInteractable(makeBox(id, { x: cfg.width, y: cfg.height, z: 0.06 }, { x: cfg.x, y: cfg.y, z: cfg.z - 0.025 }, matLeafBack), id, label);
+    const matLeafRightHalf = makeMaterial(`${id}_leaf_art_r`, [0.95, 0.93, 0.9], null, [0.02, 0.016, 0.012]);
+    matLeafRightHalf.diffuseTexture = audDiffRightTex;
+    matLeafRightHalf.bumpTexture = audNormRightTex;
+    matLeafRightHalf.bumpTexture.level = 0.2;
 
-    // Mặt cánh cửa trước hướng -Z (nẹp đồng chân sát sàn V=0, 2 tay nắm ở giữa, không lộn UV)
-    const artPlane = CreatePlane(`${id}_art`, { width: cfg.width, height: cfg.height }, scene);
-    artPlane.position.set(cfg.x, cfg.y, cfg.z - 0.058);
-    artPlane.material = matLeafArt;
-    artPlane.checkCollisions = false;
-    tagInteractable(track(artPlane), id, label);
+    // Lót khuôn cửa & bệ sàn liền mạch xuyên tường (z ∈ [6.98, 7.22]) chống hở sáng & hụt chân (nhô 2mm tránh z-fighting mép cắt)
+    makeBox(`${id}_jamb_l`, { x: 0.032, y: cfg.height, z: 0.24 }, { x: -cfg.width / 2 - 0.014, y: cfg.height / 2, z: 7.1 }, doorTrimMat, { isPickable: false, inkEdges: 0.7 });
+    makeBox(`${id}_jamb_r`, { x: 0.032, y: cfg.height, z: 0.24 }, { x: cfg.width / 2 + 0.014, y: cfg.height / 2, z: 7.1 }, doorTrimMat, { isPickable: false, inkEdges: 0.7 });
+    makeBox(`${id}_jamb_t`, { x: cfg.width + 0.064, y: 0.036, z: 0.24 }, { x: cfg.x, y: cfg.height + 0.016, z: 7.1 }, doorTrimMat, { isPickable: false, inkEdges: 0.7 });
+    const floorBridge = makeBox(`${id}_floor_bridge`, { x: 1.8, y: t, z: 0.36 }, { x: cfg.x, y: yMin - t / 2, z: 7.1 }, trimMat, { checkCollisions: true, isPickable: false });
+    floorBridge.isVisible = false;
+    makeBox(`${id}_sill`, { x: cfg.width, y: 0.008, z: 0.22 }, { x: cfg.x, y: 0.004, z: 7.1 }, doorTrimMat, { checkCollisions: false, isPickable: false });
 
-    // 2 tay nắm đồng nổi khớp đúng vị trí tay nắm vẽ trên aud_door_padded.webp
-    tagInteractable(makeBox(`${id}_handle_l`, { x: 0.032, y: 0.2, z: 0.024 }, { x: cfg.x - 0.158, y: 1.0, z: cfg.z - 0.07 }, matBrass), id, label);
-    tagInteractable(makeBox(`${id}_handle_r`, { x: 0.032, y: 0.2, z: 0.024 }, { x: cfg.x + 0.158, y: 1.0, z: cfg.z - 0.07 }, matBrass), id, label);
+    // Phào khung cửa phía Sảnh (rỗng giữa, không chặn lối)
+    makeBox(`${id}_trim_l`, { x: 0.1, y: cfg.height + 0.12, z: 0.06 }, { x: cfg.x - cfg.width / 2 - 0.05, y: (cfg.height + 0.12) / 2, z: 6.97 }, doorTrimMat, { isPickable: false, inkEdges: 0.75 });
+    makeBox(`${id}_trim_r`, { x: 0.1, y: cfg.height + 0.12, z: 0.06 }, { x: cfg.x + cfg.width / 2 + 0.05, y: (cfg.height + 0.12) / 2, z: 6.97 }, doorTrimMat, { isPickable: false, inkEdges: 0.75 });
+    makeBox(`${id}_trim_t`, { x: cfg.width + 0.26, y: 0.12, z: 0.08 }, { x: cfg.x, y: cfg.height + 0.06, z: 6.97 }, doorTrimMat, { isPickable: false, inkEdges: 0.75 });
+
+    const openingW = cfg.width;
+    const seamGap = 0.008;
+    const leafW = (openingW - seamGap) / 2;
+    const leafH = cfg.height;
+    const leafD = 0.05;
+    const hingeZ = 7.08;
+    const openAngle = Math.PI / 2;
+    const audDoorMeshes = [];
+
+    const registerDoorMesh = (mesh) => {
+      tagInteractable(mesh, id, label);
+      audDoorMeshes.push(mesh);
+      return mesh;
+    };
+
+    // Cánh trái — pivot tại (-0.75, 0, 7.08)
+    const leftHinge = new TransformNode(`${id}_hinge_l`, scene);
+    leftHinge.parent = root;
+    leftHinge.position.set(-openingW / 2, 0, hingeZ);
+    registerDoorMesh(
+      makeBox(`${id}_leaf_l`, { x: leafW, y: leafH, z: leafD }, { x: leafW / 2, y: leafH / 2, z: -leafD / 2 }, matLeafBack, {
+        parent: leftHinge,
+        checkCollisions: false,
+        inkEdges: 0.65,
+      })
+    );
+    const leftFrontArt = CreatePlane(`${id}_art_l_front`, { width: leafW, height: leafH }, scene);
+    leftFrontArt.position.set(leafW / 2, leafH / 2, -leafD - 0.002);
+    leftFrontArt.material = matLeafLeftHalf;
+    leftFrontArt.checkCollisions = false;
+    registerDoorMesh(track(leftFrontArt, leftHinge));
+
+    const leftBackArt = CreatePlane(`${id}_art_l_back`, { width: leafW, height: leafH }, scene);
+    leftBackArt.position.set(leafW / 2, leafH / 2, 0.002);
+    leftBackArt.rotation.y = Math.PI;
+    leftBackArt.material = matLeafRightHalf;
+    leftBackArt.checkCollisions = false;
+    registerDoorMesh(track(leftBackArt, leftHinge));
+
+    registerDoorMesh(makeBox(`${id}_handle_l_front`, { x: 0.032, y: 0.2, z: 0.024 }, { x: leafW - 0.158, y: 1.0, z: -leafD - 0.014 }, matBrass, { parent: leftHinge }));
+    registerDoorMesh(makeBox(`${id}_handle_l_back`, { x: 0.032, y: 0.2, z: 0.024 }, { x: leafW - 0.158, y: 1.0, z: 0.014 }, matBrass, { parent: leftHinge }));
+
+    // Cánh phải — pivot tại (+0.75, 0, 7.08)
+    const rightHinge = new TransformNode(`${id}_hinge_r`, scene);
+    rightHinge.parent = root;
+    rightHinge.position.set(openingW / 2, 0, hingeZ);
+    registerDoorMesh(
+      makeBox(`${id}_leaf_r`, { x: leafW, y: leafH, z: leafD }, { x: -leafW / 2, y: leafH / 2, z: -leafD / 2 }, matLeafBack, {
+        parent: rightHinge,
+        checkCollisions: false,
+        inkEdges: 0.65,
+      })
+    );
+    const rightFrontArt = CreatePlane(`${id}_art_r_front`, { width: leafW, height: leafH }, scene);
+    rightFrontArt.position.set(-leafW / 2, leafH / 2, -leafD - 0.002);
+    rightFrontArt.material = matLeafRightHalf;
+    rightFrontArt.checkCollisions = false;
+    registerDoorMesh(track(rightFrontArt, rightHinge));
+
+    const rightBackArt = CreatePlane(`${id}_art_r_back`, { width: leafW, height: leafH }, scene);
+    rightBackArt.position.set(-leafW / 2, leafH / 2, 0.002);
+    rightBackArt.rotation.y = Math.PI;
+    rightBackArt.material = matLeafLeftHalf;
+    rightBackArt.checkCollisions = false;
+    registerDoorMesh(track(rightBackArt, rightHinge));
+
+    registerDoorMesh(makeBox(`${id}_handle_r_front`, { x: 0.032, y: 0.2, z: 0.024 }, { x: -leafW + 0.158, y: 1.0, z: -leafD - 0.014 }, matBrass, { parent: rightHinge }));
+    registerDoorMesh(makeBox(`${id}_handle_r_back`, { x: 0.032, y: 0.2, z: 0.024 }, { x: -leafW + 0.158, y: 1.0, z: 0.014 }, matBrass, { parent: rightHinge }));
+
+    // Collider chặn khi đóng, gỡ ngay khi mở
+    const doorCollider = makeBox(`${id}_collider`, { x: 1.54, y: leafH, z: 0.16 }, { x: 0, y: leafH / 2, z: 7.06 }, matFrame, {
+      checkCollisions: true,
+      isPickable: false,
+    });
+    doorCollider.isVisible = false;
+
+    let doorTargetOpen = false;
+    let doorProgress = 0;
+    const doorAnimDuration = reducedMotion ? 0.15 : 0.85;
+    const applyDoorAngles = (progress) => {
+      const eased = progress * progress * (3 - 2 * progress);
+      leftHinge.rotation.y = -openAngle * eased;
+      rightHinge.rotation.y = openAngle * eased;
+    };
+    applyDoorAngles(0);
+
+    doorAnimObserver = scene.onBeforeRenderObservable.add(() => {
+      const target = doorTargetOpen ? 1 : 0;
+      if (doorProgress === target) return;
+      const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05);
+      const step = dt / doorAnimDuration;
+      doorProgress = target > doorProgress ? Math.min(1, doorProgress + step) : Math.max(0, doorProgress - step);
+      applyDoorAngles(doorProgress);
+    });
+
+    const setOpen = (open, { immediate = false } = {}) => {
+      doorTargetOpen = Boolean(open);
+      if (doorTargetOpen) {
+        doorCollider.checkCollisions = false;
+        doorCollider.setEnabled(false);
+      } else {
+        doorCollider.setEnabled(true);
+        doorCollider.checkCollisions = true;
+      }
+      if (immediate) {
+        doorProgress = doorTargetOpen ? 1 : 0;
+        applyDoorAngles(doorProgress);
+      }
+    };
+
+    const setPrompt = (promptText) => {
+      for (const mesh of audDoorMeshes) {
+        mesh.metadata = { interactId: id, label, ...(promptText ? { promptText } : {}) };
+      }
+    };
+
+    auditoriumDoor = {
+      setOpen,
+      isOpen: () => doorTargetOpen,
+      getClearWidth: () => Number((openingW - 2 * leafD).toFixed(2)),
+      setPrompt,
+      leftHinge,
+      rightHinge,
+      collider: doorCollider,
+    };
     interactables.push({ id, label });
   }
 
@@ -1245,7 +1461,12 @@ export function createFoyerRoom(scene) {
     const label = 'Đồng hồ 00:13';
     const cfg = FOYER_CONFIG.clock;
     const matRim = makeMaterial(`${id}_rim`, [0.32, 0.22, 0.13], null, [0.16, 0.13, 0.07]);
-    const matFace = makeMaterial(`${id}_face`, [0.96, 0.93, 0.86], [0.24, 0.2, 0.14], [0, 0, 0]);
+    const matFace = makeMaterial(
+      `${id}_face`,
+      [0.96, 0.93, 0.86],
+      sharedLighting ? [0.34, 0.28, 0.19] : [0.24, 0.2, 0.14],
+      [0, 0, 0]
+    );
 
     const clockTex = new DynamicTexture('foyer_clock_tex', { width: 512, height: 512 }, scene, true);
     drawClockFaceTexture(clockTex);
@@ -1269,78 +1490,21 @@ export function createFoyerRoom(scene) {
   }
 
   // --- 5. Nhân vật Khoa sprite 2.5D vẽ tay foyer_khoa (2A: BILLBOARDMODE_Y, tỷ lệ ảnh 356x1024) ---
-  let khoaBreathObserver = null;
-  {
-    const id = 'foyer_khoa';
-    const label = 'Khoa';
-    const cfg = FOYER_CONFIG.khoa;
-    const khoaRoot = new TransformNode(`${id}_root`, scene);
-    khoaRoot.parent = root;
-    khoaRoot.position.set(cfg.x, cfg.y, cfg.z);
-
-    const spriteHeight = 1.72;
-    const spriteWidth = Number((spriteHeight * (356 / 1024)).toFixed(3));
-    const spriteHalfH = spriteHeight / 2;
-
-    const khoaTex = new Texture('./3d/foyer/khoa_billboard.webp', scene);
-    khoaTex.hasAlpha = true;
-    khoaTex.wrapU = Texture.CLAMP_ADDRESSMODE;
-    khoaTex.wrapV = Texture.CLAMP_ADDRESSMODE;
-    textures.push(khoaTex);
-
-    // MATERIAL_ALPHATEST loại bỏ viền trong suốt trước khi highlight [E] và ghi depth sạch với hạt bụi
-    const matKhoa = makeMaterial('foyer_khoa_mat', [1, 1, 1], null, [0, 0, 0]);
-    matKhoa.diffuseTexture = khoaTex;
-    matKhoa.useAlphaFromDiffuseTexture = true;
-    matKhoa.transparencyMode = StandardMaterial.MATERIAL_ALPHATEST;
-    matKhoa.alphaCutOff = 0.4;
-    matKhoa.backFaceCulling = false;
-
-    const khoaPlane = CreatePlane(id, { width: spriteWidth, height: spriteHeight }, scene);
-    khoaPlane.position.set(0, spriteHalfH, 0);
-    khoaPlane.billboardMode = TransformNode.BILLBOARDMODE_Y;
-    khoaPlane.material = matKhoa;
-    khoaPlane.checkCollisions = false;
-    tagInteractable(track(khoaPlane, khoaRoot), id, label);
-
-    // Bóng tiếp đất elip mờ dưới chân Khoa (không pickable/va chạm)
-    const shadowTex = new DynamicTexture('foyer_khoa_shadow_tex', { width: 128, height: 128 }, scene, true);
-    shadowTex.hasAlpha = true;
-    drawContactShadowTexture(shadowTex);
-    textures.push(shadowTex);
-    const matShadow = makeMaterial('foyer_khoa_shadow_mat', [1, 1, 1], null, [0, 0, 0]);
-    matShadow.diffuseTexture = shadowTex;
-    matShadow.useAlphaFromDiffuseTexture = true;
-
-    const shadowPlane = CreatePlane('foyer_khoa_shadow', { width: 0.68, height: 0.44 }, scene);
-    shadowPlane.position.set(0, 0.009, 0);
-    shadowPlane.rotation.x = Math.PI / 2;
-    shadowPlane.material = matShadow;
-    shadowPlane.isPickable = false;
-    shadowPlane.checkCollisions = false;
-    track(shadowPlane, khoaRoot);
-
-    // Collider vô hình không nhận raycast (giữ nguyên yaw cũ)
-    const khoaCollider = CreateBox(`${id}_collider`, { width: cfg.colliderWidth, height: cfg.height, depth: cfg.colliderDepth }, scene);
-    khoaCollider.position.set(0, cfg.height / 2, 0);
-    khoaCollider.rotation.y = cfg.yaw;
-    khoaCollider.isVisible = false;
-    khoaCollider.isPickable = false;
-    khoaCollider.checkCollisions = true;
-    track(khoaCollider, khoaRoot);
-
-    if (!reducedMotion) {
-      let breathTime = 0;
-      khoaBreathObserver = scene.onBeforeRenderObservable.add(() => {
-        breathTime += Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05);
-        const scaleY = 1 + Math.sin(breathTime * 1.6) * 0.005;
-        khoaPlane.scaling.y = scaleY;
-        khoaPlane.position.y = spriteHalfH * scaleY;
-      });
-    }
-
-    interactables.push({ id, label });
-  }
+  const khoaCfg = FOYER_CONFIG.khoa;
+  const khoa = createKhoaEntity(scene, {
+    parent: root,
+    id: 'foyer_khoa',
+    label: 'Khoa',
+    position: { x: khoaCfg.x, y: khoaCfg.y, z: khoaCfg.z },
+    yaw: khoaCfg.yaw,
+    height: khoaCfg.height,
+    spriteHeight: 1.72,
+    colliderWidth: khoaCfg.colliderWidth,
+    colliderDepth: khoaCfg.colliderDepth,
+    reducedMotion,
+    patrol: khoaCfg.patrol,
+  });
+  interactables.push({ id: khoa.id, label: khoa.label });
 
   // --- 6. Tủ kính & bảng thông báo canon foyer_notice (viền mực khung tủ, KHÔNG bật trên kính) ---
   {
@@ -1566,10 +1730,11 @@ export function createFoyerRoom(scene) {
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    if (khoaBreathObserver) {
-      scene.onBeforeRenderObservable.remove(khoaBreathObserver);
-      khoaBreathObserver = null;
+    if (doorAnimObserver) {
+      scene.onBeforeRenderObservable.remove(doorAnimObserver);
+      doorAnimObserver = null;
     }
+    khoa.dispose();
     if (dustSystem) {
       dustSystem.dispose(true);
       dustSystem = null;
@@ -1587,16 +1752,20 @@ export function createFoyerRoom(scene) {
   return {
     id: 'foyer',
     root,
+    khoa,
     interactables,
     lights: {
       ambient,
       ceilingLight,
       clockLight,
       lampBulbMat,
-      ceilingBaseIntensity: ceilingLight.intensity,
-      clockBaseIntensity: clockLight.intensity,
-      ambientBaseIntensity: ambient.intensity,
+      ceilingBaseIntensity,
+      clockBaseIntensity,
+      ambientBaseIntensity,
     },
+    setLampFactor,
+    getLampFactor: () => lampFactor,
+    auditoriumDoor,
     officeDoorHinge,
     movableProp: {
       node: chairRoot,
