@@ -12,6 +12,10 @@ export const SPAWN_POINTS = {
     aud_from_backstage: { position: { x: 3.9, y: 0, z: 7.25 }, facingYaw: 270 },
     aud_from_booth: { position: { x: -3.9, y: 0, z: 1.35 }, facingYaw: 90 },
   },
+  office: {
+    office_from_foyer: { position: { x: 0, y: 0, z: 0.8 }, facingYaw: 0 },
+    office_from_dressing: { position: { x: 1.65, y: 0, z: 4.0 }, facingYaw: 180 },
+  },
 };
 
 export const DOORS = [

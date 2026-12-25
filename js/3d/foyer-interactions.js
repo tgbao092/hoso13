@@ -13,6 +13,43 @@ function el(tag, className, text) {
   return node;
 }
 
+export function createEvidenceCardNode(
+  evidenceId,
+  { extraCaption = null, extraActions = [], closeLabel = 'Tiếp tục quan sát', onClose = null, audio = null } = {}
+) {
+  const ev = EVIDENCE_BY_ID[evidenceId];
+  if (!ev) return null;
+
+  const body = el('div', 'foyer-evidence-card');
+  body.appendChild(el('p', 'foyer-meta', `${ev.category} • ${ev.location}`));
+  body.appendChild(el('p', 'foyer-body-text', ev.text));
+  if (extraCaption) {
+    const sub = el('p', 'foyer-caption');
+    sub.appendChild(el('strong', null, `${extraCaption.source} `));
+    sub.appendChild(document.createTextNode(extraCaption.text));
+    body.appendChild(sub);
+  }
+  const actions = el('div', 'foyer-modal-actions');
+  for (const act of extraActions) {
+    const btn = el('button', `btn ${act.cls || 'btn-accent'}`, act.label);
+    btn.type = 'button';
+    btn.addEventListener('click', () => {
+      audio?.playUiClick?.();
+      act.onClick?.();
+    });
+    actions.appendChild(btn);
+  }
+  const closeBtn = el('button', 'btn btn-primary', closeLabel);
+  closeBtn.type = 'button';
+  closeBtn.addEventListener('click', () => {
+    audio?.playUiClick?.();
+    onClose?.();
+  });
+  actions.appendChild(closeBtn);
+  body.appendChild(actions);
+  return { ev, body };
+}
+
 export function createFoyerInteractions({
   getState,
   onStateChange,
@@ -21,32 +58,17 @@ export function createFoyerInteractions({
   showKhoaBubble,
   openModal,
   closeModal,
+  navigateToRoom = null,
   scheduleTimeout = (fn, ms) => window.setTimeout(fn, ms),
 }) {
   const openEvidenceCard = (evidenceId, extraCaption = null) => {
-    const ev = EVIDENCE_BY_ID[evidenceId];
-    if (!ev) return;
-
-    const body = el('div', 'foyer-evidence-card');
-    body.appendChild(el('p', 'foyer-meta', `${ev.category} • ${ev.location}`));
-    body.appendChild(el('p', 'foyer-body-text', ev.text));
-    if (extraCaption) {
-      const sub = el('p', 'foyer-caption');
-      sub.appendChild(el('strong', null, `${extraCaption.source} `));
-      sub.appendChild(document.createTextNode(extraCaption.text));
-      body.appendChild(sub);
-    }
-    const actions = el('div', 'foyer-modal-actions');
-    const closeBtn = el('button', 'btn btn-primary', 'Tiếp tục quan sát');
-    closeBtn.type = 'button';
-    closeBtn.addEventListener('click', () => {
-      audio?.playUiClick?.();
-      closeModal();
+    const card = createEvidenceCardNode(evidenceId, {
+      extraCaption,
+      audio,
+      onClose: closeModal,
     });
-    actions.appendChild(closeBtn);
-    body.appendChild(actions);
-
-    openModal(ev.name, body);
+    if (!card) return;
+    openModal(card.ev.name, card.body);
   };
 
   const openInfoCard = (title, meta, paragraphs, buttonLabel = 'Đóng') => {
@@ -199,8 +221,7 @@ export function createFoyerInteractions({
           audio?.playLockedDoor?.();
           showToast?.(`Cửa Văn phòng đang khóa chốt trong. ${getSceneLockHint(state, 'office')}`);
         } else {
-          audio?.playUiClick?.();
-          showToast?.(`Khu vực ${SCENES.office.name} chưa dựng ở Chặng 1.`);
+          navigateToRoom?.('office', 'office_from_foyer');
         }
         return;
       }

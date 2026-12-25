@@ -1427,6 +1427,7 @@ export function createFoyerRoom(scene, options = {}) {
 
   // --- 3. Cửa đơn Văn phòng door_foyer_to_office (hé nhẹ góc Đông-Bắc) ---
   let officeDoorHinge = null;
+  let officeDoor = null;
   {
     const id = 'door_foyer_to_office';
     const label = 'Cửa vào Văn phòng';
@@ -1436,12 +1437,18 @@ export function createFoyerRoom(scene, options = {}) {
     const matGap = makeMaterial(`${id}_gap`, [0.02, 0.02, 0.025], [0.008, 0.008, 0.01], [0, 0, 0]);
     const matLeaf = makeMaterial(`${id}_leaf`, [0.4, 0.275, 0.175], [0.025, 0.016, 0.01], [0.015, 0.012, 0.008]);
     const matBrass = makeMaterial(`${id}_brass`, [0.74, 0.58, 0.26], null, [0.18, 0.14, 0.08]);
+    const officeDoorMeshes = [];
+    const registerOfficeMesh = (mesh) => {
+      tagInteractable(mesh, id, label);
+      officeDoorMeshes.push(mesh);
+      return mesh;
+    };
 
-    tagInteractable(makeBox(`${id}_frame`, { x: cfg.width + 0.06, y: cfg.height + 0.06, z: 0.08 }, { x: cfg.x, y: (cfg.height + 0.06) / 2, z: cfg.z }, matFrame, { inkEdges: 0.7 }), id, label);
-    tagInteractable(makeBox(`${id}_trim_l`, { x: 0.07, y: cfg.height + 0.08, z: 0.05 }, { x: cfg.x - cfg.width / 2 - 0.035, y: (cfg.height + 0.08) / 2, z: cfg.z - 0.04 }, matOfficeTrim, { inkEdges: 0.7 }), id, label);
-    tagInteractable(makeBox(`${id}_trim_r`, { x: 0.07, y: cfg.height + 0.08, z: 0.05 }, { x: cfg.x + cfg.width / 2 + 0.035, y: (cfg.height + 0.08) / 2, z: cfg.z - 0.04 }, matOfficeTrim, { inkEdges: 0.7 }), id, label);
-    tagInteractable(makeBox(`${id}_trim_t`, { x: cfg.width + 0.18, y: 0.09, z: 0.06 }, { x: cfg.x, y: cfg.height + 0.045, z: cfg.z - 0.045 }, matOfficeTrim, { inkEdges: 0.7 }), id, label);
-    tagInteractable(makeBox(`${id}_gap`, { x: cfg.width - 0.06, y: cfg.height - 0.04, z: 0.01 }, { x: cfg.x, y: cfg.y - 0.02, z: 6.99 }, matGap), id, label);
+    registerOfficeMesh(makeBox(`${id}_frame`, { x: cfg.width + 0.06, y: cfg.height + 0.06, z: 0.08 }, { x: cfg.x, y: (cfg.height + 0.06) / 2, z: cfg.z }, matFrame, { inkEdges: 0.7 }));
+    registerOfficeMesh(makeBox(`${id}_trim_l`, { x: 0.07, y: cfg.height + 0.08, z: 0.05 }, { x: cfg.x - cfg.width / 2 - 0.035, y: (cfg.height + 0.08) / 2, z: cfg.z - 0.04 }, matOfficeTrim, { inkEdges: 0.7 }));
+    registerOfficeMesh(makeBox(`${id}_trim_r`, { x: 0.07, y: cfg.height + 0.08, z: 0.05 }, { x: cfg.x + cfg.width / 2 + 0.035, y: (cfg.height + 0.08) / 2, z: cfg.z - 0.04 }, matOfficeTrim, { inkEdges: 0.7 }));
+    registerOfficeMesh(makeBox(`${id}_trim_t`, { x: cfg.width + 0.18, y: 0.09, z: 0.06 }, { x: cfg.x, y: cfg.height + 0.045, z: cfg.z - 0.045 }, matOfficeTrim, { inkEdges: 0.7 }));
+    registerOfficeMesh(makeBox(`${id}_gap`, { x: cfg.width - 0.06, y: cfg.height - 0.04, z: 0.01 }, { x: cfg.x, y: cfg.y - 0.02, z: 6.99 }, matGap));
 
     const leafW = cfg.width - 0.06;
     const hingePivot = new TransformNode(`${id}_hinge`, scene);
@@ -1450,8 +1457,15 @@ export function createFoyerRoom(scene, options = {}) {
     hingePivot.rotation.y = cfg.ajarAngleRad;
     officeDoorHinge = hingePivot;
 
-    tagInteractable(makeBox(id, { x: leafW, y: cfg.height - 0.04, z: 0.04 }, { x: leafW / 2, y: 0, z: 0 }, matLeaf, { parent: hingePivot, inkEdges: 0.65 }), id, label);
-    tagInteractable(makeBox(`${id}_handle`, { x: 0.05, y: 0.05, z: 0.05 }, { x: leafW - 0.1, y: -0.05, z: -0.04 }, matBrass, { parent: hingePivot }), id, label);
+    registerOfficeMesh(makeBox(id, { x: leafW, y: cfg.height - 0.04, z: 0.04 }, { x: leafW / 2, y: 0, z: 0 }, matLeaf, { parent: hingePivot, inkEdges: 0.65 }));
+    registerOfficeMesh(makeBox(`${id}_handle`, { x: 0.05, y: 0.05, z: 0.05 }, { x: leafW - 0.1, y: -0.05, z: -0.04 }, matBrass, { parent: hingePivot }));
+    officeDoor = {
+      setPrompt: (promptText) => {
+        for (const mesh of officeDoorMeshes) {
+          mesh.metadata = { interactId: id, label, ...(promptText ? { promptText } : {}) };
+        }
+      },
+    };
     interactables.push({ id, label });
   }
 
@@ -1766,6 +1780,7 @@ export function createFoyerRoom(scene, options = {}) {
     setLampFactor,
     getLampFactor: () => lampFactor,
     auditoriumDoor,
+    officeDoor,
     officeDoorHinge,
     movableProp: {
       node: chairRoot,

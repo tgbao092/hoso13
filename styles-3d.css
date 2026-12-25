@@ -868,6 +868,7 @@ body.mode-3d #subtitle-bar.is-echo .subtitle-source {
 
 .foyer-modal-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
   padding-top: 4px;
@@ -1392,4 +1393,32 @@ body.mode-3d .puzzle-modal-shell .hint-level-box {
   text-align: right;
   font-size: 0.8rem;
   color: #4f4030;
+}
+
+.room-fade-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 38;
+  background: #060506;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease-in-out;
+}
+
+.room-fade-curtain.is-visible {
+  opacity: 1;
+}
+
+.room-fade-curtain.is-reduced {
+  transition-duration: 80ms;
+}
+
+body.mode-3d .puzzle-modal-shell .bp-controls input[type="range"] {
+  accent-color: #e8c27a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-fade-curtain {
+    transition-duration: 80ms;
+  }
 }
