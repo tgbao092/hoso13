@@ -378,14 +378,9 @@ export function createAuditoriumInteractions({
           state.flags.unlocked_backstage = true;
           addNote(state, 'note_backstage_open', BACKSTAGE_OPEN_NOTE_TEXT, 'Tiến trình', 'confirmed');
           onStateChange?.();
-          showToast?.(
-            'Đã mở khu Hậu trường, Văn phòng, Phòng hóa trang & Điều khiển (phòng 3D Hậu trường sẽ dựng ở chặng sau).'
-          );
-        } else {
-          showToast?.(
-            'Lối Hậu trường đã mở khóa — phòng 3D Hậu trường chưa dựng ở Chặng 2.'
-          );
+          showToast?.('Đã mở khu Hậu trường, Văn phòng, Phòng hóa trang & Điều khiển.');
         }
+        navigateToRoom?.('backstage', 'bs_from_auditorium');
         return;
       }
 

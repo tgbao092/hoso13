@@ -5,7 +5,7 @@ import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Viewport } from '@babylonjs/core/Maths/math.viewport';
 import { CHAPTERS, EVIDENCE, HINTS, SCENES, SCENE_ORDER } from './data.js';
-import { createInitialState, addNote, getActiveHintContext, getCurrentChapter, isSceneUnlocked } from './state.js';
+import { createInitialState, addNote, canConfrontKhoa, getActiveHintContext, getCurrentChapter, isSceneUnlocked } from './state.js';
 import { renderBlueprintPuzzle, renderSoundComparePuzzle } from './puzzles.js';
 import { getSpawnPoint, isDoorUnlocked } from './3d/doors.js';
 import {
@@ -18,6 +18,7 @@ import {
 import { createFoyerRoom } from './3d/rooms/foyer.js';
 import { createAuditoriumRoom } from './3d/rooms/auditorium.js';
 import { createOfficeRoom } from './3d/rooms/office.js';
+import { createBackstageRoom } from './3d/rooms/backstage.js';
 import { createExteriorWalk } from './3d/exterior-walk.js';
 import { createDispatchCall } from './3d/dispatch-call.js';
 import { createPlayerController } from './3d/player-controller.js';
@@ -28,6 +29,7 @@ import { createFoyerEvents } from './3d/foyer-events.js';
 import { createFoyerInteractions } from './3d/foyer-interactions.js';
 import { createAuditoriumInteractions } from './3d/auditorium-interactions.js';
 import { createOfficeInteractions } from './3d/office-interactions.js';
+import { createBackstageInteractions } from './3d/backstage-interactions.js';
 
 const AUDITORIUM_OFFSET = { x: 0, y: 0, z: 7.2 };
 const DOOR_THRESHOLD_Z = 7.1;
@@ -59,6 +61,15 @@ const OFFICE_INTERACT_IDS = new Set([
   'of_van',
   'door_office_to_foyer',
   'door_office_to_dressing',
+]);
+const BACKSTAGE_INTERACT_IDS = new Set([
+  'bs_propbox',
+  'bs_keycabinet',
+  'bs_storage',
+  'bs_wall_speaker',
+  'door_bs_to_aud',
+  'door_bs_to_booth',
+  'door_bs_to_dressing',
 ]);
 
 const FOYER_FOG = Color3.FromHexString('#0D0B0A');
@@ -168,6 +179,7 @@ export function initFoyerApp(canvas) {
   let foyerRoom = null;
   let auditoriumRoom = null;
   let officeRoom = null;
+  let backstageRoom = null;
   let foyerEvents = null;
   let isRoomTransitioning = false;
   let roomBlend = 0;
@@ -552,9 +564,18 @@ export function initFoyerApp(canvas) {
     );
   };
 
+  const syncBackstageState = () => {
+    backstageRoom?.syncState?.({
+      storageUnlocked: Boolean(state.flags.confronted_khoa),
+      boothUnlocked: isDoorUnlocked('door_bs_to_booth', state),
+      dressingUnlocked: isDoorUnlocked('door_bs_to_dressing', state),
+    });
+  };
+
   const handleStateChange = () => {
     syncAuditoriumDoorPrompt();
     syncOfficeDoorPrompt();
+    syncBackstageState();
     syncHudState();
     if (inGame && activeRoom) save3dState(state);
     syncSaveSummary();
@@ -574,6 +595,7 @@ export function initFoyerApp(canvas) {
 
   let auditoriumInteractions = null;
   let officeInteractions = null;
+  let backstageInteractions = null;
 
   function openBlueprintModal() {
     if (modalOpen) closeModal({ resumeLock: false });
@@ -709,7 +731,12 @@ export function initFoyerApp(canvas) {
     hideKhoaBubble();
     auditoriumInteractions?.dispose?.();
     officeInteractions?.dispose?.();
+    backstageInteractions?.dispose?.();
     foyerEvents = null;
+    if (backstageRoom) {
+      backstageRoom.dispose();
+      backstageRoom = null;
+    }
     if (officeRoom) {
       officeRoom.dispose();
       officeRoom = null;
@@ -729,6 +756,28 @@ export function initFoyerApp(canvas) {
   };
 
   const loadRoom = (roomId, spawnId = null) => {
+    if (roomId === 'backstage') {
+      unloadCurrentRoom();
+      backstageRoom = createBackstageRoom(scene, {
+        storageUnlocked: Boolean(state.flags.confronted_khoa),
+        boothUnlocked: isDoorUnlocked('door_bs_to_booth', state),
+        dressingUnlocked: isDoorUnlocked('door_bs_to_dressing', state),
+      });
+      const spawn = getSpawnPoint('backstage', spawnId || 'bs_from_auditorium');
+      player.spawnAt(spawn);
+      activeRoomId = 'backstage';
+      activeRoom = backstageRoom;
+      state.scene = 'backstage';
+      audio.setRoomAmbience?.('foyer');
+      interaction.clearTarget();
+      syncHudState();
+      if (inGame) {
+        save3dState(state);
+        syncSaveSummary();
+      }
+      return;
+    }
+
     if (roomId === 'office') {
       unloadCurrentRoom();
       officeRoom = createOfficeRoom(scene, { vanArrived: Boolean(state.flags.van_arrived) });
@@ -803,14 +852,34 @@ export function initFoyerApp(canvas) {
     isRoomTransitioning = true;
     interaction.clearTarget();
     hideKhoaBubble();
-    audio.playDoorCreak?.(
-      roomId === 'office' ? { x: 3.85, y: 1.15, z: 6.96 } : { x: 0, y: 1.15, z: 0.04 },
-      {
+    let creakPos = { x: 0, y: 1.15, z: 0.04 };
+    let creakSub = {
+      label: 'Cửa Văn phòng',
+      source: '[cửa Văn phòng]',
+      text: 'Bạn khép cửa bước trở lại Sảnh.',
+    };
+    if (roomId === 'office') {
+      creakPos = { x: 3.85, y: 1.15, z: 6.96 };
+      creakSub = {
         label: 'Cửa Văn phòng',
         source: '[cửa Văn phòng]',
-        text: roomId === 'office' ? 'Cánh cửa Văn phòng giám đốc mở hé vào trong.' : 'Bạn khép cửa bước trở lại Sảnh.',
-      }
-    );
+        text: 'Cánh cửa Văn phòng giám đốc mở hé vào trong.',
+      };
+    } else if (roomId === 'backstage') {
+      creakPos = { x: 4.96 + AUDITORIUM_OFFSET.x, y: 1.15, z: 7.25 + AUDITORIUM_OFFSET.z };
+      creakSub = {
+        label: 'Lối cánh gà',
+        source: '[cửa Hậu trường]',
+        text: 'Cánh cửa cánh gà kẽo kẹt mở dẫn vào Hậu trường.',
+      };
+    } else if (activeRoomId === 'backstage' && roomId === 'auditorium') {
+      creakSub = {
+        label: 'Lối cánh gà',
+        source: '[cửa Hậu trường]',
+        text: 'Bạn khép cửa cánh gà bước trở lại Khán phòng.',
+      };
+    }
+    audio.playDoorCreak?.(creakPos, creakSub);
 
     const reduced = Boolean(
       settings.reducedFlash || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -858,7 +927,7 @@ export function initFoyerApp(canvas) {
         setActiveZone('foyer');
         return;
       }
-      loadRoom(roomId, spawnId);
+      transitionToRoom(roomId, spawnId);
     },
     scheduleTimeout,
   });
@@ -874,6 +943,17 @@ export function initFoyerApp(canvas) {
     openBlueprintModal,
     navigateToRoom: (roomId, spawnId) => transitionToRoom(roomId, spawnId),
     scheduleTimeout,
+  });
+
+  backstageInteractions = createBackstageInteractions({
+    getState: () => state,
+    onStateChange: handleStateChange,
+    audio,
+    showToast,
+    openModal,
+    closeModal,
+    openSoundCompareModal,
+    navigateToRoom: (roomId, spawnId) => transitionToRoom(roomId, spawnId),
   });
 
   const handleAuditoriumDoorToggle = () => {
@@ -921,6 +1001,7 @@ export function initFoyerApp(canvas) {
     maxDistance: 3.0,
     isActive: isPlayingActive,
     canPickTarget: (id) => {
+      if (activeRoomId === 'backstage') return BACKSTAGE_INTERACT_IDS.has(id);
       if (activeRoomId === 'office') return OFFICE_INTERACT_IDS.has(id);
       if (activeRoomId === 'auditorium') return AUDITORIUM_INTERACT_IDS.has(id);
       return FOYER_INTERACT_IDS.has(id);
@@ -931,7 +1012,9 @@ export function initFoyerApp(canvas) {
         handleAuditoriumDoorToggle();
         return;
       }
-      if (activeRoomId === 'office') {
+      if (activeRoomId === 'backstage') {
+        backstageInteractions.handleInteract(target);
+      } else if (activeRoomId === 'office') {
         officeInteractions.handleInteract(target);
       } else if (activeRoomId === 'foyer') {
         foyerInteractions.handleInteract(target);
@@ -1242,13 +1325,17 @@ export function initFoyerApp(canvas) {
       state.started = true;
       state.screen = 'game';
       const room =
-        state.scene === 'office' && isSceneUnlocked(state, 'office')
-          ? 'office'
-          : state.scene === 'auditorium'
-            ? 'auditorium'
-            : 'foyer';
+        state.scene === 'backstage' && isSceneUnlocked(state, 'backstage')
+          ? 'backstage'
+          : state.scene === 'office' && isSceneUnlocked(state, 'office')
+            ? 'office'
+            : state.scene === 'auditorium'
+              ? 'auditorium'
+              : 'foyer';
+      const spawnId =
+        room === 'backstage' ? 'bs_from_auditorium' : room === 'office' ? 'office_from_foyer' : null;
       audio.startAmbient();
-      loadRoom(room, room === 'office' ? 'office_from_foyer' : null);
+      loadRoom(room, spawnId);
       showScreen('game');
     });
   };
@@ -1359,7 +1446,7 @@ export function initFoyerApp(canvas) {
   });
   document.getElementById('dock-notebook')?.addEventListener('click', () => {
     foyerInteractions.renderSimpleListModal('notebook');
-    if ((state.flags.inspected_stage_sound || state.flags.found_speaker_wire) && modalBody) {
+    if ((state.flags.inspected_stage_sound || state.flags.found_speaker_wire || state.flags.inspected_wall_speaker) && modalBody) {
       const actions = document.createElement('div');
       actions.className = 'foyer-modal-actions';
       const compareBtn = document.createElement('button');
@@ -1379,7 +1466,7 @@ export function initFoyerApp(canvas) {
     body.className = 'foyer-list-modal';
     const meta = document.createElement('p');
     meta.className = 'foyer-meta';
-    meta.textContent = 'Bản 3D hiện dựng: Sảnh, Khán phòng & Văn phòng';
+    meta.textContent = 'Bản 3D hiện dựng: Sảnh, Khán phòng, Văn phòng & Hậu trường';
     body.appendChild(meta);
     const list = document.createElement('ul');
     list.className = 'foyer-list';
@@ -1458,6 +1545,24 @@ export function initFoyerApp(canvas) {
       teleportTo: (x, y, z, facingYawDeg = 0) => {
         player.spawnAt({ position: { x, y, z }, facingYaw: facingYawDeg });
       },
+      unlockBackstage: () => {
+        state.flags.talked_to_khoa = true;
+        state.flags.heard_first_echo = true;
+        state.flags.unlocked_backstage = true;
+        handleStateChange();
+      },
+      interact: (id) => {
+        if (!id) return;
+        if (id === 'door_foyer_to_aud') {
+          handleAuditoriumDoorToggle();
+          return;
+        }
+        const target = { id, label: id };
+        if (activeRoomId === 'backstage') backstageInteractions.handleInteract(target);
+        else if (activeRoomId === 'office') officeInteractions.handleInteract(target);
+        else if (activeRoomId === 'auditorium') auditoriumInteractions.handleInteract(target);
+        else if (activeRoomId === 'foyer') foyerInteractions.handleInteract(target);
+      },
       getInfo: () => ({
         activeRoomId,
         lightCount: scene.lights.length,
@@ -1465,8 +1570,11 @@ export function initFoyerApp(canvas) {
         doorOpen: Boolean(foyerRoom?.auditoriumDoor?.isOpen()),
         doorClearWidth: foyerRoom?.auditoriumDoor?.getClearWidth?.() ?? 0,
         officeDoorUnlocked: isDoorUnlocked('door_foyer_to_office', state),
+        backstageDoorUnlocked: isDoorUnlocked('door_aud_to_bs', state),
+        canConfrontKhoa: canConfrontKhoa(state),
         khoaMeshCount: scene.meshes.filter((m) => m.name?.startsWith('foyer_khoa')).length,
         evidenceCount: state.evidence.length,
+        evidence: [...state.evidence],
         khoaPatrolPaused: Boolean(foyerRoom?.khoa?.isPatrolPaused?.()),
         auditoriumOffset: { ...AUDITORIUM_OFFSET },
         playerPosition: player.getOrientation().position,
