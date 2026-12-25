@@ -1,7 +1,7 @@
 // Cuộc gọi từ Sở chỉ huy (prologue Hồ sơ mới): typewriter + SFX điện thoại Web Audio API.
 export const DISPATCH_META = {
   caller: 'SỞ CHỈ HUY — ĐƯỜNG DÂY NỘI BỘ',
-  dateline: 'Vọng Lâm • 14/11/2026 • 00:08',
+  dateline: 'Vọng Lâm • 15/11/2026 • 00:08',
 };
 
 export const DISPATCH_LINES = [

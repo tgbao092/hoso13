@@ -36,11 +36,6 @@ export function createFoyerInteractions({
       sub.appendChild(document.createTextNode(extraCaption.text));
       body.appendChild(sub);
     }
-    const proves = el('p', 'foyer-proves');
-    proves.appendChild(el('strong', null, 'Ý nghĩa hồ sơ: '));
-    proves.appendChild(document.createTextNode(ev.proves));
-    body.appendChild(proves);
-
     const actions = el('div', 'foyer-modal-actions');
     const closeBtn = el('button', 'btn btn-primary', 'Tiếp tục quan sát');
     closeBtn.type = 'button';
@@ -137,7 +132,7 @@ export function createFoyerInteractions({
         audio?.playClockChime?.();
         addEvidence(state, 'ev_clock');
         state.flags.inspected_clock = true;
-        addNote(state, 'note_clock', EVIDENCE_BY_ID.ev_clock.proves, 'Thời gian', 'confirmed');
+        addNote(state, 'note_clock', 'Đồng hồ sảnh dừng đúng 00:13. Lớp bụi phủ kín viền kính, không có dấu tháo kim hay chỉnh gần đây.', 'Thời gian', 'confirmed');
         onStateChange?.();
         // Không bật heard_first_echo ở Sảnh (theo canon, tiếng vọng đầu thuộc Khán phòng)
         if (isFirst) {
@@ -190,7 +185,7 @@ export function createFoyerInteractions({
         addNote(
           state,
           'note_current_plan',
-          EVIDENCE_BY_ID.ev_current_plan.proves,
+          'Trên quầy vé có vết hình chữ nhật của tấm bảng cũ bị lấy đi. Sơ đồ hiện tại ghi 12 phòng hóa trang (12,8 m).',
           'Hồ sơ',
           'confirmed'
         );
@@ -243,7 +238,7 @@ export function createFoyerInteractions({
           if (!ev) continue;
           const li = el('li', 'foyer-list-item');
           li.appendChild(el('strong', null, ev.name));
-          li.appendChild(el('p', null, ev.proves));
+          li.appendChild(el('p', null, ev.text));
           list.appendChild(li);
         }
         body.appendChild(list);

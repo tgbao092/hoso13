@@ -892,26 +892,63 @@ export function initFoyerApp(canvas) {
   };
 
   const openHintModal = () => {
-    const hint = HINTS[getActiveHintContext(state)] || HINTS.chapter1;
+    const key = getActiveHintContext(state);
+    const hint = HINTS[key] || HINTS.chapter1;
+    const total = hint.levels.length;
+    if (!state.openedHints || typeof state.openedHints !== 'object') {
+      state.openedHints = {};
+    }
+    if (Number(state.openedHints[key] || 0) === 0) {
+      state.openedHints[key] = 1;
+      save3dState(state);
+      syncSaveSummary();
+    }
+
     const body = document.createElement('div');
     body.className = 'foyer-list-modal';
     const meta = document.createElement('p');
     meta.className = 'foyer-meta';
     meta.textContent = hint.title;
     body.appendChild(meta);
+
     const list = document.createElement('ul');
     list.className = 'foyer-list';
-    for (let i = 0; i < hint.levels.length; i++) {
-      const li = document.createElement('li');
-      li.className = 'foyer-list-item';
-      const strong = document.createElement('strong');
-      strong.textContent = `Gợi ý ${i + 1}`;
-      const p = document.createElement('p');
-      p.textContent = hint.levels[i];
-      li.append(strong, p);
-      list.appendChild(li);
-    }
     body.appendChild(list);
+
+    const actions = document.createElement('div');
+    actions.className = 'foyer-modal-actions';
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'btn btn-accent';
+    actions.appendChild(nextBtn);
+    body.appendChild(actions);
+
+    const renderLevels = () => {
+      const count = Math.min(total, Number(state.openedHints[key] || 0));
+      list.textContent = '';
+      for (let i = 0; i < count; i++) {
+        const li = document.createElement('li');
+        li.className = 'foyer-list-item';
+        const strong = document.createElement('strong');
+        strong.textContent = `Gợi ý ${i + 1}`;
+        const p = document.createElement('p');
+        p.textContent = hint.levels[i];
+        li.append(strong, p);
+        list.appendChild(li);
+      }
+      nextBtn.disabled = count >= total;
+      nextBtn.textContent = count >= total ? `Đã mở đủ ${total} mức gợi ý` : `Mở gợi ý mức ${count + 1}/${total}`;
+    };
+
+    nextBtn.addEventListener('click', () => {
+      audio.playUiClick();
+      state.openedHints[key] = Math.min(total, Number(state.openedHints[key] || 0) + 1);
+      save3dState(state);
+      syncSaveSummary();
+      renderLevels();
+    });
+
+    renderLevels();
     openModal('Gợi ý', body);
   };
 

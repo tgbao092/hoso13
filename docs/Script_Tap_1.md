@@ -24,7 +24,7 @@
 - **Khoa:** “Tôi. Bà Hòa có chìa khóa cũ. Còn Vân thì không muốn bước vào đây nữa.”
 - **Khoa:** “Tuần tới thợ sẽ vào đập vách. Nếu còn dấu vết nào của Phúc, chỉ vài ngày nữa sẽ bị chôn vùi cùng bức tường. Tôi không muốn hồ sơ đó biến mất lần nữa.”
 - **Điều tra viên:** “Nghe hợp lý. Nhưng tôi cần kiểm tra cả thiết bị lẫn lời khai — không chỉ nghe một phía.”
-- **Khoa:** “Tôi biết cách bật đèn. Tôi không biết cách làm một căn phòng tự xuất hiện.”
+- **Khoa:** “Cứ kiểm tra tự nhiên. Đây là chìa khóa khu công cộng — bạn vào khán phòng xem trước đi.”
 - *Hệ quả:* Ghi chú `note_khoa_intro` (*Lời khai*), lời khai đầu của Khoa, nhận chìa khóa khu công cộng.
 - **Khoa (nhắc sau thoại):** “Khán phòng đã mở. Trước khi bạn vào trong, chiếc đồng hồ ở sảnh vừa kêu một tiếng.”
 
@@ -89,11 +89,11 @@
 - **Khoa:** “Tôi dựng ba tiếng gõ. Tôi bật dãy đèn đầu tiên.”
 - **Khoa:** “Tôi sợ tuần tới người ta phá tường, nên muốn ép bên lưu trữ cử người tới. Nếu chỉ nộp báo cáo suông, họ sẽ gạt đi như mọi lần.”
 - **Điều tra viên:** “Mục tiêu đó không xóa được việc bạn tự dàn dựng và đánh lạc hướng điều tra viên. Tôi sẽ ghi rõ phần này vào hồ sơ.”
-- **Khoa:** “Tôi nhận phần đó. Nhưng còn giọng nói lúc 00:13… tôi đã rút nguồn loa và ngắt điện bàn điều khiển. Đèn vẫn tự bật, còn tiếng vọng không có hướng cố định như cái loa của tôi.”
+- **Khoa:** “Tôi nhận phần đó. Nhưng còn giọng nói lúc 00:13… tôi đã rút nguồn loa và ngắt điện bàn điều khiển rồi, mà đèn và giọng nói vẫn tự xuất hiện.”
 - **Điều tra viên:** “Mở kho hậu trường. Từ giờ, mọi thứ bạn chỉ ra tôi đều tự kiểm chứng độc lập.”
 - **Khoa:** “Được. Hòa từng khiến cả thị trấn tin Phúc tự bỏ đi — nhưng đừng tin tôi suông, cứ đối chiếu bằng vật chứng.”
 - *Hệ quả:* Cập nhật lời khai Khoa (`isRevised = true`), `note_khoa_confess` (*Lời khai*), mở khóa Kho hậu trường (`ev_khoa_note`).
-- **Khoa (sau đối chất):** “Tôi đã rút nguồn loa và nhận phần dàn dựng trong hồ sơ. Thứ vang lên lúc 00:13 không phải do tôi tạo ra — bạn cứ kiểm tra phòng hóa trang theo bản vẽ cũ.”
+- **Khoa (sau đối chất):** “Tôi đã rút nguồn loa và nhận phần dàn dựng trong hồ sơ. Phần còn lại lúc 00:13 không phải do tôi tạo ra — bạn cứ tự đối chiếu bằng vật chứng.”
 
 ---
 

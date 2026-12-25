@@ -7,11 +7,11 @@ const ECHO_SUBTITLE_TEXT = 'Ba tiếng gõ vang rộng, không xác định đư
 const ECHO_NOTE_TEXT =
   'Ba tiếng gõ lan rộng, không xác định được hướng, khác hẳn loa sảnh. Đèn sân khấu tự sáng hai giây dù không thấy người điều khiển — chưa rõ nguồn.';
 const SPEAKER_WIRE_NOTE_TEXT =
-  'Dây loa mới sau rèm trái phát ba tiếng gõ khô, đều, cố định một hướng. Xác nhận có trò dàn dựng hiện tại — không giải thích được tiếng vọng 00:13.';
+  'Dây điện mới sau rèm trái dẫn tới chiếc loa nhỏ trong hộp đạo cụ, phát ba tiếng gõ khô, đều, cố định một hướng.';
 const PROGRAM_NOTE_TEXT =
   'Đêm diễn cuối: hạ màn 23:58. Ghi chú lề: “ánh trăng / cửa mở / còi tàu / cắt toàn bộ”.';
 const BACKSTAGE_OPEN_NOTE_TEXT =
-  'Khoa dùng chìa khóa khu công cộng mở lối hậu trường, văn phòng, phòng hóa trang và phòng điều khiển.';
+  'Dùng chìa khóa khu công cộng Khoa đã đưa trước đó để mở lối hậu trường, văn phòng, phòng hóa trang và phòng điều khiển.';
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -236,11 +236,6 @@ export function createAuditoriumInteractions({
     );
     body.appendChild(caption);
 
-    const proves = el('p', 'foyer-proves');
-    proves.appendChild(el('strong', null, 'Ý nghĩa hồ sơ: '));
-    proves.appendChild(document.createTextNode(ev.proves));
-    body.appendChild(proves);
-
     const actions = el('div', 'foyer-modal-actions');
     if (canCompare) {
       const compareBtn = el('button', 'btn btn-accent', 'So sánh loa giả & tiếng vọng');
@@ -285,11 +280,6 @@ export function createAuditoriumInteractions({
     sheet.appendChild(margin);
     sheet.appendChild(el('p', 'aud-program-date', '14/11/2013'));
     body.appendChild(sheet);
-
-    const proves = el('p', 'foyer-proves');
-    proves.appendChild(el('strong', null, 'Ý nghĩa hồ sơ: '));
-    proves.appendChild(document.createTextNode(ev.proves));
-    body.appendChild(proves);
 
     const actions = el('div', 'foyer-modal-actions');
     const closeBtn = el('button', 'btn btn-primary', 'Lưu vào vật chứng');
@@ -347,7 +337,7 @@ export function createAuditoriumInteractions({
           state,
           'note_speaker_wire',
           SPEAKER_WIRE_NOTE_TEXT,
-          'Thiết bị Khoa',
+          'Thiết bị hiện trường',
           'confirmed'
         );
         onStateChange?.();

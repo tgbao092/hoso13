@@ -54,7 +54,11 @@ test('data integrity: 8 scenes, 18 evidence items, 15 required flags', () => {
 });
 
 test('blueprint puzzle validates alignment and reveals 3.2m gap', () => {
-  assert.equal(validateBlueprint(40, -25).ok, false);
+  const bad = validateBlueprint(40, -25);
+  assert.equal(bad.ok, false);
+  assert.equal(bad.diffMeters, null);
+  assert.ok(bad.message.length > 0);
+  assert.doesNotMatch(bad.message, /3,2 m/);
   const ok = validateBlueprint(3, -4);
   assert.equal(ok.ok, true);
   assert.equal(ok.diffMeters, 3.2);
@@ -67,7 +71,9 @@ test('light sequence accepts only moon -> door -> train -> dark', () => {
 });
 
 test('tape order accepts only A -> B -> C', () => {
-  assert.equal(validateTapeOrder(['B', 'A', 'C']).ok, false);
+  const bad = validateTapeOrder(['B', 'A', 'C']);
+  assert.equal(bad.ok, false);
+  assert.ok(bad.message.length > 0);
   const ok = validateTapeOrder(['A', 'B', 'C']);
   assert.equal(ok.ok, true);
   assert.match(ok.message, /không có tên/);
@@ -83,7 +89,8 @@ test('timeline rejects boarded_train at final slot with exact reasoning', () => 
     'Sau 00:26': 'boarded_train',
   });
   assert.equal(wrong.ok, false);
-  assert.match(wrong.message, /không chứng minh/);
+  assert.match(wrong.message, /chứng minh được hành vi nào/);
+  assert.doesNotMatch(wrong.message, /hãy chọn/);
 
   const ok = validateTimeline({
     '23:58': 'ev_end_show',
@@ -104,7 +111,7 @@ test('deduction groups and final conclusions return specific hints when wrong', 
     phuc: 'phuc_intended',
   });
   assert.equal(wrongGroups.ok, false);
-  assert.match(wrongGroups.message, /Bộ hẹn giờ/);
+  assert.match(wrongGroups.message, /thiết bị hiện trường/);
 
   const okGroups = validateDeductionGroups({
     khoa: 'khoa_staged',
@@ -116,16 +123,16 @@ test('deduction groups and final conclusions return specific hints when wrong', 
 
   const wrongQ1 = validateFinalConclusions({ q1: 'hoa', q2: 'hoa', q3: 'yes', q4: 'insufficient', q5: 'bach_lieu' });
   assert.equal(wrongQ1.ok, false);
-  assert.equal(wrongQ1.message, 'Vật chứng dây loa và bộ hẹn giờ chỉ ra Khoa.');
+  assert.equal(wrongQ1.message, 'Hãy đối chiếu lại nhóm vật chứng thiết bị hiện trường và tab Lời khai trong Sổ tay.');
 
   const wrongQ2 = validateFinalConclusions({ q1: 'khoa', q2: 'khoa', q3: 'yes', q4: 'insufficient', q5: 'bach_lieu' });
-  assert.equal(wrongQ2.message, 'Biên bản niêm phong có chữ ký Hòa.');
+  assert.equal(wrongQ2.message, 'Hãy kiểm tra lại các hồ sơ lưu trữ và giấy tờ niêm phong trong Văn phòng giám đốc.');
 
   const wrongQ3 = validateFinalConclusions({ q1: 'khoa', q2: 'hoa', q3: 'no', q4: 'insufficient', q5: 'bach_lieu' });
-  assert.equal(wrongQ3.message, 'Lịch tập và ảnh đội diễn đặt Vân ở nhà hát sau nửa đêm.');
+  assert.equal(wrongQ3.message, 'Hãy xem lại các vật chứng ở Phòng hóa trang cùng tab Lời khai trong Sổ tay.');
 
   const wrongQ4 = validateFinalConclusions({ q1: 'khoa', q2: 'hoa', q3: 'yes', q4: 'yes', q5: 'bach_lieu' });
-  assert.equal(wrongQ4.message, 'Vé tàu chứng minh Phúc mua vé, không chứng minh anh đã lên tàu.');
+  assert.equal(wrongQ4.message, 'Hãy kiểm tra lại vật chứng trong Phòng 13 và mốc cuối trên tab Dòng thời gian.');
 
   const okFinal = validateFinalConclusions({
     q1: 'khoa',
@@ -446,7 +453,7 @@ test('regression: ep1 sound motif uses "ba tiếng gõ" and keeps directional vs
   const htmlSrc = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const dataBlob = [
     ...Object.values(DIALOGUES).flat().map((line) => line.text),
-    ...EVIDENCE.map((ev) => `${ev.text} ${ev.proves}`),
+    ...EVIDENCE.map((ev) => ev.text),
     ...Object.values(HINTS).flatMap((h) => [h.title, ...h.levels]),
     appSrc,
     htmlSrc,

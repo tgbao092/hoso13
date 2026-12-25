@@ -38,14 +38,15 @@ function appendHintSection(container, hintKey, state, onChanged) {
   const wrap = document.createElement('div');
   wrap.className = 'hint-inline';
   const opened = Number(state.openedHints[hintKey] || 0);
+  const total = info.levels.length;
 
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'btn btn-sm btn-ghost';
-  btn.textContent = opened >= 3 ? 'Đã mở đủ 3 gợi ý' : `Xem gợi ý (${opened}/3)`;
-  btn.disabled = opened >= 3;
+  btn.textContent = opened >= total ? `Đã mở đủ ${total} gợi ý` : `Xem gợi ý (${opened}/${total})`;
+  btn.disabled = opened >= total;
   btn.addEventListener('click', () => {
-    state.openedHints[hintKey] = Math.min(3, (state.openedHints[hintKey] || 0) + 1);
+    state.openedHints[hintKey] = Math.min(total, (state.openedHints[hintKey] || 0) + 1);
     onChanged();
     renderLevels();
   });
@@ -56,8 +57,8 @@ function appendHintSection(container, hintKey, state, onChanged) {
 
   function renderLevels() {
     const count = Number(state.openedHints[hintKey] || 0);
-    btn.textContent = count >= 3 ? 'Đã mở đủ 3 gợi ý' : `Xem gợi ý (${count}/3)`;
-    btn.disabled = count >= 3;
+    btn.textContent = count >= total ? `Đã mở đủ ${total} gợi ý` : `Xem gợi ý (${count}/${total})`;
+    btn.disabled = count >= total;
     list.innerHTML = info.levels
       .slice(0, count)
       .map((line, i) => `<div class="hint-level-box"><strong>Mức ${i + 1}:</strong> ${line}</div>`)
@@ -72,7 +73,9 @@ export function renderBlueprintPuzzle(body, ctx) {
   const off = state.blueprintOffset || { x: 48, y: -32 };
 
   body.innerHTML = `
-    <p>Kéo trực tiếp <strong>Bản vẽ cũ (2009 — hành lang 16 m)</strong> trên khung (chuột hoặc chạm) hoặc dùng hai thanh trượt tinh chỉnh sao cho ba mốc <em>Lối vào chính</em>, <em>Góc sân khấu</em> và <em>Cầu thang</em> trùng khít.</p>
+    <p>Kéo trực tiếp <strong>Bản vẽ cũ (2009)</strong> trên khung (chuột hoặc chạm) hoặc dùng hai thanh trượt tinh chỉnh sao cho ba mốc <em>Lối vào chính</em>, <em>Góc sân khấu</em> và <em>Cầu thang</em> trùng khít.</p>
+    ${renderEvidenceChips(['ev_current_plan', 'ev_old_plan'], state.evidence)}
+    ${state.evidence.includes('ev_current_plan') ? '' : '<p class="puzzle-feedback">Gợi ý: Bạn chưa nhặt <strong>Sơ đồ hiện tại</strong> (Quầy vé — Sảnh); vẫn có thể căn chỉnh bản đối chiếu tại đây.</p>'}
     <div id="bp-viewport" class="blueprint-viewport" aria-label="Vùng kéo căn chỉnh bản vẽ">
       <svg viewBox="0 0 640 360" class="bp-layer" aria-label="Sơ đồ hiện tại">
         <rect x="60" y="70" width="416" height="220" fill="#172a3a" stroke="#8ecae6" stroke-width="2.5"/>
@@ -86,9 +89,11 @@ export function renderBlueprintPuzzle(body, ctx) {
       </svg>
       <svg id="bp-overlay-svg" viewBox="0 0 640 360" class="bp-layer bp-overlay" style="transform: translate(${off.x}px, ${off.y}px);" aria-label="Bản vẽ cũ 2009">
         <rect x="60" y="70" width="520" height="220" fill="rgba(232,197,137,0.12)" stroke="#e8c589" stroke-width="2.5" stroke-dasharray="7 4"/>
-        <rect x="476" y="70" width="104" height="220" fill="rgba(122,31,40,0.48)" stroke="#f0d9ab" stroke-width="2"/>
-        <text x="528" y="176" text-anchor="middle" fill="#f7ecd4" font-size="15" font-weight="bold">PHÒNG 13</text>
-        <text x="528" y="198" text-anchor="middle" fill="#e8c589" font-size="12">3,2 m bị xóa</text>
+        <g id="bp-secret-reveal" style="${state.flags.solved_blueprint_puzzle ? '' : 'display:none'}">
+          <rect x="476" y="70" width="104" height="220" fill="rgba(122,31,40,0.48)" stroke="#f0d9ab" stroke-width="2"/>
+          <text x="528" y="176" text-anchor="middle" fill="#f7ecd4" font-size="15" font-weight="bold">PHÒNG 13</text>
+          <text x="528" y="198" text-anchor="middle" fill="#e8c589" font-size="12">3,2 m bị xóa</text>
+        </g>
         <circle cx="95" cy="270" r="6" fill="none" stroke="#e8c589" stroke-width="2.5"/>
         <circle cx="95" cy="95" r="6" fill="none" stroke="#e8c589" stroke-width="2.5"/>
         <circle cx="370" cy="270" r="6" fill="none" stroke="#e8c589" stroke-width="2.5"/>
@@ -173,6 +178,7 @@ export function renderBlueprintPuzzle(body, ctx) {
     fb.textContent = result.message;
     fb.className = `puzzle-feedback ${result.ok ? 'ok' : 'err'}`;
     if (result.ok) {
+      body.querySelector('#bp-secret-reveal')?.style.removeProperty('display');
       mirrorBtn.classList.remove('hidden');
       mirrorBtn.classList.add('btn-accent');
       onSolve();
@@ -191,6 +197,8 @@ export function renderLightPuzzle(body, ctx) {
 
   body.innerHTML = `
     <p>Chọn 4 thẻ tín hiệu cue theo đúng thứ tự lời nhắc sân khấu để mở khóa ngăn bàn kỹ thuật năm 2013.</p>
+    ${renderEvidenceChips(['ev_program'], state.evidence)}
+    ${state.evidence.includes('ev_program') ? '' : '<p class="puzzle-feedback">Gợi ý: Bạn chưa thu thập <strong>Chương trình diễn</strong> (Hàng ghế 4 — Khán phòng) để đối chiếu thứ tự tín hiệu.</p>'}
     <div id="light-cards" class="cue-grid"></div>
     <div id="light-slots" class="cue-slots"></div>
     <div class="row-actions">
@@ -325,7 +333,7 @@ export function renderCassettePuzzle(body, ctx) {
       <button id="tape-reset" class="btn btn-sm" type="button">Xếp lại</button>
     </div>
     <div id="tape-feedback" class="puzzle-feedback ${state.flags.solved_tape ? 'ok' : ''}">
-      ${state.flags.solved_tape ? 'Đã giải mã băng ghi âm: “Bạch Liễu. Chuyến cuối. Có một ghế không có tên.”' : 'Nhấp lần lượt Đoạn A, B, C theo mạch sự kiện.'}
+      ${state.flags.solved_tape ? 'Đã giải mã băng ghi âm: “Bạch Liễu. Chuyến cuối. Có một ghế không có tên.”' : 'Nhấp lần lượt các bản ghi theo đúng diễn biến sự kiện.'}
     </div>
   `;
 
@@ -343,7 +351,7 @@ export function renderCassettePuzzle(body, ctx) {
         </button>`;
       })
       .join('');
-    chosen.textContent = order.length ? `Thứ tự hiện tại: ${order.join(' → ')}` : 'Chưa chọn đoạn nào.';
+    chosen.textContent = order.length ? `Thứ tự hiện tại: ${order.map((id) => TAPE_CLIPS[id]?.label || id).join(' → ')}` : 'Chưa chọn đoạn nào.';
 
     pool.querySelectorAll('[data-clip]').forEach((btn) => {
       btn.addEventListener('click', () => {

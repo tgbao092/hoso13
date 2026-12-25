@@ -533,7 +533,7 @@ function drawNoticeBoardTexture(texture) {
   ctx.lineTo(66, -18);
   ctx.stroke();
   ctx.font = 'bold 14px Georgia, serif';
-  ctx.fillText('Đêm 14–15/11/2013', 0, 12);
+  ctx.fillText('đêm 14 rạng sáng 15/11/2013', 0, 12, 168);
   ctx.fillText('00:13', 0, 38);
   ctx.fillText('Sự cố mất điện', 0, 68);
   ctx.fillText('13 phút', 0, 90);

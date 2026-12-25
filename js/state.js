@@ -211,10 +211,10 @@ export function validateBlueprint(offsetX, offsetY) {
   return {
     ok: aligned,
     distance: Math.round(dist),
-    diffMeters: 3.2,
+    diffMeters: aligned ? 3.2 : null,
     message: aligned
       ? 'Ba mốc (Lối vào chính, Góc sân khấu, Cầu thang) đã trùng khít. Chênh lệch hành lang 16 m − 12,8 m = 3,2 m — lộ ra Phòng 13 phía sau gương nứt!'
-      : 'Ba mốc chưa trùng khít. Hãy điều chỉnh độ lệch ngang/dọc để chấm sáng trên hai bản vẽ chồng lên nhau.',
+      : `Ba mốc chưa trùng khít (còn lệch ngang ${Math.round(offsetX)}px, dọc ${Math.round(offsetY)}px). Hãy điều chỉnh để 3 vòng vàng chồng khít lên 3 chấm xanh.`,
   };
 }
 
@@ -229,7 +229,7 @@ export function validateLightSequence(order) {
     ok,
     message: ok
       ? 'Ngăn bàn cue bật mở! Tìm thấy Nhật ký ánh sáng đêm 14 rạng sáng 15/11/2013.'
-      : 'Đèn sân khấu nháy nhẹ rồi tắt. Thứ tự chưa đúng với lời nhắc: “ánh trăng / cửa mở / còi tàu / cắt toàn bộ”. Bạn có thể thử lại không giới hạn.',
+      : 'Đèn sân khấu nháy nhẹ rồi tắt. Thứ tự chưa khớp — hãy đối chiếu lại ghi chú bên lề tờ Chương trình diễn (Hàng ghế 4). Bạn có thể thử lại không giới hạn.',
   };
 }
 
@@ -244,7 +244,7 @@ export function validateTapeOrder(order) {
     ok,
     message: ok
       ? 'Bản ghi rõ dần: “Vân, mọi người ra hết chưa? … Có tiếng ở trong phòng cũ. … Bạch Liễu. Chuyến cuối. Có một ghế không có tên.”'
-      : 'Tiếng băng hơi rè nhưng bạn không mất băng. Hãy nghe mạch câu chuyện từ lúc gọi Vân đến chuyến tàu cuối.',
+      : 'Tiếng băng hơi rè nhưng bạn không mất băng. Hãy đối chiếu lại mạch diễn biến giữa các đoạn ghi âm rồi thử lại.',
   };
 }
 
@@ -267,7 +267,7 @@ export function validateTimeline(slots) {
     return {
       ok: false,
       wrongSlots,
-      message: 'Vé tàu chỉ chứng minh Phúc mua vé, không chứng minh hành khách đã lên tàu. Ở mốc “Sau 00:26”, hãy chọn “Chưa rõ”.',
+      message: 'Ở mốc “Sau 00:26”, hãy kiểm tra lại vật chứng liên quan: bản thân nó chứng minh được hành vi nào và còn thiếu bằng chứng gì?',
     };
   }
 
