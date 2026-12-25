@@ -1,10 +1,14 @@
 // Nối hội thoại & tương tác thật ở Sảnh từ js/data.js và js/state.js (không sửa 2 file gốc).
 import { CHARACTERS, DIALOGUES, EVIDENCE, EVIDENCE_BY_ID, INTRO_TEXT, SCENES } from '../data.js';
-import { NOTE_CERTAINTY_LABELS, addEvidence, addNote, addTestimony, getSceneLockHint } from '../state.js';
+import { NOTE_CERTAINTY_LABELS, addEvidence, addNote, addTestimony, canConfrontKhoa, getSceneLockHint, upsertNote } from '../state.js';
 import { isDoorUnlocked } from './doors.js';
 
 const KHOA_REMINDER = '“Khán phòng đã mở. Trước khi bạn vào trong, chiếc đồng hồ ở sảnh vừa kêu một tiếng.”';
 const KHOA_SUMMARY = 'Khoa thừa nhận đã gửi hồ sơ vì sợ đợt cải tạo tuần tới phá tường, báo có tiếng gõ và tiếng nói sau rèm.';
+const KHOA_WAITING = '“Tôi đã giao chìa khóa khu công cộng rồi. Bạn cứ tự kiểm tra quanh nhà hát.”';
+const KHOA_POST_CONFRONT = '“Tôi đã rút nguồn loa và nhận phần dàn dựng trong hồ sơ. Phần còn lại lúc 00:13 không phải do tôi tạo ra — bạn cứ tự đối chiếu bằng vật chứng.”';
+const KHOA_CONFRONT_SUMMARY = 'Thú nhận dàn dựng ba tiếng gõ và dãy đèn đầu để ép bên lưu trữ tới trước đợt cải tạo. Vẫn phải chịu trách nhiệm thao túng hiện trường; khẳng định không tạo tiếng vọng 00:13.';
+const KHOA_CONFRONT_NOTE = 'Khoa thú nhận dựng tiếng gõ và dãy đèn đầu (hồ sơ ghi nhận trách nhiệm, không mặc định đáng tin). Phần tiếng vọng 00:13 vẫn chưa được giải thích bằng thiết bị của Khoa.';
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -89,14 +93,7 @@ export function createFoyerInteractions({
     openModal(title, body);
   };
 
-  const openKhoaDialogue = () => {
-    const state = getState();
-    if (state.flags.talked_to_khoa) {
-      showKhoaBubble?.(KHOA_REMINDER, 5200);
-      return;
-    }
-
-    const lines = DIALOGUES.khoa_intro;
+  const playDialogueSteps = (title, lines, onDone) => {
     let index = 0;
 
     const renderStep = () => {
@@ -121,6 +118,21 @@ export function createFoyerInteractions({
           renderStep();
           return;
         }
+        onDone?.();
+      });
+      actions.appendChild(nextBtn);
+      body.appendChild(actions);
+
+      openModal(title, body);
+    };
+
+    renderStep();
+  };
+
+  const openKhoaDialogue = () => {
+    const state = getState();
+    if (!state.flags.talked_to_khoa) {
+      playDialogueSteps('Khoa — Sảnh', DIALOGUES.khoa_intro, () => {
         state.flags.talked_to_khoa = true;
         addTestimony(state, 'khoa_intro', CHARACTERS.khoa.name, KHOA_SUMMARY, false);
         addNote(state, 'note_khoa_intro', KHOA_SUMMARY, 'Lời khai đầu', 'testimony');
@@ -129,13 +141,47 @@ export function createFoyerInteractions({
         closeModal();
         showKhoaBubble?.(KHOA_REMINDER, 5600);
       });
-      actions.appendChild(nextBtn);
+      return;
+    }
+
+    if (canConfrontKhoa(state) && !state.flags.confronted_khoa) {
+      const body = el('div', 'foyer-evidence-card');
+      body.appendChild(el('p', 'foyer-meta', CHARACTERS.khoa.name));
+      body.appendChild(el('p', 'foyer-body-text', KHOA_WAITING));
+
+      const actions = el('div', 'foyer-modal-actions');
+      const confrontBtn = el('button', 'btn btn-accent', 'Đối chất Khoa');
+      confrontBtn.type = 'button';
+      confrontBtn.addEventListener('click', () => {
+        audio?.playUiClick?.();
+        playDialogueSteps('Đối chất Khoa — Sảnh', DIALOGUES.khoa_confront, () => {
+          state.flags.confronted_khoa = true;
+          const testimonyId = state.testimonies.some((t) => t.id === 'khoa_intro') ? 'khoa_intro' : 'test_khoa_1';
+          addTestimony(state, testimonyId, CHARACTERS.khoa.name, KHOA_CONFRONT_SUMMARY, true);
+          upsertNote(state, 'note_khoa_confess', KHOA_CONFRONT_NOTE, 'Lời khai', 'testimony');
+          onStateChange?.();
+          showToast?.('Khoa giao chìa khóa Kho hậu trường.');
+          closeModal();
+        });
+      });
+      const closeBtn = el('button', 'btn btn-primary', 'Đóng');
+      closeBtn.type = 'button';
+      closeBtn.addEventListener('click', () => {
+        audio?.playUiClick?.();
+        closeModal();
+      });
+      actions.append(confrontBtn, closeBtn);
       body.appendChild(actions);
-
       openModal('Khoa — Sảnh', body);
-    };
+      return;
+    }
 
-    renderStep();
+    if (state.flags.confronted_khoa) {
+      openInfoCard('Khoa — Sảnh', CHARACTERS.khoa.name, [KHOA_POST_CONFRONT]);
+      return;
+    }
+
+    showKhoaBubble?.(KHOA_REMINDER, 5200);
   };
 
   const handleInteract = (target) => {

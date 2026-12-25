@@ -259,9 +259,7 @@ export function createBackstageInteractions({
           return;
         }
         audio?.playUiClick?.();
-        showToast?.(
-          'Cửa Phòng điều khiển (door_bs_to_booth) đã mở khóa — phòng 3D Phòng điều khiển chưa dựng ở chặng này.'
-        );
+        navigateToRoom?.('booth', 'booth_from_backstage');
         return;
       }
 
