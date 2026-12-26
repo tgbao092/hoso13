@@ -812,7 +812,19 @@ button, input, select { font: inherit; color: inherit; }
   border-bottom: 1px solid var(--border);
 }
 .modal-header h2 { margin: 0; font-family: var(--font-ui-title); font-size: 1.2rem; font-weight: 700; color: var(--amber); }
-.modal-body { padding: 1.1rem; overflow-y: auto; }
+.modal-body {
+  padding: 1.1rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(181, 146, 91, 0.48) #10131b;
+}
+.modal-body::-webkit-scrollbar { width: 8px; }
+.modal-body::-webkit-scrollbar-track { background: #10131b; }
+.modal-body::-webkit-scrollbar-thumb {
+  background: rgba(181, 146, 91, 0.48);
+  border-radius: 999px;
+}
+.modal-body::-webkit-scrollbar-thumb:hover { background: rgba(232, 197, 137, 0.72); }
 
 /* Tabs & Cards */
 .tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 1rem; }
@@ -889,28 +901,34 @@ button, input, select { font: inherit; color: inherit; }
 .puzzle-feedback.ok { background: #142a22; border-left-color: var(--success); color: #d5f4e2; }
 .puzzle-feedback.err { background: #2d181a; border-left-color: var(--danger); color: #ffd9d9; }
 
-.cue-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.65rem; margin: 0.75rem 0; }
+.puzzle-intro { margin: 0 0 0.4rem; font-size: 0.9rem; line-height: 1.4; }
+.puzzle-prereq-note { margin: 0.35rem 0 0.45rem; padding: 0.42rem 0.7rem; font-size: 0.84rem; }
+
+.cue-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin: 0.48rem 0; }
 .cue-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.75rem 0.5rem;
+  gap: 0.22rem;
+  padding: 0.5rem 0.4rem;
   background: var(--bg-elevated);
   border: 1.5px solid var(--border);
   border-radius: 8px;
   cursor: pointer;
 }
-.cue-card svg { width: 46px; height: 46px; }
+.cue-card svg { width: 34px; height: 34px; }
+.cue-card strong { font-size: 0.86rem; }
+.cue-card small { font-size: 0.75rem; line-height: 1.25; }
 .cue-card:hover { border-color: var(--amber); }
 .cue-card.selected { border-color: var(--echo); background: #172b38; }
-.cue-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin: 0.85rem 0; }
+.cue-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.45rem; margin: 0.48rem 0; }
 .cue-slot {
   border: 1px dashed var(--amber-dim);
   border-radius: 8px;
-  padding: 0.55rem;
+  padding: 0.38rem 0.45rem;
   text-align: center;
-  min-height: 58px;
+  min-height: 46px;
+  font-size: 0.84rem;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -920,8 +938,10 @@ button, input, select { font: inherit; color: inherit; }
 
 .blueprint-viewport {
   position: relative;
-  width: 100%;
+  width: min(100%, 460px);
+  max-height: 258px;
   aspect-ratio: 16 / 9;
+  margin: 0.25rem auto 0;
   background: #0d1620;
   border: 1px solid var(--echo);
   border-radius: 8px;
@@ -933,8 +953,9 @@ button, input, select { font: inherit; color: inherit; }
 .blueprint-viewport.is-dragging { cursor: grabbing; border-color: var(--amber); }
 .bp-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .bp-overlay { will-change: transform; }
-.bp-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; margin-top: 0.8rem; }
-.bp-controls label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.88rem; }
+.bp-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; margin-top: 0.5rem; }
+.bp-controls label { display: block; font-size: 0.84rem; white-space: nowrap; }
+.bp-controls label input { display: block; width: 100%; margin-top: 0.22rem; }
 
 .waveform-box {
   display: grid;

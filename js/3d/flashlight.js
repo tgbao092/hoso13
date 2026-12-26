@@ -13,10 +13,10 @@ export function createFlashlight(scene, camera, options = {}) {
     scene
   );
   light.parent = camera;
-  light.intensity = 1.9;
+  light.intensity = 1.68;
   light.range = 14.5;
   light.diffuse = new Color3(1.0, 0.94, 0.82);
-  light.specular = new Color3(0.22, 0.2, 0.16);
+  light.specular = new Color3(0.14, 0.13, 0.1);
 
   let enabled = options.initialEnabled !== false;
   light.setEnabled(enabled);

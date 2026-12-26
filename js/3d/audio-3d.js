@@ -287,14 +287,18 @@ export function createAudio3D({ getSettings = () => ({}), onSubtitle = null } = 
   };
 
   // Tiếng vọng 00:13 không định hướng: đi thẳng vào master bus, KHÔNG qua PannerNode
-  const playEcho0013 = () => {
+  const playEcho0013 = (subtitle = null) => {
+    const subText =
+      typeof subtitle === 'string'
+        ? subtitle
+        : subtitle?.text || 'Âm vang lạnh lan đều khắp không gian, không xác định được hướng phát.';
     setCue(
       'echo',
-      'Tiếng vọng 00:13',
+      subtitle?.label || 'Tiếng vọng 00:13',
       null,
-      2400,
-      '[tiếng vọng 00:13 • lan tỏa]',
-      'Âm vang lạnh lan đều khắp Sảnh, không xác định được hướng phát.'
+      subtitle?.durationMs || 2400,
+      subtitle?.source || '[tiếng vọng 00:13 • lan tỏa]',
+      subText
     );
     if (!ctx || ctx.state !== 'running') return;
     const vol = getVoiceGain() * 0.3;

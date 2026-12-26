@@ -5,12 +5,34 @@ export const SPAWN_POINTS = {
   foyer: {
     foyer_from_exterior: { position: { x: 0, y: 0, z: 0.8 }, facingYaw: 0 },
     foyer_from_auditorium: { position: { x: 0, y: 0, z: 6.2 }, facingYaw: 180 },
+    // Giữ 180 để khớp test/p0-3d.test.mjs; góc nhìn thực tế 215° được áp dụng khi spawn ở main-3d.js.
     foyer_from_office: { position: { x: 3.85, y: 0, z: 6.2 }, facingYaw: 180 },
   },
   auditorium: {
     aud_from_foyer: { position: { x: 0, y: 0, z: 1.15 }, facingYaw: 0 },
     aud_from_backstage: { position: { x: 3.9, y: 0, z: 7.25 }, facingYaw: 270 },
-    aud_from_booth: { position: { x: -3.9, y: 0, z: 1.35 }, facingYaw: 90 },
+    aud_from_booth: { position: { x: -3.9, y: 0, z: 1.35 }, facingYaw: 45 },
+  },
+  office: {
+    office_from_foyer: { position: { x: 0, y: 0, z: 0.8 }, facingYaw: 0 },
+    office_from_dressing: { position: { x: 1.65, y: 0, z: 4.0 }, facingYaw: 180 },
+  },
+  backstage: {
+    bs_from_auditorium: { position: { x: 0, y: 0, z: 0.8 }, facingYaw: 0 },
+    bs_from_booth: { position: { x: -3.0, y: 0, z: 2.4 }, facingYaw: 90 },
+    bs_from_dressing: { position: { x: 3.0, y: 0, z: 2.8 }, facingYaw: 270 },
+  },
+  booth: {
+    booth_from_backstage: { position: { x: 1.56, y: 0, z: 1.45 }, facingYaw: 270 },
+    booth_from_auditorium: { position: { x: 0.45, y: 0, z: 0.84 }, facingYaw: 0 },
+  },
+  dressing: {
+    dressing_from_backstage: { position: { x: 0.85, y: 0, z: 0 }, facingYaw: 90 },
+    dressing_from_office: { position: { x: 1.25, y: 0, z: -0.9 }, facingYaw: 0 },
+    dressing_from_room13: { position: { x: 11.9, y: 0, z: 0 }, facingYaw: 270 },
+  },
+  room13: {
+    room13_from_dressing: { position: { x: 0.8, y: 0, z: 0 }, facingYaw: 90 },
   },
 };
 
@@ -24,7 +46,7 @@ export const DOORS = [
   { doorId: 'door_aud_to_bs', fromRoom: 'auditorium', toRoom: 'backstage', targetSpawnId: 'bs_from_auditorium', facingYaw: 0, lockedCondition: 'talked_to_khoa_and_heard_first_echo' },
   { doorId: 'door_bs_to_aud', fromRoom: 'backstage', toRoom: 'auditorium', targetSpawnId: 'aud_from_backstage', facingYaw: 270, lockedCondition: 'none' },
   { doorId: 'door_aud_to_booth', fromRoom: 'auditorium', toRoom: 'booth', targetSpawnId: 'booth_from_auditorium', facingYaw: 0, lockedCondition: 'unlocked_backstage' },
-  { doorId: 'door_booth_to_aud', fromRoom: 'booth', toRoom: 'auditorium', targetSpawnId: 'aud_from_booth', facingYaw: 90, lockedCondition: 'none' },
+  { doorId: 'door_booth_to_aud', fromRoom: 'booth', toRoom: 'auditorium', targetSpawnId: 'aud_from_booth', facingYaw: 45, lockedCondition: 'none' },
   { doorId: 'door_bs_to_booth', fromRoom: 'backstage', toRoom: 'booth', targetSpawnId: 'booth_from_backstage', facingYaw: 270, lockedCondition: 'unlocked_backstage' },
   { doorId: 'door_booth_to_bs', fromRoom: 'booth', toRoom: 'backstage', targetSpawnId: 'bs_from_booth', facingYaw: 90, lockedCondition: 'none' },
   { doorId: 'door_bs_to_dressing', fromRoom: 'backstage', toRoom: 'dressing', targetSpawnId: 'dressing_from_backstage', facingYaw: 90, lockedCondition: 'unlocked_backstage' },

@@ -524,7 +524,7 @@ function drawNoticeBoardTexture(texture) {
   ctx.strokeRect(-92, -107, 184, 214);
   ctx.fillStyle = INK_HEX;
   ctx.textAlign = 'center';
-  ctx.font = 'bold 17px Georgia, serif';
+  ctx.font = 'bold 17px "Segoe UI", Arial, sans-serif';
   ctx.fillText('TẠM NGỪNG', 0, -58);
   ctx.fillText('HOẠT ĐỘNG', 0, -36);
   ctx.lineWidth = 3;
@@ -532,7 +532,7 @@ function drawNoticeBoardTexture(texture) {
   ctx.moveTo(-66, -18);
   ctx.lineTo(66, -18);
   ctx.stroke();
-  ctx.font = 'bold 14px Georgia, serif';
+  ctx.font = 'bold 14px "Segoe UI", Arial, sans-serif';
   ctx.fillText('đêm 14 rạng sáng 15/11/2013', 0, 12, 168);
   ctx.fillText('00:13', 0, 38);
   ctx.fillText('Sự cố mất điện', 0, 68);
@@ -588,32 +588,32 @@ function drawNoticeBoardTexture(texture) {
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#6E1814';
-  ctx.font = 'bold 29px Georgia, serif';
-  ctx.fillText('THÔNG BÁO', 0, -98);
+  ctx.font = 'bold 26px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('THÔNG BÁO', 0, -104);
 
   ctx.fillStyle = INK_HEX;
-  ctx.font = 'bold 16px Georgia, serif';
-  ctx.fillText('CẢI TẠO NHÀ HÁT', 0, -64);
-  ctx.fillText('MÀN ĐEN', 0, -40);
+  ctx.font = 'bold 15px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('CẢI TẠO NHÀ HÁT', 0, -72);
+  ctx.fillText('MÀN ĐEN', 0, -50);
 
   ctx.strokeStyle = INK_HEX;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(-78, -20);
-  ctx.lineTo(78, -20);
+  ctx.moveTo(-78, -32);
+  ctx.lineTo(78, -32);
   ctx.stroke();
 
   ctx.fillStyle = INK_HEX;
-  ctx.font = 'bold 18px Georgia, serif';
-  ctx.fillText('Thời gian: Tuần tới', 0, 18);
+  ctx.font = 'bold 16px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('Thời gian: Tuần tới', 0, 4);
 
-  ctx.font = '15px Georgia, serif';
+  ctx.font = '14.5px "Segoe UI", Arial, sans-serif';
   ctx.fillStyle = INK_HEX;
-  ctx.fillText('Thị trấn Vọng Lâm', 0, 52);
-  ctx.fillText('11/2026', 0, 74);
-  ctx.fillText('Tháo dỡ & đập vách', 0, 106);
-  ctx.fillText('khu hậu trường.', 0, 128);
-  ctx.fillText('Bàn giao mặt bằng.', 0, 150);
+  ctx.fillText('Thị trấn Vọng Lâm', 0, 34);
+  ctx.fillText('11/2026', 0, 56);
+  ctx.fillText('Tháo dỡ & đập vách', 0, 84);
+  ctx.fillText('khu hậu trường.', 0, 104);
+  ctx.fillText('Bàn giao mặt bằng.', 0, 124);
 
   drawPin(-78, -141);
   drawPin(78, -141);
@@ -1427,6 +1427,7 @@ export function createFoyerRoom(scene, options = {}) {
 
   // --- 3. Cửa đơn Văn phòng door_foyer_to_office (hé nhẹ góc Đông-Bắc) ---
   let officeDoorHinge = null;
+  let officeDoor = null;
   {
     const id = 'door_foyer_to_office';
     const label = 'Cửa vào Văn phòng';
@@ -1436,12 +1437,18 @@ export function createFoyerRoom(scene, options = {}) {
     const matGap = makeMaterial(`${id}_gap`, [0.02, 0.02, 0.025], [0.008, 0.008, 0.01], [0, 0, 0]);
     const matLeaf = makeMaterial(`${id}_leaf`, [0.4, 0.275, 0.175], [0.025, 0.016, 0.01], [0.015, 0.012, 0.008]);
     const matBrass = makeMaterial(`${id}_brass`, [0.74, 0.58, 0.26], null, [0.18, 0.14, 0.08]);
+    const officeDoorMeshes = [];
+    const registerOfficeMesh = (mesh) => {
+      tagInteractable(mesh, id, label);
+      officeDoorMeshes.push(mesh);
+      return mesh;
+    };
 
-    tagInteractable(makeBox(`${id}_frame`, { x: cfg.width + 0.06, y: cfg.height + 0.06, z: 0.08 }, { x: cfg.x, y: (cfg.height + 0.06) / 2, z: cfg.z }, matFrame, { inkEdges: 0.7 }), id, label);
-    tagInteractable(makeBox(`${id}_trim_l`, { x: 0.07, y: cfg.height + 0.08, z: 0.05 }, { x: cfg.x - cfg.width / 2 - 0.035, y: (cfg.height + 0.08) / 2, z: cfg.z - 0.04 }, matOfficeTrim, { inkEdges: 0.7 }), id, label);
-    tagInteractable(makeBox(`${id}_trim_r`, { x: 0.07, y: cfg.height + 0.08, z: 0.05 }, { x: cfg.x + cfg.width / 2 + 0.035, y: (cfg.height + 0.08) / 2, z: cfg.z - 0.04 }, matOfficeTrim, { inkEdges: 0.7 }), id, label);
-    tagInteractable(makeBox(`${id}_trim_t`, { x: cfg.width + 0.18, y: 0.09, z: 0.06 }, { x: cfg.x, y: cfg.height + 0.045, z: cfg.z - 0.045 }, matOfficeTrim, { inkEdges: 0.7 }), id, label);
-    tagInteractable(makeBox(`${id}_gap`, { x: cfg.width - 0.06, y: cfg.height - 0.04, z: 0.01 }, { x: cfg.x, y: cfg.y - 0.02, z: 6.99 }, matGap), id, label);
+    registerOfficeMesh(makeBox(`${id}_frame`, { x: cfg.width + 0.06, y: cfg.height + 0.06, z: 0.08 }, { x: cfg.x, y: (cfg.height + 0.06) / 2, z: cfg.z }, matFrame, { inkEdges: 0.7 }));
+    registerOfficeMesh(makeBox(`${id}_trim_l`, { x: 0.07, y: cfg.height + 0.08, z: 0.05 }, { x: cfg.x - cfg.width / 2 - 0.035, y: (cfg.height + 0.08) / 2, z: cfg.z - 0.04 }, matOfficeTrim, { inkEdges: 0.7 }));
+    registerOfficeMesh(makeBox(`${id}_trim_r`, { x: 0.07, y: cfg.height + 0.08, z: 0.05 }, { x: cfg.x + cfg.width / 2 + 0.035, y: (cfg.height + 0.08) / 2, z: cfg.z - 0.04 }, matOfficeTrim, { inkEdges: 0.7 }));
+    registerOfficeMesh(makeBox(`${id}_trim_t`, { x: cfg.width + 0.18, y: 0.09, z: 0.06 }, { x: cfg.x, y: cfg.height + 0.045, z: cfg.z - 0.045 }, matOfficeTrim, { inkEdges: 0.7 }));
+    registerOfficeMesh(makeBox(`${id}_gap`, { x: cfg.width - 0.06, y: cfg.height - 0.04, z: 0.01 }, { x: cfg.x, y: cfg.y - 0.02, z: 6.99 }, matGap));
 
     const leafW = cfg.width - 0.06;
     const hingePivot = new TransformNode(`${id}_hinge`, scene);
@@ -1450,8 +1457,15 @@ export function createFoyerRoom(scene, options = {}) {
     hingePivot.rotation.y = cfg.ajarAngleRad;
     officeDoorHinge = hingePivot;
 
-    tagInteractable(makeBox(id, { x: leafW, y: cfg.height - 0.04, z: 0.04 }, { x: leafW / 2, y: 0, z: 0 }, matLeaf, { parent: hingePivot, inkEdges: 0.65 }), id, label);
-    tagInteractable(makeBox(`${id}_handle`, { x: 0.05, y: 0.05, z: 0.05 }, { x: leafW - 0.1, y: -0.05, z: -0.04 }, matBrass, { parent: hingePivot }), id, label);
+    registerOfficeMesh(makeBox(id, { x: leafW, y: cfg.height - 0.04, z: 0.04 }, { x: leafW / 2, y: 0, z: 0 }, matLeaf, { parent: hingePivot, inkEdges: 0.65 }));
+    registerOfficeMesh(makeBox(`${id}_handle`, { x: 0.05, y: 0.05, z: 0.05 }, { x: leafW - 0.1, y: -0.05, z: -0.04 }, matBrass, { parent: hingePivot }));
+    officeDoor = {
+      setPrompt: (promptText) => {
+        for (const mesh of officeDoorMeshes) {
+          mesh.metadata = { interactId: id, label, ...(promptText ? { promptText } : {}) };
+        }
+      },
+    };
     interactables.push({ id, label });
   }
 
@@ -1766,6 +1780,7 @@ export function createFoyerRoom(scene, options = {}) {
     setLampFactor,
     getLampFactor: () => lampFactor,
     auditoriumDoor,
+    officeDoor,
     officeDoorHinge,
     movableProp: {
       node: chairRoot,

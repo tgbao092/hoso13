@@ -330,8 +330,8 @@ export function createAuditoriumRoom(scene, options = {}) {
   };
 
   const plasterTex = loadTex('./3d/auditorium/aud_plaster_upper.webp', {
-    wrapU: Texture.MIRROR_ADDRESSMODE,
-    wrapV: Texture.MIRROR_ADDRESSMODE,
+    wrapU: Texture.WRAP_ADDRESSMODE,
+    wrapV: Texture.WRAP_ADDRESSMODE,
   });
   const wainscotTex = loadTex('./3d/auditorium/aud_wood_wainscot.webp', {
     wrapU: Texture.WRAP_ADDRESSMODE,
@@ -720,7 +720,7 @@ export function createAuditoriumRoom(scene, options = {}) {
       wrap: true,
       isPickable: true,
     });
-    const leftBot = makeBox('aud_curtain_left_bot', { x: 1.05, y: 2.05, z: 0.18 }, { x: -3.45, y: 1.88, z: 8.33 }, curtainMat, {
+    const leftBot = makeBox('aud_curtain_left_bot', { x: 1.05, y: 2.05, z: 0.14 }, { x: -3.45, y: 1.88, z: 8.35 }, curtainMat, {
       wrap: true,
       isPickable: true,
     });
