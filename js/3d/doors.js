@@ -30,6 +30,9 @@ export const SPAWN_POINTS = {
     dressing_from_office: { position: { x: 1.25, y: 0, z: -0.9 }, facingYaw: 0 },
     dressing_from_room13: { position: { x: 11.9, y: 0, z: 0 }, facingYaw: 270 },
   },
+  room13: {
+    room13_from_dressing: { position: { x: 0.8, y: 0, z: 0 }, facingYaw: 90 },
+  },
 };
 
 export const DOORS = [

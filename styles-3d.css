@@ -1422,3 +1422,32 @@ body.mode-3d .puzzle-modal-shell .bp-controls input[type="range"] {
     transition-duration: 80ms;
   }
 }
+
+/* Đồng hồ tiếng vọng 00:13 (Phòng 13) & modal kết thúc Tập 1 */
+body.mode-3d #hud-echo-timer {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+}
+
+body.mode-3d #hud-echo-timer.is-urgent {
+  background: #3a1418;
+  border-color: #d06565;
+  color: #ffe2e2;
+}
+
+.puzzle-modal-shell.is-ending {
+  width: min(94vw, 820px);
+}
+
+.ending-kicker-3d {
+  margin: 0 0 0.7rem;
+}
+
+body.mode-3d .puzzle-modal-shell .tape-clip-btn:focus-visible,
+body.mode-3d .puzzle-modal-shell .tl-card-btn:focus-visible,
+body.mode-3d .puzzle-modal-shell .tl-slot-btn:focus-visible,
+body.mode-3d .puzzle-modal-shell .choice-card:focus-visible {
+  outline: 2px solid #e8c27a;
+  outline-offset: 2px;
+}

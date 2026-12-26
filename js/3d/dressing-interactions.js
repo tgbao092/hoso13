@@ -4,9 +4,6 @@ import { addEvidence, addNote, getHiddenDoorMissingSteps } from '../state.js';
 import { isDoorUnlocked } from './doors.js';
 import { createEvidenceCardNode } from './foyer-interactions.js';
 
-const ROOM13_PENDING_TOAST =
-  'Cửa ẩn Phòng 13 (door_dressing_to_room13) đã mở — Phòng 13 3D chưa dựng ở chặng này (sẽ nối ở 3d-p7-room13).';
-
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -120,7 +117,6 @@ export function createDressingInteractions({
         }
       }
       onStateChange?.();
-      showToast?.(ROOM13_PENDING_TOAST);
       openInfoModal(
         'Lối vào Phòng 13 (00:13)',
         [
@@ -131,8 +127,8 @@ export function createDressingInteractions({
             label: 'Bước vào tiếng vọng 00:13',
             cls: 'btn-accent',
             onClick: () => {
-              closeModal?.({ resumeLock: true });
-              showToast?.(ROOM13_PENDING_TOAST);
+              closeModal?.({ resumeLock: false });
+              navigateToRoom?.('room13', 'room13_from_dressing');
             },
           },
         ]
@@ -141,7 +137,7 @@ export function createDressingInteractions({
     }
 
     audio?.playUiClick?.();
-    showToast?.(ROOM13_PENDING_TOAST);
+    navigateToRoom?.('room13', 'room13_from_dressing');
   };
 
   const handleInteract = (target) => {
