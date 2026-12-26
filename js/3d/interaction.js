@@ -2,7 +2,7 @@
 import '@babylonjs/core/Culling/ray';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 
-const HIGHLIGHT_BOOST = new Color3(0.22, 0.18, 0.11);
+const HIGHLIGHT_BOOST = new Color3(0.14, 0.11, 0.07);
 
 export function createInteractionSystem(scene, camera, options = {}) {
   const maxDistance = options.maxDistance ?? 3.0;
@@ -22,8 +22,9 @@ export function createInteractionSystem(scene, camera, options = {}) {
     const seen = new Set();
     for (const mesh of scene.meshes) {
       if (mesh.metadata?.interactId !== interactId) continue;
+      if (mesh.metadata?.skipEmissiveBoost) continue;
       const mat = mesh.material;
-      if (!mat || !mat.emissiveColor || seen.has(mat)) continue;
+      if (!mat || !mat.emissiveColor || mat.metadata?.skipEmissiveBoost || seen.has(mat)) continue;
       seen.add(mat);
       const original = mat.emissiveColor.clone();
       highlighted.push({ material: mat, originalEmissive: original });

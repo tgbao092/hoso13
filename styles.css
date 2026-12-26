@@ -954,7 +954,8 @@ button, input, select { font: inherit; color: inherit; }
 .bp-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .bp-overlay { will-change: transform; }
 .bp-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; margin-top: 0.5rem; }
-.bp-controls label { display: flex; flex-direction: column; gap: 0.18rem; font-size: 0.84rem; }
+.bp-controls label { display: block; font-size: 0.84rem; white-space: nowrap; }
+.bp-controls label input { display: block; width: 100%; margin-top: 0.22rem; }
 
 .waveform-box {
   display: grid;

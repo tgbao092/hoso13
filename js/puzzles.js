@@ -73,7 +73,7 @@ export function renderBlueprintPuzzle(body, ctx) {
   const off = state.blueprintOffset || { x: 48, y: -32 };
 
   body.innerHTML = `
-    <p class="puzzle-intro">Kéo trực tiếp <strong>Bản vẽ cũ (2009)</strong> trên khung (chuột hoặc chạm) hoặc dùng hai thanh trượt tinh chỉnh sao cho ba mốc <em>Lối vào chính</em>, <em>Góc sân khấu</em> và <em>Cầu thang</em> trùng khít.</p>
+    <p class="puzzle-intro">Kéo trực tiếp <strong>Bản vẽ cũ (2009)</strong> trên khung (chuột hoặc chạm) hoặc dùng hai thanh trượt tinh chỉnh sao cho ba mốc <em>Lối vào</em>, <em>Góc sân khấu</em> và <em>Cầu thang</em> trùng khít.</p>
     ${renderEvidenceChips(['ev_current_plan', 'ev_old_plan'], state.evidence)}
     ${state.evidence.includes('ev_current_plan') ? '' : '<p class="puzzle-feedback puzzle-prereq-note">Gợi ý: Bạn chưa nhặt <strong>Sơ đồ hiện tại</strong> (Quầy vé — Sảnh); vẫn có thể căn chỉnh bản đối chiếu tại đây.</p>'}
     <div id="bp-viewport" class="blueprint-viewport" aria-label="Vùng kéo căn chỉnh bản vẽ">

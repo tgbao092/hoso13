@@ -463,6 +463,7 @@ export function initFoyerApp(canvas) {
     crosshair?.classList.toggle('active', Boolean(target));
     if (!interactPrompt || !interactText) return;
     if (!target) {
+      interactText.textContent = '';
       interactPrompt.classList.add('hidden');
       return;
     }
@@ -527,14 +528,18 @@ export function initFoyerApp(canvas) {
       headBobEnabled: settings.headBobEnabled,
       reducedShake: settings.reducedShake,
     },
-    onLockChange: () => syncPauseState(),
+    onLockChange: () => {
+      pauseDismissed = false;
+      syncPauseState();
+    },
   });
 
   const isAnyModalOpen = () => modalOpen || puzzleModalOpen;
+  let pauseDismissed = false;
 
   const syncPauseState = () => {
     const anyModal = isAnyModalOpen();
-    const paused = inGame && !player.isLocked() && !anyModal && !isRoomTransitioning;
+    const paused = inGame && !player.isLocked() && !pauseDismissed && !anyModal && !isRoomTransitioning;
     gameScreen?.classList.toggle('is-paused', paused || anyModal);
     pauseOverlay?.classList.toggle('hidden', !paused);
     if (paused || anyModal) interaction.clearTarget();
@@ -1277,6 +1282,17 @@ export function initFoyerApp(canvas) {
     scene.clearColor = new Color4(0.051, 0.043, 0.039, 1);
   };
 
+  const syncRoomCollisionBounds = (...rooms) => {
+    for (const room of rooms) {
+      room?.root?.computeWorldMatrix(true);
+    }
+    for (const mesh of scene.meshes) {
+      if (!mesh || !mesh.checkCollisions) continue;
+      mesh.computeWorldMatrix(true);
+      mesh.refreshBoundingInfo(true);
+    }
+  };
+
   const loadRoom = (roomId, spawnId = null) => {
     if (roomId === 'room13') {
       unloadCurrentRoom();
@@ -1286,6 +1302,7 @@ export function initFoyerApp(canvas) {
         tapeSolved: Boolean(state.flags.solved_tape),
         reducedFlash: Boolean(settings.reducedFlash),
       });
+      syncRoomCollisionBounds(room13Room);
       const spawn = getSpawnPoint('room13', spawnId || 'room13_from_dressing');
       player.camera.applyGravity = true;
       player.spawnAt(spawn);
@@ -1310,6 +1327,7 @@ export function initFoyerApp(canvas) {
         canOpenHiddenDoor: isDoorUnlocked('door_dressing_to_room13', state),
         hiddenDoorOpened: Boolean(state.flags.opened_hidden_door || state.flags.entered_echo),
       });
+      syncRoomCollisionBounds(dressingRoom);
       const spawn = getSpawnPoint('dressing', spawnId || 'dressing_from_backstage');
       player.camera.applyGravity = true;
       player.spawnAt(spawn);
@@ -1331,6 +1349,7 @@ export function initFoyerApp(canvas) {
       boothRoom = createBoothRoom(scene, {
         lightSolved: Boolean(state.flags.solved_light_sequence),
       });
+      syncRoomCollisionBounds(boothRoom);
       const spawn = getSpawnPoint('booth', spawnId || 'booth_from_backstage');
       player.camera.applyGravity = true;
       player.spawnAt(spawn);
@@ -1354,6 +1373,7 @@ export function initFoyerApp(canvas) {
         boothUnlocked: isDoorUnlocked('door_bs_to_booth', state),
         dressingUnlocked: isDoorUnlocked('door_bs_to_dressing', state),
       });
+      syncRoomCollisionBounds(backstageRoom);
       const spawn = getSpawnPoint('backstage', spawnId || 'bs_from_auditorium');
       player.camera.applyGravity = true;
       player.spawnAt(spawn);
@@ -1373,6 +1393,7 @@ export function initFoyerApp(canvas) {
     if (roomId === 'office') {
       unloadCurrentRoom();
       officeRoom = createOfficeRoom(scene, { vanArrived: Boolean(state.flags.van_arrived) });
+      syncRoomCollisionBounds(officeRoom);
       const spawn = getSpawnPoint('office', spawnId || 'office_from_foyer');
       player.camera.applyGravity = true;
       player.spawnAt(spawn);
@@ -1407,15 +1428,15 @@ export function initFoyerApp(canvas) {
     });
     foyerEvents.reset();
 
-    if (resolvedRoom === 'auditorium') {
+    const resolvedSpawnId =
+      spawnId || (resolvedRoom === 'auditorium' ? 'aud_from_foyer' : 'foyer_from_exterior');
+    if (resolvedRoom === 'auditorium' && resolvedSpawnId === 'aud_from_foyer') {
       foyerRoom.auditoriumDoor?.setOpen(true, { immediate: true });
     }
+    syncRoomCollisionBounds(foyerRoom, auditoriumRoom);
     roomBlend = resolvedRoom === 'auditorium' ? 1 : 0;
 
-    const rawSpawn = getSpawnPoint(
-      resolvedRoom,
-      spawnId || (resolvedRoom === 'auditorium' ? 'aud_from_foyer' : 'foyer_from_exterior')
-    );
+    const rawSpawn = getSpawnPoint(resolvedRoom, resolvedSpawnId);
     const spawn =
       resolvedRoom === 'auditorium' && rawSpawn
         ? {
@@ -1426,7 +1447,9 @@ export function initFoyerApp(canvas) {
               z: rawSpawn.position.z + AUDITORIUM_OFFSET.z,
             },
           }
-        : rawSpawn;
+        : resolvedRoom === 'foyer' && resolvedSpawnId === 'foyer_from_office' && rawSpawn
+          ? { ...rawSpawn, facingYaw: 215 }
+          : rawSpawn;
     player.camera.applyGravity = true;
     player.spawnAt(spawn);
 
@@ -1952,6 +1975,7 @@ export function initFoyerApp(canvas) {
 
   const showScreen = (name) => {
     inGame = name === 'game';
+    pauseDismissed = false;
     enteringFoyer = false;
     titleScreen?.classList.remove('is-entering', 'is-entering-reduced');
     titleScreen?.classList.toggle('active', !inGame);
@@ -2120,6 +2144,21 @@ export function initFoyerApp(canvas) {
       if (modalOpen) {
         event.preventDefault();
         closeModal({ resumeLock: false });
+        return;
+      }
+      if (inGame && !isRoomTransitioning && !event.repeat && !dispatchCall.isActive() && !exteriorWalk.isActive()) {
+        const isPauseVisible = Boolean(pauseOverlay && !pauseOverlay.classList.contains('hidden'));
+        if (isPauseVisible) {
+          event.preventDefault();
+          pauseDismissed = true;
+          syncPauseState();
+          unlockAudio();
+          player.requestLock();
+        } else if (!player.isLocked()) {
+          event.preventDefault();
+          pauseDismissed = false;
+          syncPauseState();
+        }
       }
       return;
     }
@@ -2162,6 +2201,8 @@ export function initFoyerApp(canvas) {
   document.getElementById('btn-resume')?.addEventListener('click', () => {
     unlockAudio();
     audio.playUiClick();
+    pauseDismissed = true;
+    syncPauseState();
     player.requestLock();
   });
   document.getElementById('btn-menu')?.addEventListener('click', () => showScreen('title'));
@@ -2170,6 +2211,7 @@ export function initFoyerApp(canvas) {
     if (isRoomTransitioning) return;
     closeModal();
     closePuzzleModal();
+    pauseDismissed = false;
     player.exitLock();
     syncPauseState();
   });

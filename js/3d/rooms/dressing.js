@@ -34,7 +34,7 @@ export const DRESSING_CONFIG = {
   cubicleDoor: { width: 0.78, height: 2.06, frameWidth: 0.9, frameHeight: 2.14 },
   vanity: { x: 11.15, y: 0.0, z: -1.36, width: 1.75, height: 0.78, depth: 0.58 },
   costumeRack: { x: 1.15, y: 0.0, z: 1.42, width: 1.1, height: 1.78, depth: 0.42 },
-  blueprintWall: { x: 11.45, y: 1.56, z: 1.65, width: 1.28, height: 1.16 },
+  blueprintWall: { x: 11.45, y: 1.66, z: 1.65, width: 1.28, height: 1.12 },
   mirror: { x: 12.71, y: 1.11, z: 0.0, width: 1.06, height: 2.22, openOffsetZ: 1.12 },
   lights: {
     westLight: { x: 3.6, y: 2.86, z: 0.0 },
@@ -194,7 +194,8 @@ export function createDressingRoom(scene, options = {}) {
   const mirrorSeamGlowMat = makeMaterial('dr_mirror_seam_glow_mat', '#8ecae6', '#569bb8', [0, 0, 0]);
 
   const portalFrameMat = makeMaterial('dr_room13_frame_mat', '#14171d');
-  const portalVoidMat = makeMaterial('dr_room13_void_mat', '#060a10', '#0a1826', [0, 0, 0]);
+  const portalVoidMat = makeMaterial('dr_room13_void_mat', '#020408', '#040b14', [0, 0, 0]);
+  portalVoidMat.metadata = { skipEmissiveBoost: true };
 
   // --- Khối bao hành lang 12.80 × 3.40 × 3.10 m ---
   const { xMin, xMax, yMin, yMax, zMin, zMax, wallThickness: t } = DRESSING_CONFIG.bounds;

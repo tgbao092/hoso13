@@ -183,9 +183,9 @@ export function createBoothRoom(scene, options = {}) {
   const lampStemMat = makeMaterial('booth_lamp_stem_mat', '#292d34');
   // Proxy Khán phòng mờ/tối phía ngoài ô kính Bắc (emissive dịu, không thêm đèn)
   const proxyShellMat = makeMaterial('booth_proxy_shell_mat', '#09080a', '#070609', [0, 0, 0]);
-  const proxyFloorMat = makeMaterial('booth_proxy_floor_mat', '#141114', '#0f0c0e', [0, 0, 0]);
-  const proxyAisleMat = makeMaterial('booth_proxy_aisle_mat', '#35151a', '#2c1015', [0, 0, 0]);
-  const proxySeatMat = makeMaterial('booth_proxy_seat_mat', '#2b1318', '#220e13', [0, 0, 0]);
+  const proxyFloorMat = makeMaterial('booth_proxy_floor_mat', '#262020', '#1a1515', [0, 0, 0]);
+  const proxyAisleMat = makeMaterial('booth_proxy_aisle_mat', '#5c242b', '#441a20', [0, 0, 0]);
+  const proxySeatMat = makeMaterial('booth_proxy_seat_mat', '#4a2029', '#36161e', [0, 0, 0]);
   const proxyStageMat = makeMaterial('booth_proxy_stage_mat', '#1e1918', '#211a16', [0, 0, 0]);
   const proxyCurtainMat = makeMaterial('booth_proxy_curtain_mat', '#44171d', '#3a1319', [0, 0, 0]);
   const proxyLipMat = makeMaterial('booth_proxy_lip_mat', '#2a3642', '#2b3c4d', [0, 0, 0]);
@@ -274,8 +274,8 @@ export function createBoothRoom(scene, options = {}) {
   makeBox('booth_proxy_aisle', { x: 1.5, y: 0.02, z: 4.2 }, { x: 0, y: -1.64, z: 6.35 }, proxyAisleMat);
 
   for (const rz of [5.4, 6.4, 7.4]) {
-    makeBox(`booth_proxy_row_l_${Math.round(rz * 10)}`, { x: 2.3, y: 0.62, z: 0.42 }, { x: -2.05, y: -1.35, z: rz }, proxySeatMat);
-    makeBox(`booth_proxy_row_r_${Math.round(rz * 10)}`, { x: 2.3, y: 0.62, z: 0.42 }, { x: 2.05, y: -1.35, z: rz }, proxySeatMat);
+    makeBox(`booth_proxy_row_l_${Math.round(rz * 10)}`, { x: 2.3, y: 0.62, z: 0.42 }, { x: -2.05, y: -1.35, z: rz }, proxySeatMat, { inkEdges: 0.6 });
+    makeBox(`booth_proxy_row_r_${Math.round(rz * 10)}`, { x: 2.3, y: 0.62, z: 0.42 }, { x: 2.05, y: -1.35, z: rz }, proxySeatMat, { inkEdges: 0.6 });
   }
   makeBox('booth_proxy_stage', { x: 7.8, y: 0.72, z: 1.6 }, { x: 0, y: -1.31, z: 9.2 }, proxyStageMat);
   makeBox('booth_proxy_stage_lip', { x: 7.8, y: 0.08, z: 0.08 }, { x: 0, y: -0.95, z: 8.4 }, proxyLipMat);

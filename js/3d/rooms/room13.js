@@ -250,7 +250,7 @@ export function createRoom13(scene, options = {}) {
   const exitVoidMat = makeMaterial('r13_exit_void_mat', '#07121b', '#0d2638', [0, 0, 0]);
   const exitThresholdMat = makeMaterial('r13_exit_threshold_mat', '#8ecae6', '#3a7c99', [0, 0, 0]);
   const echoVeilMat = makeMaterial('r13_echo_veil_mat', '#8ecae6', '#397b99', [0, 0, 0], 0.22);
-  const echoSeamMat = makeMaterial('r13_echo_seam_mat', '#b8e3f5', '#5aa4c2', [0, 0, 0]);
+  const echoSeamMat = makeMaterial('r13_echo_seam_mat', '#9ed4ec', '#3e7f9c', [0, 0, 0], 0.48);
 
   // --- Khối bao phòng cụt 3.20 × 3.40 × 3.10 m (chỉ 1 cửa duy nhất ở vách Tây) ---
   const { xMin, xMax, yMin, yMax, zMin, zMax, wallThickness: t } = ROOM13_CONFIG.bounds;

@@ -524,7 +524,7 @@ function drawNoticeBoardTexture(texture) {
   ctx.strokeRect(-92, -107, 184, 214);
   ctx.fillStyle = INK_HEX;
   ctx.textAlign = 'center';
-  ctx.font = 'bold 17px Georgia, serif';
+  ctx.font = 'bold 17px "Segoe UI", Arial, sans-serif';
   ctx.fillText('TẠM NGỪNG', 0, -58);
   ctx.fillText('HOẠT ĐỘNG', 0, -36);
   ctx.lineWidth = 3;
@@ -532,7 +532,7 @@ function drawNoticeBoardTexture(texture) {
   ctx.moveTo(-66, -18);
   ctx.lineTo(66, -18);
   ctx.stroke();
-  ctx.font = 'bold 14px Georgia, serif';
+  ctx.font = 'bold 14px "Segoe UI", Arial, sans-serif';
   ctx.fillText('đêm 14 rạng sáng 15/11/2013', 0, 12, 168);
   ctx.fillText('00:13', 0, 38);
   ctx.fillText('Sự cố mất điện', 0, 68);
@@ -588,32 +588,32 @@ function drawNoticeBoardTexture(texture) {
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#6E1814';
-  ctx.font = 'bold 29px Georgia, serif';
-  ctx.fillText('THÔNG BÁO', 0, -98);
+  ctx.font = 'bold 26px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('THÔNG BÁO', 0, -104);
 
   ctx.fillStyle = INK_HEX;
-  ctx.font = 'bold 16px Georgia, serif';
-  ctx.fillText('CẢI TẠO NHÀ HÁT', 0, -64);
-  ctx.fillText('MÀN ĐEN', 0, -40);
+  ctx.font = 'bold 15px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('CẢI TẠO NHÀ HÁT', 0, -72);
+  ctx.fillText('MÀN ĐEN', 0, -50);
 
   ctx.strokeStyle = INK_HEX;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(-78, -20);
-  ctx.lineTo(78, -20);
+  ctx.moveTo(-78, -32);
+  ctx.lineTo(78, -32);
   ctx.stroke();
 
   ctx.fillStyle = INK_HEX;
-  ctx.font = 'bold 18px Georgia, serif';
-  ctx.fillText('Thời gian: Tuần tới', 0, 18);
+  ctx.font = 'bold 16px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('Thời gian: Tuần tới', 0, 4);
 
-  ctx.font = '15px Georgia, serif';
+  ctx.font = '14.5px "Segoe UI", Arial, sans-serif';
   ctx.fillStyle = INK_HEX;
-  ctx.fillText('Thị trấn Vọng Lâm', 0, 52);
-  ctx.fillText('11/2026', 0, 74);
-  ctx.fillText('Tháo dỡ & đập vách', 0, 106);
-  ctx.fillText('khu hậu trường.', 0, 128);
-  ctx.fillText('Bàn giao mặt bằng.', 0, 150);
+  ctx.fillText('Thị trấn Vọng Lâm', 0, 34);
+  ctx.fillText('11/2026', 0, 56);
+  ctx.fillText('Tháo dỡ & đập vách', 0, 84);
+  ctx.fillText('khu hậu trường.', 0, 104);
+  ctx.fillText('Bàn giao mặt bằng.', 0, 124);
 
   drawPin(-78, -141);
   drawPin(78, -141);

@@ -30,7 +30,7 @@ export const OFFICE_CONFIG = {
   },
   desk: { x: 0.0, y: 0.0, z: 2.95, width: 1.9, height: 0.78, depth: 0.86 },
   cabinet: { x: -2.42, y: 0.0, z: 2.7, width: 0.54, height: 1.44, depth: 1.65 },
-  deskLamp: { x: -0.68, y: 1.18, z: 3.12 },
+  deskLamp: { x: -0.78, y: 1.14, z: 3.18 },
   ceilingLight: { x: -0.45, y: 3.02, z: 2.35 },
   hoa: { x: 0.05, y: 0.0, z: 3.62 },
   van: { x: 1.88, y: 0.0, z: 2.55 },
@@ -115,8 +115,8 @@ export function createOfficeRoom(scene, options = {}) {
     new Vector3(OFFICE_CONFIG.deskLamp.x, OFFICE_CONFIG.deskLamp.y, OFFICE_CONFIG.deskLamp.z),
     scene
   );
-  deskLamp.intensity = 1.55;
-  deskLamp.range = 6.5;
+  deskLamp.intensity = 0.95;
+  deskLamp.range = 5.2;
   deskLamp.diffuse = Color3.FromHexString('#f5c97a');
   deskLamp.specular = Color3.FromHexString('#2e2416');
   deskLamp.parent = root;
@@ -127,7 +127,7 @@ export function createOfficeRoom(scene, options = {}) {
     new Vector3(OFFICE_CONFIG.ceilingLight.x, OFFICE_CONFIG.ceilingLight.y, OFFICE_CONFIG.ceilingLight.z),
     scene
   );
-  ceilingLight.intensity = 0.85;
+  ceilingLight.intensity = 0.62;
   ceilingLight.range = 8.5;
   ceilingLight.diffuse = Color3.FromHexString('#e0ae6e');
   ceilingLight.specular = Color3.FromHexString('#1f170f');
@@ -168,14 +168,17 @@ export function createOfficeRoom(scene, options = {}) {
   const phoneBodyMat = makeMaterial('office_phone_body_mat', '#1d1f24', null, [0.08, 0.08, 0.08]);
   const phoneDialMat = makeMaterial('office_phone_dial_mat', '#d8cfb8', '#1e1a12', [0, 0, 0]);
   const hoaCoatMat = makeMaterial('office_hoa_coat_mat', '#5e1f27', '#0e0507', [0, 0, 0]);
-  const hoaSkinMat = makeMaterial('office_hoa_skin_mat', '#8f725e', null, [0, 0, 0]);
-  const hoaHairMat = makeMaterial('office_hoa_hair_mat', '#8f8b88', null, [0, 0, 0]);
-  const hoaCollarMat = makeMaterial('office_hoa_collar_mat', '#c9b898', null, [0, 0, 0]);
+  const hoaSkinMat = makeMaterial('office_hoa_skin_mat', '#685040', null, [0, 0, 0]);
+  const hoaHairMat = makeMaterial('office_hoa_hair_mat', '#6d6966', null, [0, 0, 0]);
+  const hoaCollarMat = makeMaterial('office_hoa_collar_mat', '#82735d', null, [0, 0, 0]);
   const hoaGlassesMat = makeMaterial('office_hoa_glasses_mat', '#a88446', null, [0.18, 0.14, 0.08]);
   const vanCoatMat = makeMaterial('office_van_coat_mat', '#3a2f39', '#09070a', [0, 0, 0]);
-  const vanSkinMat = makeMaterial('office_van_skin_mat', '#9c7f6a', null, [0, 0, 0]);
+  const vanSkinMat = makeMaterial('office_van_skin_mat', '#725846', null, [0, 0, 0]);
   const vanHairMat = makeMaterial('office_van_hair_mat', '#1e1b20', null, [0, 0, 0]);
-  const vanCollarMat = makeMaterial('office_van_collar_mat', '#c9b898', null, [0, 0, 0]);
+  const vanCollarMat = makeMaterial('office_van_collar_mat', '#82735d', null, [0, 0, 0]);
+  for (const mat of [hoaSkinMat, hoaHairMat, hoaCollarMat, vanSkinMat, vanCollarMat]) {
+    mat.metadata = { skipEmissiveBoost: true };
+  }
 
   // --- Khối bao phòng 5.40 × 4.80 × 3.20 m ---
   const { xMin, xMax, yMin, yMax, zMin, zMax, wallThickness: t } = OFFICE_CONFIG.bounds;

@@ -273,13 +273,13 @@ export function createFoyerInteractions({
       }
 
       case 'door_foyer_to_ext':
-        audio?.playUiClick?.();
-        showToast?.(`Khu vực ${SCENES.exterior.name} chưa dựng ở Chặng 1.`);
+        audio?.playLockedDoor?.();
+        showToast?.('Bên ngoài là phố đêm Vọng Lâm. Hồ sơ Nhà Hát Màn Đen chưa thể khép lại khi chưa tìm ra sự thật bên trong.');
         return;
 
       case 'door_foyer_to_aud':
         audio?.playUiClick?.();
-        showToast?.(`Khu vực ${SCENES.auditorium.name} chưa dựng ở Chặng 1.`);
+        showToast?.('Cánh cửa đôi đỏ dẫn vào Khán phòng.');
         return;
 
       default:

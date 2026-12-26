@@ -97,6 +97,8 @@ export function createPlayerController(scene, canvas, options = {}) {
       spawnPoint.position.y + config.eyeHeight,
       spawnPoint.position.z
     );
+    camera.cameraDirection?.setAll(0);
+    camera._oldPosition?.copyFrom(camera.position);
     yaw = ((spawnPoint.facingYaw || 0) * Math.PI) / 180;
     pitch = 0;
     bobPhase = 0;
