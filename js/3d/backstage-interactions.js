@@ -270,9 +270,7 @@ export function createBackstageInteractions({
           return;
         }
         audio?.playUiClick?.();
-        showToast?.(
-          'Cửa Phòng hóa trang (door_bs_to_dressing) đã mở khóa — phòng 3D Phòng hóa trang chưa dựng ở chặng này.'
-        );
+        navigateToRoom?.('dressing', 'dressing_from_backstage');
         return;
       }
 

@@ -411,7 +411,7 @@ export function createOfficeInteractions({
           return;
         }
         audio?.playUiClick?.();
-        showToast?.('Lối Phòng hóa trang đã mở khóa — phòng 3D Phòng hóa trang sẽ dựng ở chặng sau.');
+        navigateToRoom?.('dressing', 'dressing_from_office');
         return;
       }
 

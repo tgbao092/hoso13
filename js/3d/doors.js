@@ -25,6 +25,11 @@ export const SPAWN_POINTS = {
     booth_from_backstage: { position: { x: 1.56, y: 0, z: 1.45 }, facingYaw: 270 },
     booth_from_auditorium: { position: { x: 0.45, y: 0, z: 0.84 }, facingYaw: 0 },
   },
+  dressing: {
+    dressing_from_backstage: { position: { x: 0.85, y: 0, z: 0 }, facingYaw: 90 },
+    dressing_from_office: { position: { x: 1.25, y: 0, z: -0.9 }, facingYaw: 0 },
+    dressing_from_room13: { position: { x: 11.9, y: 0, z: 0 }, facingYaw: 270 },
+  },
 };
 
 export const DOORS = [
