@@ -73,9 +73,9 @@ export function renderBlueprintPuzzle(body, ctx) {
   const off = state.blueprintOffset || { x: 48, y: -32 };
 
   body.innerHTML = `
-    <p>Kéo trực tiếp <strong>Bản vẽ cũ (2009)</strong> trên khung (chuột hoặc chạm) hoặc dùng hai thanh trượt tinh chỉnh sao cho ba mốc <em>Lối vào chính</em>, <em>Góc sân khấu</em> và <em>Cầu thang</em> trùng khít.</p>
+    <p class="puzzle-intro">Kéo trực tiếp <strong>Bản vẽ cũ (2009)</strong> trên khung (chuột hoặc chạm) hoặc dùng hai thanh trượt tinh chỉnh sao cho ba mốc <em>Lối vào chính</em>, <em>Góc sân khấu</em> và <em>Cầu thang</em> trùng khít.</p>
     ${renderEvidenceChips(['ev_current_plan', 'ev_old_plan'], state.evidence)}
-    ${state.evidence.includes('ev_current_plan') ? '' : '<p class="puzzle-feedback">Gợi ý: Bạn chưa nhặt <strong>Sơ đồ hiện tại</strong> (Quầy vé — Sảnh); vẫn có thể căn chỉnh bản đối chiếu tại đây.</p>'}
+    ${state.evidence.includes('ev_current_plan') ? '' : '<p class="puzzle-feedback puzzle-prereq-note">Gợi ý: Bạn chưa nhặt <strong>Sơ đồ hiện tại</strong> (Quầy vé — Sảnh); vẫn có thể căn chỉnh bản đối chiếu tại đây.</p>'}
     <div id="bp-viewport" class="blueprint-viewport" aria-label="Vùng kéo căn chỉnh bản vẽ">
       <svg viewBox="0 0 640 360" class="bp-layer" aria-label="Sơ đồ hiện tại">
         <rect x="60" y="70" width="416" height="220" fill="#172a3a" stroke="#8ecae6" stroke-width="2.5"/>
@@ -196,9 +196,9 @@ export function renderLightPuzzle(body, ctx) {
   let picked = [...(state.lightSequence || [])];
 
   body.innerHTML = `
-    <p>Chọn 4 thẻ tín hiệu cue theo đúng thứ tự lời nhắc sân khấu để mở khóa ngăn bàn kỹ thuật năm 2013.</p>
+    <p class="puzzle-intro">Chọn 4 thẻ tín hiệu cue theo đúng thứ tự lời nhắc sân khấu để mở khóa ngăn bàn kỹ thuật năm 2013.</p>
     ${renderEvidenceChips(['ev_program'], state.evidence)}
-    ${state.evidence.includes('ev_program') ? '' : '<p class="puzzle-feedback">Gợi ý: Bạn chưa thu thập <strong>Chương trình diễn</strong> (Hàng ghế 4 — Khán phòng) để đối chiếu thứ tự tín hiệu.</p>'}
+    ${state.evidence.includes('ev_program') ? '' : '<p class="puzzle-feedback puzzle-prereq-note">Gợi ý: Bạn chưa thu thập <strong>Chương trình diễn</strong> (Hàng ghế 4 — Khán phòng) để đối chiếu thứ tự tín hiệu.</p>'}
     <div id="light-cards" class="cue-grid"></div>
     <div id="light-slots" class="cue-slots"></div>
     <div class="row-actions">

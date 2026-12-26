@@ -391,9 +391,7 @@ export function createAuditoriumInteractions({
           return;
         }
         audio?.playUiClick?.();
-        showToast?.(
-          'Cửa Phòng điều khiển đã mở khóa — phòng 3D Phòng điều khiển chưa dựng ở Chặng 2.'
-        );
+        navigateToRoom?.('booth', 'booth_from_auditorium');
         return;
       }
 

@@ -35,7 +35,7 @@ export const DRESSING_CONFIG = {
   vanity: { x: 11.15, y: 0.0, z: -1.36, width: 1.75, height: 0.78, depth: 0.58 },
   costumeRack: { x: 1.15, y: 0.0, z: 1.42, width: 1.1, height: 1.78, depth: 0.42 },
   blueprintWall: { x: 11.45, y: 1.56, z: 1.65, width: 1.28, height: 1.16 },
-  mirror: { x: 12.71, y: 1.11, z: 0.0, width: 1.24, height: 2.22, openOffsetZ: 0.85 },
+  mirror: { x: 12.71, y: 1.11, z: 0.0, width: 1.06, height: 2.22, openOffsetZ: 1.12 },
   lights: {
     westLight: { x: 3.6, y: 2.86, z: 0.0 },
     eastLight: { x: 10.6, y: 2.86, z: 0.0 },
@@ -484,13 +484,26 @@ export function createDressingRoom(scene, options = {}) {
       room13PortalMeshes.push(mesh);
       return mesh;
     };
+    const jambW = 0.08;
+    const headerH = 0.08;
+    const frameH = cfg.height + headerH;
     addPortal(
-      makeBox(`${id}_frame`, { x: 0.06, y: cfg.height + 0.08, z: cfg.width + 0.16 }, { x: cfg.x - 0.01, y: cfg.y, z: cfg.z }, portalFrameMat, {
+      makeBox(`${id}_frame_s`, { x: 0.06, y: frameH, z: jambW }, { x: cfg.x - 0.01, y: frameH / 2, z: cfg.z - cfg.width / 2 - jambW / 2 }, portalFrameMat, {
         inkEdges: 0.78,
       })
     );
     addPortal(
-      makeBox(id, { x: 0.04, y: cfg.height, z: cfg.width }, { x: cfg.x + 0.01, y: cfg.y, z: cfg.z }, portalVoidMat)
+      makeBox(`${id}_frame_n`, { x: 0.06, y: frameH, z: jambW }, { x: cfg.x - 0.01, y: frameH / 2, z: cfg.z + cfg.width / 2 + jambW / 2 }, portalFrameMat, {
+        inkEdges: 0.78,
+      })
+    );
+    addPortal(
+      makeBox(`${id}_frame_t`, { x: 0.06, y: headerH, z: cfg.width }, { x: cfg.x - 0.01, y: cfg.height + headerH / 2, z: cfg.z }, portalFrameMat, {
+        inkEdges: 0.78,
+      })
+    );
+    addPortal(
+      makeBox(id, { x: 0.04, y: cfg.height, z: cfg.width }, { x: cfg.x + 0.005, y: cfg.y, z: cfg.z }, portalVoidMat)
     );
     interactables.push({ id, label });
   }
@@ -541,13 +554,12 @@ export function createDressingRoom(scene, options = {}) {
       addMirror(crack);
     });
 
-    // Khe sáng lạnh chạy dọc cạnh tủ gương khi đã giải câu đố bản vẽ hoặc đã mở cửa
+    // Khe sáng lạnh chạy dọc cạnh tủ gương khi đã giải câu đố bản vẽ (tách khỏi mirrorPanelRoot, ẩn khi đã mở)
     mirrorSeamGlow = makeBox(
       `${id}_seam_glow`,
       { x: 0.018, y: mc.height - 0.1, z: 0.035 },
       { x: mc.x - 0.015, y: mc.y, z: mc.z - mc.width / 2 - 0.01 },
-      mirrorSeamGlowMat,
-      { parent: mirrorPanelRoot }
+      mirrorSeamGlowMat
     );
     addMirror(mirrorSeamGlow);
     interactables.push({ id, label });
@@ -607,7 +619,7 @@ export function createDressingRoom(scene, options = {}) {
       mesh.setEnabled(opened);
     }
     if (mirrorSeamGlow) {
-      mirrorSeamGlow.setEnabled(Boolean(blueprintSolved || opened));
+      mirrorSeamGlow.setEnabled(Boolean(blueprintSolved && !opened));
     }
 
     const mirrorPrompt = opened

@@ -22,6 +22,7 @@ function el(tag, className, text) {
 export function createOfficeInteractions({
   getState,
   getActiveRoom,
+  getPlayerPosition,
   onStateChange,
   audio,
   showToast,
@@ -259,7 +260,7 @@ export function createOfficeInteractions({
           );
           if (hasSchedule) {
             state.flags.van_arrived = true;
-            getActiveRoom?.()?.setVanArrived?.(true);
+            getActiveRoom?.()?.setVanArrived?.(true, { playerPosition: getPlayerPosition?.() });
             showToast?.('Sau khi nghe nhắc lịch tập, bà Vân đồng ý đến nhà hát.');
           }
           onStateChange?.();
@@ -276,7 +277,7 @@ export function createOfficeInteractions({
     if (hasSchedule && !state.flags.van_arrived) {
       if (viaPhone) playPhoneRing();
       state.flags.van_arrived = true;
-      getActiveRoom?.()?.setVanArrived?.(true);
+      getActiveRoom?.()?.setVanArrived?.(true, { playerPosition: getPlayerPosition?.() });
       showToast?.('Bạn gọi lại bằng lịch tập lúc 00:10 — bà Vân đã tới văn phòng.');
       onStateChange?.();
     }

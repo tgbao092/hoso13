@@ -21,6 +21,8 @@ export const PLAYER_DEFAULTS = {
   reducedShake: false,
 };
 
+const HEAD_CLEARANCE = 0.11; // > camera.minZ (0.08m); đỉnh = 1.65 + 0.11 = 1.76m < khung cửa 2.10m
+
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
 export function createPlayerController(scene, canvas, options = {}) {
@@ -47,8 +49,17 @@ export function createPlayerController(scene, canvas, options = {}) {
   camera.fovMode = Camera.FOVMODE_VERTICAL_FIXED;
   camera.fov = (config.fov * Math.PI) / 180;
   camera.inertia = 0;
-  camera.ellipsoid = new Vector3(config.ellipsoidRadius, config.eyeHeight / 2, config.ellipsoidRadius);
-  camera.ellipsoidOffset = Vector3.Zero();
+  camera.ellipsoid = new Vector3();
+  camera.ellipsoidOffset = new Vector3();
+  const syncCameraEllipsoid = () => {
+    const ellY = (config.eyeHeight + HEAD_CLEARANCE) / 2;
+    camera.ellipsoid.set(config.ellipsoidRadius, ellY, config.ellipsoidRadius);
+    // FreeCamera._collideWithWorld đặt tâm ellipsoid tại cam.y - ellipsoid.y + ellipsoidOffset.y
+    // => đáy = cam.y - 2*ellipsoid.y + ellipsoidOffset.y = 0 khi offset.y = 2*ellipsoid.y - eyeHeight (+0.11m),
+    // đỉnh = cam.y + offset.y = 1.76m < khung cửa 2.10m.
+    camera.ellipsoidOffset.set(0, 2 * ellY - config.eyeHeight, 0);
+  };
+  syncCameraEllipsoid();
   camera.checkCollisions = true;
   camera.applyGravity = true;
   camera.needMoveForGravity = true;
@@ -99,8 +110,8 @@ export function createPlayerController(scene, canvas, options = {}) {
     if (patch.fov !== undefined) {
       camera.fov = (config.fov * Math.PI) / 180;
     }
-    if (patch.ellipsoidRadius !== undefined) {
-      camera.ellipsoid.set(config.ellipsoidRadius, config.eyeHeight / 2, config.ellipsoidRadius);
+    if (patch.ellipsoidRadius !== undefined || patch.eyeHeight !== undefined) {
+      syncCameraEllipsoid();
     }
     if (patch.headBobEnabled === false) {
       bobOffset = 0;

@@ -52,10 +52,73 @@ export function createRoom13(scene, options = {}) {
   const prevFogColor = scene.fogColor ? scene.fogColor.clone() : null;
   const prevClearColor = scene.clearColor ? scene.clearColor.clone() : null;
 
-  scene.fogMode = Scene.FOGMODE_EXP2;
-  scene.fogDensity = 0.04;
-  scene.fogColor = ROOM13_FOG.clone();
-  scene.clearColor = ROOM13_CLEAR.clone();
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    scene.fogMode = prevFogMode;
+    scene.fogDensity = prevFogDensity;
+    if (prevFogColor) scene.fogColor = prevFogColor;
+    if (prevClearColor) scene.clearColor = prevClearColor;
+    for (const m of meshes) {
+      m.disableEdgesRendering?.();
+      m.dispose(false, false);
+    }
+    for (const node of childNodes) node.dispose();
+    for (const mat of materials) mat.dispose();
+    for (const light of lights) light.dispose();
+    root.dispose();
+  };
+
+  let normalExitRoot = null;
+  let echoSeamRoot = null;
+  let phucSilhouetteRoot = null;
+  let deskLight = null;
+  let portalLight = null;
+  let ambient = null;
+  const tapeMeshes = [];
+
+  const setBeat = (beat = 1, { reducedFlash = false } = {}) => {
+    const b = Math.min(3, Math.max(1, Number(beat) || 1));
+    normalExitRoot?.setEnabled(b < 3);
+    echoSeamRoot?.setEnabled(b >= 3);
+    phucSilhouetteRoot?.setEnabled(b === 2);
+
+    if (!deskLight || !portalLight) return;
+    if (b === 1) {
+      deskLight.intensity = 1.35;
+      portalLight.intensity = 0.85;
+      portalLight.position.set(0.55, 2.15, 0);
+      scene.fogDensity = 0.04;
+    } else if (b === 2) {
+      deskLight.intensity = reducedFlash ? 1.4 : 1.65;
+      portalLight.intensity = 0.95;
+      portalLight.position.set(2.6, 1.85, 0);
+      scene.fogDensity = 0.046;
+    } else {
+      deskLight.intensity = 0.95;
+      portalLight.intensity = 0.45;
+      portalLight.position.set(0.35, 1.35, 0);
+      scene.fogDensity = 0.056;
+    }
+  };
+
+  const syncState = ({ beat = 1, tapeFound = false, tapeSolved = false, reducedFlash = false } = {}) => {
+    setBeat(beat, { reducedFlash });
+    const tapePrompt = tapeSolved
+      ? 'Nghe lại băng của Phúc'
+      : tapeFound
+        ? 'Lắp cuộn băng của Phúc vào máy phát'
+        : 'Nhặt cuộn băng của Phúc';
+    for (const mesh of tapeMeshes) {
+      if (mesh.metadata) mesh.metadata.promptText = tapePrompt;
+    }
+  };
+
+  try {
+    scene.fogMode = Scene.FOGMODE_EXP2;
+    scene.fogDensity = 0.04;
+    scene.fogColor = ROOM13_FOG.clone();
+    scene.clearColor = ROOM13_CLEAR.clone();
 
   const track = (mesh, parent = root) => {
     mesh.parent = parent;
@@ -112,13 +175,13 @@ export function createRoom13(scene, options = {}) {
   };
 
   // Đúng 3 đèn phòng (+ player_flashlight = 4 đèn toàn scene, giữ <= 4).
-  const ambient = new HemisphericLight('room13_ambient', new Vector3(0.05, 1, -0.08), scene);
+  ambient = new HemisphericLight('room13_ambient', new Vector3(0.05, 1, -0.08), scene);
   ambient.intensity = 0.3;
   ambient.diffuse = Color3.FromHexString('#2c4e64');
   ambient.groundColor = Color3.FromHexString('#08131d');
   lights.push(ambient);
 
-  const deskLight = new PointLight(
+  deskLight = new PointLight(
     'room13_desk_light',
     new Vector3(
       ROOM13_CONFIG.lights.deskLight.x,
@@ -134,7 +197,7 @@ export function createRoom13(scene, options = {}) {
   deskLight.parent = root;
   lights.push(deskLight);
 
-  const portalLight = new PointLight(
+  portalLight = new PointLight(
     'room13_portal_light',
     new Vector3(
       ROOM13_CONFIG.lights.portalLight.x,
@@ -285,7 +348,7 @@ export function createRoom13(scene, options = {}) {
     crack.rotation.x = cr.rotX;
   });
 
-  const phucSilhouetteRoot = new TransformNode('r13_phuc_silhouette_root', scene);
+  phucSilhouetteRoot = new TransformNode('r13_phuc_silhouette_root', scene);
   phucSilhouetteRoot.parent = root;
   childNodes.push(phucSilhouetteRoot);
   {
@@ -300,13 +363,13 @@ export function createRoom13(scene, options = {}) {
       parent: phucSilhouetteRoot,
     });
     const head = CreateCylinder('r13_phuc_head', { diameter: 0.22, height: 0.26, tessellation: 12 }, scene);
+    track(head, phucSilhouetteRoot);
     head.rotation.z = Math.PI / 2;
-    head.scale.set(1.0, 0.1, 0.88);
+    head.scaling.set(1.0, 0.1, 0.88);
     head.position.set(sx, mc.y + 0.24, mc.z);
     head.material = silhouetteMat;
     head.checkCollisions = false;
     head.isPickable = false;
-    track(head, phucSilhouetteRoot);
   }
   phucSilhouetteRoot.setEnabled(false);
 
@@ -380,7 +443,6 @@ export function createRoom13(scene, options = {}) {
   }
 
   // --- Hotspot 2: r13_tape (Cuộn băng của Phúc — ev_phuc_tape) ---
-  const tapeMeshes = [];
   {
     const id = 'r13_tape';
     const label = 'Cuộn băng của Phúc';
@@ -415,9 +477,9 @@ export function createRoom13(scene, options = {}) {
     const id = 'r13_ticket';
     const label = 'Vé tàu dưới bàn';
     const promptText = 'Nhặt vé tàu dưới gầm bàn';
-    const kx = 2.34;
+    const kx = 2.15;
     const ky = 0.015;
-    const kz = -0.22;
+    const kz = 0.04;
 
     const card = makeBox(id, { x: 0.22, y: 0.02, z: 0.12 }, { x: kx, y: ky, z: kz }, ticketPaperMat, { inkEdges: 0.55 });
     card.rotation.y = 0.28;
@@ -461,10 +523,10 @@ export function createRoom13(scene, options = {}) {
   }
 
   // --- Hotspot 5: door_room13_to_dressing (Lối ra vách Tây; Nhịp 3 ẩn cửa, giữ khe tiếng vọng) ---
-  const normalExitRoot = new TransformNode('r13_normal_exit_root', scene);
+  normalExitRoot = new TransformNode('r13_normal_exit_root', scene);
   normalExitRoot.parent = root;
   childNodes.push(normalExitRoot);
-  const echoSeamRoot = new TransformNode('r13_echo_seam_root', scene);
+  echoSeamRoot = new TransformNode('r13_echo_seam_root', scene);
   echoSeamRoot.parent = root;
   childNodes.push(echoSeamRoot);
   {
@@ -522,59 +584,11 @@ export function createRoom13(scene, options = {}) {
     interactables.push({ id, label });
   }
 
-  const setBeat = (beat = 1, { reducedFlash = false } = {}) => {
-    const b = Math.min(3, Math.max(1, Number(beat) || 1));
-    normalExitRoot.setEnabled(b < 3);
-    echoSeamRoot.setEnabled(b >= 3);
-    phucSilhouetteRoot.setEnabled(b === 2);
-
-    if (b === 1) {
-      deskLight.intensity = 1.35;
-      portalLight.intensity = 0.85;
-      portalLight.position.set(0.55, 2.15, 0);
-      scene.fogDensity = 0.04;
-    } else if (b === 2) {
-      deskLight.intensity = reducedFlash ? 1.4 : 1.65;
-      portalLight.intensity = 0.95;
-      portalLight.position.set(2.6, 1.85, 0);
-      scene.fogDensity = 0.046;
-    } else {
-      deskLight.intensity = 0.95;
-      portalLight.intensity = 0.45;
-      portalLight.position.set(0.35, 1.35, 0);
-      scene.fogDensity = 0.056;
-    }
-  };
-
-  const syncState = ({ beat = 1, tapeFound = false, tapeSolved = false, reducedFlash = false } = {}) => {
-    setBeat(beat, { reducedFlash });
-    const tapePrompt = tapeSolved
-      ? 'Nghe lại băng của Phúc'
-      : tapeFound
-        ? 'Lắp cuộn băng của Phúc vào máy phát'
-        : 'Nhặt cuộn băng của Phúc';
-    for (const mesh of tapeMeshes) {
-      if (mesh.metadata) mesh.metadata.promptText = tapePrompt;
-    }
-  };
-  syncState(options);
-
-  const dispose = () => {
-    if (disposed) return;
-    disposed = true;
-    scene.fogMode = prevFogMode;
-    scene.fogDensity = prevFogDensity;
-    if (prevFogColor) scene.fogColor = prevFogColor;
-    if (prevClearColor) scene.clearColor = prevClearColor;
-    for (const m of meshes) {
-      m.disableEdgesRendering?.();
-      m.dispose(false, false);
-    }
-    for (const node of childNodes) node.dispose();
-    for (const mat of materials) mat.dispose();
-    for (const light of lights) light.dispose();
-    root.dispose();
-  };
+    syncState(options);
+  } catch (err) {
+    dispose();
+    throw err;
+  }
 
   return {
     id: 'room13',

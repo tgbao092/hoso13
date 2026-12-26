@@ -62,7 +62,8 @@ export async function loadStyledGlb(scene, url, options = {}) {
   root.rotationQuaternion = null;
 
   // Bọc __root__ dưới TransformNode dùng Euler (.rotation.y), giữ nguyên quaternion & scaling handedness của glTF
-  for (const node of container.rootNodes) {
+  const attachedRootNodes = [...container.rootNodes];
+  for (const node of attachedRootNodes) {
     node.parent = root;
   }
 
@@ -90,6 +91,11 @@ export async function loadStyledGlb(scene, url, options = {}) {
     disposed = true;
     for (const group of container.animationGroups) {
       group.stop();
+    }
+    for (const node of new Set([...attachedRootNodes, ...container.rootNodes])) {
+      if (node && !node.isDisposed?.()) {
+        node.parent = null;
+      }
     }
     container.removeAllFromScene();
     container.dispose();

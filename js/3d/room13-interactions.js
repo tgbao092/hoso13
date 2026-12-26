@@ -23,11 +23,23 @@ export function createRoom13Interactions({
   openCassetteModal,
   navigateToRoom,
   updateEchoHud,
+  isEchoPaused,
+  isRoomTransitioning,
 }) {
   let echoInterval = null;
   let leaving = false;
   const localTimers = new Set();
   const activeAudioNodes = new Set();
+
+  const isPausedOrModalOpen = () => {
+    if (typeof isEchoPaused === 'function') return Boolean(isEchoPaused());
+    if (typeof document === 'undefined') return false;
+    for (const id of ['pause-overlay', 'modal-backdrop', 'puzzle-modal-backdrop']) {
+      const node = document.getElementById(id);
+      if (node && !node.classList.contains('hidden')) return true;
+    }
+    return false;
+  };
 
   const triggerFlash = () => {
     if (getSettings?.()?.reducedFlash) return;
@@ -214,16 +226,17 @@ export function createRoom13Interactions({
   };
 
   const leaveRoom13 = (message, { closeModals = false } = {}) => {
-    if (leaving) return;
-    leaving = true;
+    if (leaving || isRoomTransitioning?.()) return false;
     if (closeModals) {
       closeModal?.({ resumeLock: false });
       closePuzzleModal?.({ resumeLock: false });
     }
+    const started = navigateToRoom?.('dressing', 'dressing_from_room13');
+    if (started === false) return false;
+    leaving = true;
     stopEchoSequence({ keepMuted: false });
-    onStateChange?.();
-    navigateToRoom?.('dressing', 'dressing_from_room13');
     showToast?.(message);
+    return true;
   };
 
   const startEchoSequence = () => {
@@ -263,6 +276,9 @@ export function createRoom13Interactions({
       }
       // Giữ âm nền tắt xuyên suốt Phòng 13 dù timer playEcho0013 trước đó hết hạn.
       audio?.muteAmbientForEcho?.(true);
+      if (isRoomTransitioning?.() || isPausedOrModalOpen()) {
+        return;
+      }
       cur.echoTimerSec = Math.max(0, cur.echoTimerSec - 1);
       const nextBeat = cur.echoTimerSec > 30 ? 1 : cur.echoTimerSec > 15 ? 2 : 3;
       if (nextBeat !== cur.echoBeat) {

@@ -1058,7 +1058,7 @@ body.mode-3d #subtitle-bar.is-echo .subtitle-source {
 }
 
 body.mode-3d #toast {
-  z-index: 40;
+  z-index: 50;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1111,6 +1111,8 @@ body.mode-3d .modal-body {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(181, 146, 91, 0.48) #10131b;
 }
 
 /* Hộp thoại nhân vật 3D neo sát đáy, không che Khoa */
@@ -1266,11 +1268,34 @@ body.mode-3d #game-screen.is-dialogue-open #subtitle-bar {
 
 /* Modal Câu đố 3 (renderSoundComparePuzzle) & thẻ chương trình diễn 2013 */
 .puzzle-modal-backdrop {
-  z-index: 36;
+  z-index: 42;
 }
 
 .puzzle-modal-shell {
   width: min(94vw, 720px);
+}
+
+body.mode-3d .puzzle-modal-shell .modal-header {
+  padding: 0.62rem 1rem;
+}
+
+body.mode-3d .puzzle-modal-shell .modal-body {
+  padding: 0.72rem 1rem;
+}
+
+body.mode-3d .puzzle-modal-shell .row-actions {
+  margin-top: 0.5rem;
+}
+
+body.mode-3d .puzzle-modal-shell .row-actions .btn {
+  min-height: 38px;
+  padding: 0.42rem 0.9rem;
+}
+
+body.mode-3d .puzzle-modal-shell .puzzle-feedback {
+  margin-top: 0.48rem;
+  padding: 0.48rem 0.72rem;
+  font-size: 0.86rem;
 }
 
 body.mode-3d .puzzle-modal-shell .waveform-box {
@@ -1325,7 +1350,7 @@ body.mode-3d .puzzle-modal-shell .note-item.revised {
 }
 
 body.mode-3d .puzzle-modal-shell .hint-inline {
-  margin-top: 0.9rem;
+  margin-top: 0.5rem;
 }
 
 body.mode-3d .puzzle-modal-shell .hint-level-box {
@@ -1398,7 +1423,7 @@ body.mode-3d .puzzle-modal-shell .hint-level-box {
 .room-fade-curtain {
   position: fixed;
   inset: 0;
-  z-index: 38;
+  z-index: 32;
   background: #060506;
   opacity: 0;
   pointer-events: none;

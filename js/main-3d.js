@@ -534,7 +534,7 @@ export function initFoyerApp(canvas) {
 
   const syncPauseState = () => {
     const anyModal = isAnyModalOpen();
-    const paused = inGame && !player.isLocked() && !anyModal;
+    const paused = inGame && !player.isLocked() && !anyModal && !isRoomTransitioning;
     gameScreen?.classList.toggle('is-paused', paused || anyModal);
     pauseOverlay?.classList.toggle('hidden', !paused);
     if (paused || anyModal) interaction.clearTarget();
@@ -545,6 +545,7 @@ export function initFoyerApp(canvas) {
   };
 
   const openModal = (title, contentNode) => {
+    if (isRoomTransitioning) return;
     const isDialogue = Boolean(contentNode?.classList?.contains('foyer-dialogue'));
     modalOpen = true;
     dialogueModalOpen = isDialogue;
@@ -706,6 +707,7 @@ export function initFoyerApp(canvas) {
   let room13Interactions = null;
 
   function openBlueprintModal() {
+    if (isRoomTransitioning) return;
     if (modalOpen) closeModal({ resumeLock: false });
     puzzleModalOpen = true;
     if (puzzleModalTitle) {
@@ -750,6 +752,7 @@ export function initFoyerApp(canvas) {
   }
 
   function openLightPuzzleModal() {
+    if (isRoomTransitioning) return;
     if (modalOpen) closeModal({ resumeLock: false });
     puzzleModalOpen = true;
     if (puzzleModalTitle) {
@@ -802,6 +805,7 @@ export function initFoyerApp(canvas) {
   }
 
   function openSoundCompareModal() {
+    if (isRoomTransitioning) return;
     if (modalOpen) closeModal({ resumeLock: false });
     puzzleModalOpen = true;
     if (puzzleModalTitle) {
@@ -827,6 +831,7 @@ export function initFoyerApp(canvas) {
   }
 
   function openCassetteModal() {
+    if (isRoomTransitioning) return;
     if (modalOpen) closeModal({ resumeLock: false });
     puzzleModalShell?.classList.remove('is-ending');
     puzzleModalOpen = true;
@@ -908,6 +913,7 @@ export function initFoyerApp(canvas) {
   }
 
   function openTimelineModal() {
+    if (isRoomTransitioning) return;
     if (modalOpen) closeModal({ resumeLock: false });
     puzzleModalShell?.classList.remove('is-ending');
     puzzleModalOpen = true;
@@ -972,6 +978,7 @@ export function initFoyerApp(canvas) {
   }
 
   function openDeductionModal() {
+    if (isRoomTransitioning) return;
     if (!canOpenDeductionBoard(state)) {
       const missing = getDeductionBoardMissingSteps(state);
       showToast(
@@ -1038,6 +1045,7 @@ export function initFoyerApp(canvas) {
   }
 
   function openEndingModal() {
+    if (isRoomTransitioning) return;
     if (modalOpen) closeModal({ resumeLock: false });
     puzzleModalOpen = true;
     puzzleModalShell?.classList.add('is-ending');
@@ -1279,6 +1287,7 @@ export function initFoyerApp(canvas) {
         reducedFlash: Boolean(settings.reducedFlash),
       });
       const spawn = getSpawnPoint('room13', spawnId || 'room13_from_dressing');
+      player.camera.applyGravity = true;
       player.spawnAt(spawn);
       activeRoomId = 'room13';
       activeRoom = room13Room;
@@ -1302,6 +1311,7 @@ export function initFoyerApp(canvas) {
         hiddenDoorOpened: Boolean(state.flags.opened_hidden_door || state.flags.entered_echo),
       });
       const spawn = getSpawnPoint('dressing', spawnId || 'dressing_from_backstage');
+      player.camera.applyGravity = true;
       player.spawnAt(spawn);
       activeRoomId = 'dressing';
       activeRoom = dressingRoom;
@@ -1322,6 +1332,7 @@ export function initFoyerApp(canvas) {
         lightSolved: Boolean(state.flags.solved_light_sequence),
       });
       const spawn = getSpawnPoint('booth', spawnId || 'booth_from_backstage');
+      player.camera.applyGravity = true;
       player.spawnAt(spawn);
       activeRoomId = 'booth';
       activeRoom = boothRoom;
@@ -1344,6 +1355,7 @@ export function initFoyerApp(canvas) {
         dressingUnlocked: isDoorUnlocked('door_bs_to_dressing', state),
       });
       const spawn = getSpawnPoint('backstage', spawnId || 'bs_from_auditorium');
+      player.camera.applyGravity = true;
       player.spawnAt(spawn);
       activeRoomId = 'backstage';
       activeRoom = backstageRoom;
@@ -1362,6 +1374,7 @@ export function initFoyerApp(canvas) {
       unloadCurrentRoom();
       officeRoom = createOfficeRoom(scene, { vanArrived: Boolean(state.flags.van_arrived) });
       const spawn = getSpawnPoint('office', spawnId || 'office_from_foyer');
+      player.camera.applyGravity = true;
       player.spawnAt(spawn);
       activeRoomId = 'office';
       activeRoom = officeRoom;
@@ -1414,6 +1427,7 @@ export function initFoyerApp(canvas) {
             },
           }
         : rawSpawn;
+    player.camera.applyGravity = true;
     player.spawnAt(spawn);
 
     setActiveZone(resolvedRoom, { save: false });
@@ -1428,8 +1442,12 @@ export function initFoyerApp(canvas) {
   };
 
   function transitionToRoom(roomId, spawnId = null) {
-    if (isRoomTransitioning || !inGame) return;
+    if (isRoomTransitioning || !inGame) return false;
     isRoomTransitioning = true;
+    const prevRoomId = activeRoomId;
+    if (modalOpen) closeModal({ resumeLock: false });
+    if (puzzleModalOpen) closePuzzleModal({ resumeLock: false });
+    syncPauseState();
     interaction.clearTarget();
     hideKhoaBubble();
     if (roomId === 'room13') {
@@ -1483,7 +1501,10 @@ export function initFoyerApp(canvas) {
         text: 'Cánh cửa mở ra hành lang dài của Phòng hóa trang.',
       };
     } else if (roomId === 'booth') {
-      creakPos = { x: -3.76, y: 1.15, z: 2.4 };
+      creakPos =
+        activeRoomId === 'auditorium'
+          ? { x: -4.96 + AUDITORIUM_OFFSET.x, y: 1.15, z: 1.35 + AUDITORIUM_OFFSET.z }
+          : { x: -3.76, y: 1.15, z: 2.4 };
       creakSub = {
         label: 'Cửa Phòng điều khiển',
         source: '[cửa Phòng điều khiển]',
@@ -1530,14 +1551,54 @@ export function initFoyerApp(canvas) {
     };
 
     scheduleTransition(() => {
-      loadRoom(roomId, spawnId);
-      scheduleTransition(() => {
-        roomFadeCurtain.classList.remove('is-visible');
-        scheduleTransition(() => {
+      let loadSucceeded = false;
+      try {
+        loadRoom(roomId, spawnId);
+        loadSucceeded = true;
+      } catch (err) {
+        console.error(
+          `[main-3d] Failed to load room "${roomId}" (spawn "${spawnId || 'default'}"):`,
+          err
+        );
+        unloadCurrentRoom();
+        let recovered = false;
+        if (prevRoomId && prevRoomId !== roomId) {
+          try {
+            const fallbackSpawn =
+              prevRoomId === 'dressing' && roomId === 'room13' ? 'dressing_from_room13' : null;
+            loadRoom(prevRoomId, fallbackSpawn);
+            recovered = true;
+          } catch (recoverErr) {
+            console.error(`[main-3d] Failed to restore room "${prevRoomId}":`, recoverErr);
+            unloadCurrentRoom();
+          }
+        }
+        if (!recovered) {
+          try {
+            loadRoom('foyer');
+          } catch (foyerErr) {
+            console.error('[main-3d] Failed to load fallback foyer room:', foyerErr);
+            player.camera.applyGravity = false;
+          }
+        }
+        showToast('Không thể tải phòng đích — đã khôi phục vị trí an toàn.');
+      } finally {
+        if (loadSucceeded) {
+          scheduleTransition(() => {
+            roomFadeCurtain.classList.remove('is-visible');
+            scheduleTransition(() => {
+              isRoomTransitioning = false;
+              syncPauseState();
+            }, halfMs);
+          }, 40);
+        } else {
+          roomFadeCurtain.classList.remove('is-visible');
           isRoomTransitioning = false;
-        }, halfMs);
-      }, 40);
+          syncPauseState();
+        }
+      }
     }, halfMs);
+    return true;
   }
 
   auditoriumInteractions = createAuditoriumInteractions({
@@ -1568,6 +1629,7 @@ export function initFoyerApp(canvas) {
   officeInteractions = createOfficeInteractions({
     getState: () => state,
     getActiveRoom: () => officeRoom,
+    getPlayerPosition: () => player.getOrientation().position,
     onStateChange: handleStateChange,
     audio,
     showToast,
@@ -1626,6 +1688,8 @@ export function initFoyerApp(canvas) {
     openCassetteModal,
     navigateToRoom: (roomId, spawnId) => transitionToRoom(roomId, spawnId),
     updateEchoHud,
+    isEchoPaused: () => isAnyModalOpen() || Boolean(pauseOverlay && !pauseOverlay.classList.contains('hidden')),
+    isRoomTransitioning: () => isRoomTransitioning,
   });
 
   const handleAuditoriumDoorToggle = () => {
@@ -1820,6 +1884,7 @@ export function initFoyerApp(canvas) {
   };
 
   const openHintModal = () => {
+    if (isRoomTransitioning) return;
     const key = getActiveHintContext(state);
     const hint = HINTS[key] || HINTS.chapter1;
     const total = hint.levels.length;
@@ -2102,6 +2167,7 @@ export function initFoyerApp(canvas) {
   document.getElementById('btn-menu')?.addEventListener('click', () => showScreen('title'));
   document.getElementById('btn-pause-menu')?.addEventListener('click', () => showScreen('title'));
   document.getElementById('btn-settings')?.addEventListener('click', () => {
+    if (isRoomTransitioning) return;
     closeModal();
     closePuzzleModal();
     player.exitLock();
@@ -2124,6 +2190,7 @@ export function initFoyerApp(canvas) {
     closePuzzleModal({ resumeLock: inGame });
   });
   document.getElementById('dock-evidence')?.addEventListener('click', () => {
+    if (isRoomTransitioning) return;
     foyerInteractions.renderSimpleListModal('evidence');
     if (modalBody && (state.flags.found_old_plan || state.flags.found_phuc_tape || state.evidence.includes('ev_phuc_tape'))) {
       const actions = document.createElement('div');
@@ -2156,6 +2223,7 @@ export function initFoyerApp(canvas) {
     }
   });
   document.getElementById('dock-notebook')?.addEventListener('click', () => {
+    if (isRoomTransitioning) return;
     foyerInteractions.renderSimpleListModal('notebook');
     if (modalBody) {
       if (state.testimonies.length > 0) {
@@ -2222,11 +2290,13 @@ export function initFoyerApp(canvas) {
     }
   });
   dockDeduction?.addEventListener('click', () => {
+    if (isRoomTransitioning) return;
     audio.playUiClick();
     if (state.flags.submitted_final_deduction) openEndingModal();
     else openDeductionModal();
   });
   document.getElementById('dock-map')?.addEventListener('click', () => {
+    if (isRoomTransitioning) return;
     const body = document.createElement('div');
     body.className = 'foyer-list-modal';
     const meta = document.createElement('p');
@@ -2331,7 +2401,7 @@ export function initFoyerApp(canvas) {
       openDeduction: () => openDeductionModal(),
       openEnding: () => openEndingModal(),
       interact: (id) => {
-        if (!id) return;
+        if (!id || isRoomTransitioning) return;
         if (id === 'door_foyer_to_aud') {
           handleAuditoriumDoorToggle();
           return;

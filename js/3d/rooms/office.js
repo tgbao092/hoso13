@@ -143,8 +143,12 @@ export function createOfficeRoom(scene, options = {}) {
   const trimMat = makeMaterial('office_trim_mat', '#1b110c');
   const woodDeskMat = makeMaterial('office_desk_mat', '#442b1c', null, [0.03, 0.02, 0.015]);
   const woodCabinetMat = makeMaterial('office_cabinet_mat', '#392519');
+  const doorFoyerFrameMat = makeMaterial('office_door_foyer_frame_mat', '#1b110c');
   const doorFoyerMat = makeMaterial('office_door_foyer_mat', '#402c1e');
+  const doorFoyerBrassMat = makeMaterial('office_door_foyer_brass_mat', '#a88446', null, [0.18, 0.14, 0.08]);
+  const doorDressingFrameMat = makeMaterial('office_door_dressing_frame_mat', '#1b110c');
   const doorDressingMat = makeMaterial('office_door_dressing_mat', '#2d1f16');
+  const doorDressingBrassMat = makeMaterial('office_door_dressing_brass_mat', '#a88446', null, [0.18, 0.14, 0.08]);
   const chairLeatherMat = makeMaterial('office_chair_leather_mat', '#2b1b18');
   const brassMat = makeMaterial('office_brass_mat', '#a88446', null, [0.18, 0.14, 0.08]);
   const lampShadeMat = makeMaterial('office_lamp_shade_mat', '#f2cf83', '#e8b864', [0, 0, 0]);
@@ -152,17 +156,26 @@ export function createOfficeRoom(scene, options = {}) {
   const shutterMat = makeMaterial('office_shutter_mat', '#1a1513');
   const windowVoidMat = makeMaterial('office_window_void_mat', '#0c1118', '#05080d', [0, 0, 0]);
   const planPaperMat = makeMaterial('office_old_plan_mat', '#d8c59a', '#261f12', [0, 0, 0]);
-  const letterPaperMat = makeMaterial('office_hoa_letter_mat', '#e2d0ad', '#281f14', [0, 0, 0]);
-  const sealFolderMat = makeMaterial('office_seal_record_mat', '#ccb892', '#221b12', [0, 0, 0]);
   const crimsonAccentMat = makeMaterial('office_crimson_accent_mat', '#7a1f28', '#1f070a', [0, 0, 0]);
+  const letterDrawerMat = makeMaterial('office_hoa_letter_drawer_mat', '#442b1c', null, [0.03, 0.02, 0.015]);
+  const letterPullMat = makeMaterial('office_hoa_letter_pull_mat', '#a88446', null, [0.18, 0.14, 0.08]);
+  const letterPaperMat = makeMaterial('office_hoa_letter_mat', '#e2d0ad', '#281f14', [0, 0, 0]);
+  const letterSealMat = makeMaterial('office_hoa_letter_seal_mat', '#7a1f28', '#1f070a', [0, 0, 0]);
+  const sealFolderMat = makeMaterial('office_seal_record_mat', '#ccb892', '#221b12', [0, 0, 0]);
+  const sealStampMat = makeMaterial('office_seal_record_stamp_mat', '#7a1f28', '#1f070a', [0, 0, 0]);
+  const sealDrawerMat = makeMaterial('office_seal_record_drawer_mat', '#221610');
+  const sealPullMat = makeMaterial('office_seal_record_pull_mat', '#a88446', null, [0.18, 0.14, 0.08]);
   const phoneBodyMat = makeMaterial('office_phone_body_mat', '#1d1f24', null, [0.08, 0.08, 0.08]);
   const phoneDialMat = makeMaterial('office_phone_dial_mat', '#d8cfb8', '#1e1a12', [0, 0, 0]);
   const hoaCoatMat = makeMaterial('office_hoa_coat_mat', '#5e1f27', '#0e0507', [0, 0, 0]);
-  const hoaSkinMat = makeMaterial('office_hoa_skin_mat', '#c8a58b', '#140f0b', [0, 0, 0]);
+  const hoaSkinMat = makeMaterial('office_hoa_skin_mat', '#8f725e', null, [0, 0, 0]);
   const hoaHairMat = makeMaterial('office_hoa_hair_mat', '#8f8b88', null, [0, 0, 0]);
+  const hoaCollarMat = makeMaterial('office_hoa_collar_mat', '#c9b898', null, [0, 0, 0]);
+  const hoaGlassesMat = makeMaterial('office_hoa_glasses_mat', '#a88446', null, [0.18, 0.14, 0.08]);
   const vanCoatMat = makeMaterial('office_van_coat_mat', '#3a2f39', '#09070a', [0, 0, 0]);
-  const vanSkinMat = makeMaterial('office_van_skin_mat', '#d6b7a0', '#140f0b', [0, 0, 0]);
+  const vanSkinMat = makeMaterial('office_van_skin_mat', '#9c7f6a', null, [0, 0, 0]);
   const vanHairMat = makeMaterial('office_van_hair_mat', '#1e1b20', null, [0, 0, 0]);
+  const vanCollarMat = makeMaterial('office_van_collar_mat', '#c9b898', null, [0, 0, 0]);
 
   // --- Khối bao phòng 5.40 × 4.80 × 3.20 m ---
   const { xMin, xMax, yMin, yMax, zMin, zMax, wallThickness: t } = OFFICE_CONFIG.bounds;
@@ -260,7 +273,7 @@ export function createOfficeRoom(scene, options = {}) {
     const cfg = OFFICE_CONFIG.doors.foyer;
 
     tagInteractable(
-      makeBox(`${id}_frame`, { x: cfg.width + 0.18, y: cfg.height + 0.1, z: 0.08 }, { x: cfg.x, y: (cfg.height + 0.1) / 2, z: cfg.z }, trimMat, {
+      makeBox(`${id}_frame`, { x: cfg.width + 0.18, y: cfg.height + 0.1, z: 0.08 }, { x: cfg.x, y: (cfg.height + 0.1) / 2, z: cfg.z }, doorFoyerFrameMat, {
         inkEdges: 0.75,
       }),
       id,
@@ -276,7 +289,7 @@ export function createOfficeRoom(scene, options = {}) {
       promptText
     );
     tagInteractable(
-      makeBox(`${id}_handle`, { x: 0.05, y: 0.05, z: 0.06 }, { x: cfg.x + 0.32, y: 1.0, z: cfg.z + 0.075 }, brassMat),
+      makeBox(`${id}_handle`, { x: 0.05, y: 0.05, z: 0.06 }, { x: cfg.x + 0.32, y: 1.0, z: cfg.z + 0.075 }, doorFoyerBrassMat),
       id,
       label,
       promptText
@@ -292,7 +305,7 @@ export function createOfficeRoom(scene, options = {}) {
     const cfg = OFFICE_CONFIG.doors.dressing;
 
     tagInteractable(
-      makeBox(`${id}_frame`, { x: cfg.width + 0.18, y: cfg.height + 0.1, z: 0.08 }, { x: cfg.x, y: (cfg.height + 0.1) / 2, z: cfg.z }, trimMat, {
+      makeBox(`${id}_frame`, { x: cfg.width + 0.18, y: cfg.height + 0.1, z: 0.08 }, { x: cfg.x, y: (cfg.height + 0.1) / 2, z: cfg.z }, doorDressingFrameMat, {
         inkEdges: 0.75,
       }),
       id,
@@ -308,7 +321,7 @@ export function createOfficeRoom(scene, options = {}) {
       promptText
     );
     tagInteractable(
-      makeBox(`${id}_handle`, { x: 0.05, y: 0.05, z: 0.06 }, { x: cfg.x - 0.32, y: 1.0, z: cfg.z - 0.075 }, brassMat),
+      makeBox(`${id}_handle`, { x: 0.05, y: 0.05, z: 0.06 }, { x: cfg.x - 0.32, y: 1.0, z: cfg.z - 0.075 }, doorDressingBrassMat),
       id,
       label,
       promptText
@@ -436,7 +449,7 @@ export function createOfficeRoom(scene, options = {}) {
     const label = 'Thư của Hòa';
     const promptText = 'Đọc thư của Hòa (Tủ hồ sơ)';
     tagInteractable(
-      makeBox(`${id}_drawer`, { x: 0.34, y: 0.24, z: 0.72 }, { x: -2.06, y: 1.04, z: 2.25 }, woodDeskMat, {
+      makeBox(`${id}_drawer`, { x: 0.34, y: 0.24, z: 0.72 }, { x: -2.06, y: 1.04, z: 2.25 }, letterDrawerMat, {
         inkEdges: 0.68,
       }),
       id,
@@ -444,7 +457,7 @@ export function createOfficeRoom(scene, options = {}) {
       promptText
     );
     tagInteractable(
-      makeBox(`${id}_pull`, { x: 0.04, y: 0.03, z: 0.14 }, { x: -1.875, y: 1.04, z: 2.25 }, brassMat),
+      makeBox(`${id}_pull`, { x: 0.04, y: 0.03, z: 0.14 }, { x: -1.875, y: 1.04, z: 2.25 }, letterPullMat),
       id,
       label,
       promptText
@@ -456,7 +469,7 @@ export function createOfficeRoom(scene, options = {}) {
     tagInteractable(env, id, label, promptText);
     const wax = CreateCylinder(`${id}_seal`, { diameter: 0.045, height: 0.014, tessellation: 12 }, scene);
     wax.position.set(-2.0, 1.186, 2.25);
-    wax.material = crimsonAccentMat;
+    wax.material = letterSealMat;
     wax.checkCollisions = false;
     tagInteractable(track(wax), id, label, promptText);
     interactables.push({ id, label });
@@ -472,11 +485,11 @@ export function createOfficeRoom(scene, options = {}) {
     });
     folder.rotation.y = -0.12;
     tagInteractable(folder, id, label, promptText);
-    const stamp = makeBox(`${id}_stamp`, { x: 0.16, y: 0.014, z: 0.06 }, { x: -2.3, y: cab.height + 0.056, z: 3.06 }, crimsonAccentMat);
+    const stamp = makeBox(`${id}_stamp`, { x: 0.16, y: 0.014, z: 0.06 }, { x: -2.3, y: cab.height + 0.056, z: 3.06 }, sealStampMat);
     stamp.rotation.y = -0.12;
     tagInteractable(stamp, id, label, promptText);
     tagInteractable(
-      makeBox(`${id}_drawer`, { x: 0.04, y: 0.3, z: 0.72 }, { x: cab.x + cab.width / 2 + 0.018, y: 1.06, z: 3.12 }, wainscotMat, {
+      makeBox(`${id}_drawer`, { x: 0.04, y: 0.3, z: 0.72 }, { x: cab.x + cab.width / 2 + 0.018, y: 1.06, z: 3.12 }, sealDrawerMat, {
         inkEdges: 0.6,
       }),
       id,
@@ -484,7 +497,7 @@ export function createOfficeRoom(scene, options = {}) {
       promptText
     );
     tagInteractable(
-      makeBox(`${id}_pull`, { x: 0.035, y: 0.03, z: 0.14 }, { x: cab.x + cab.width / 2 + 0.042, y: 1.06, z: 3.12 }, brassMat),
+      makeBox(`${id}_pull`, { x: 0.035, y: 0.03, z: 0.14 }, { x: cab.x + cab.width / 2 + 0.042, y: 1.06, z: 3.12 }, sealPullMat),
       id,
       label,
       promptText
@@ -533,7 +546,18 @@ export function createOfficeRoom(scene, options = {}) {
   }
 
   // Hàm dựng hình khối người greybox gọn (bà Hòa / bà Vân)
-  const buildFigure = (id, label, promptText, pos, yaw, coatMat, skinMat, hairMat, { spectacles = false, bun = false } = {}) => {
+  const buildFigure = (
+    id,
+    label,
+    promptText,
+    pos,
+    yaw,
+    coatMat,
+    skinMat,
+    hairMat,
+    collarMat,
+    { spectacles = false, bun = false, glassesMat = null } = {}
+  ) => {
     const figRoot = new TransformNode(`${id}_root`, scene);
     figRoot.parent = root;
     figRoot.position.set(pos.x, pos.y, pos.z);
@@ -551,11 +575,12 @@ export function createOfficeRoom(scene, options = {}) {
       checkCollisions: true,
     });
     collider.isVisible = false;
+    collider.metadata = { isCollider: true };
 
     // Chân & áo khoác dài
     addPart(makeBox(`${id}_skirt`, { x: 0.42, y: 0.68, z: 0.28 }, { x: 0, y: 0.34, z: 0 }, coatMat, { parent: figRoot, inkEdges: 0.65 }));
     addPart(makeBox(`${id}_torso`, { x: 0.44, y: 0.6, z: 0.24 }, { x: 0, y: 0.98, z: 0 }, coatMat, { parent: figRoot, inkEdges: 0.65 }));
-    addPart(makeBox(`${id}_collar`, { x: 0.22, y: 0.08, z: 0.22 }, { x: 0, y: 1.29, z: 0 }, letterPaperMat, { parent: figRoot }));
+    addPart(makeBox(`${id}_collar`, { x: 0.22, y: 0.08, z: 0.22 }, { x: 0, y: 1.29, z: 0 }, collarMat, { parent: figRoot }));
 
     const head = CreateCylinder(`${id}_head`, { diameter: 0.24, height: 0.28, tessellation: 14 }, scene);
     head.position.set(0, 1.46, 0);
@@ -578,7 +603,11 @@ export function createOfficeRoom(scene, options = {}) {
       addPart(track(bunMesh, figRoot));
     }
     if (spectacles) {
-      addPart(makeBox(`${id}_glasses`, { x: 0.18, y: 0.026, z: 0.03 }, { x: 0, y: 1.47, z: 0.12 }, brassMat, { parent: figRoot }));
+      addPart(
+        makeBox(`${id}_glasses`, { x: 0.18, y: 0.026, z: 0.03 }, { x: 0, y: 1.47, z: 0.12 }, glassesMat || brassMat, {
+          parent: figRoot,
+        })
+      );
     }
 
     interactables.push({ id, label });
@@ -586,26 +615,62 @@ export function createOfficeRoom(scene, options = {}) {
   };
 
   // --- Bà Hòa (đứng sau bàn nhìn về Nam) ---
-  buildFigure('of_hoa', 'Bà Hòa', 'Nói chuyện với bà Hòa', OFFICE_CONFIG.hoa, Math.PI, hoaCoatMat, hoaSkinMat, hoaHairMat, {
+  buildFigure('of_hoa', 'Bà Hòa', 'Nói chuyện với bà Hòa', OFFICE_CONFIG.hoa, Math.PI, hoaCoatMat, hoaSkinMat, hoaHairMat, hoaCollarMat, {
     spectacles: true,
     bun: true,
+    glassesMat: hoaGlassesMat,
   });
 
   // --- Bà Vân (phía phải phòng, chỉ hiện khi van_arrived = true) ---
-  const van = buildFigure('of_van', 'Bà Vân', 'Nói chuyện với bà Vân', OFFICE_CONFIG.van, -Math.PI * 0.62, vanCoatMat, vanSkinMat, vanHairMat);
-  const setVanArrived = (arrived) => {
+  const VAN_CLEAR_RADIUS = 0.75; // > nửa đường chéo collider (0.334m) + bán kính người chơi (0.32m)
+  let vanClearObserver = null;
+  const clearVanColliderObserver = () => {
+    if (vanClearObserver) {
+      scene.onBeforeRenderObservable.remove(vanClearObserver);
+      vanClearObserver = null;
+    }
+  };
+  const isPlayerOverlappingVan = (playerPosition = null) => {
+    const pos = playerPosition || scene.activeCamera?.position;
+    if (!pos) return false;
+    return Math.hypot(pos.x - OFFICE_CONFIG.van.x, pos.z - OFFICE_CONFIG.van.z) < VAN_CLEAR_RADIUS;
+  };
+
+  const van = buildFigure('of_van', 'Bà Vân', 'Nói chuyện với bà Vân', OFFICE_CONFIG.van, -Math.PI * 0.62, vanCoatMat, vanSkinMat, vanHairMat, vanCollarMat);
+  const setVanArrived = (arrived, { playerPosition = null } = {}) => {
     const show = Boolean(arrived);
+    clearVanColliderObserver();
     van.figRoot.setEnabled(show);
-    van.collider.checkCollisions = show;
     for (const m of van.figMeshes) {
       m.isPickable = show;
     }
+    if (!show) {
+      van.collider.checkCollisions = false;
+      return;
+    }
+    if (!isPlayerOverlappingVan(playerPosition)) {
+      van.collider.checkCollisions = true;
+      return;
+    }
+    // Chờ người chơi bước ra ngoài vùng (1.88, 2.55) trước khi bật va chạm của bà Vân.
+    van.collider.checkCollisions = false;
+    vanClearObserver = scene.onBeforeRenderObservable.add(() => {
+      if (disposed) {
+        clearVanColliderObserver();
+        return;
+      }
+      if (!isPlayerOverlappingVan()) {
+        van.collider.checkCollisions = true;
+        clearVanColliderObserver();
+      }
+    });
   };
-  setVanArrived(Boolean(options.vanArrived));
+  setVanArrived(Boolean(options.vanArrived), { playerPosition: options.playerPosition || null });
 
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    clearVanColliderObserver();
     scene.fogMode = prevFogMode;
     scene.fogDensity = prevFogDensity;
     if (prevFogColor) scene.fogColor = prevFogColor;

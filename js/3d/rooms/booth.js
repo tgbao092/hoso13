@@ -181,14 +181,14 @@ export function createBoothRoom(scene, options = {}) {
   const lampShadeConsoleMat = makeMaterial('booth_lamp_console_mat', '#e8c47a', '#cf9f50', [0, 0, 0]);
   const lampShadePanelMat = makeMaterial('booth_lamp_panel_mat', '#b8d0e0', '#5f7b90', [0, 0, 0]);
   const lampStemMat = makeMaterial('booth_lamp_stem_mat', '#292d34');
-  // Proxy Khán phòng mờ/tối phía ngoài ô kính Bắc (không thêm đèn)
-  const proxyShellMat = makeMaterial('booth_proxy_shell_mat', '#09080a', null, [0, 0, 0]);
-  const proxyFloorMat = makeMaterial('booth_proxy_floor_mat', '#141114', null, [0, 0, 0]);
-  const proxyAisleMat = makeMaterial('booth_proxy_aisle_mat', '#35151a', null, [0, 0, 0]);
-  const proxySeatMat = makeMaterial('booth_proxy_seat_mat', '#2b1318', null, [0, 0, 0]);
-  const proxyStageMat = makeMaterial('booth_proxy_stage_mat', '#1e1918', null, [0, 0, 0]);
-  const proxyCurtainMat = makeMaterial('booth_proxy_curtain_mat', '#44171d', null, [0, 0, 0]);
-  const proxyLipMat = makeMaterial('booth_proxy_lip_mat', '#1c2630', '#101720', [0, 0, 0]);
+  // Proxy Khán phòng mờ/tối phía ngoài ô kính Bắc (emissive dịu, không thêm đèn)
+  const proxyShellMat = makeMaterial('booth_proxy_shell_mat', '#09080a', '#070609', [0, 0, 0]);
+  const proxyFloorMat = makeMaterial('booth_proxy_floor_mat', '#141114', '#0f0c0e', [0, 0, 0]);
+  const proxyAisleMat = makeMaterial('booth_proxy_aisle_mat', '#35151a', '#2c1015', [0, 0, 0]);
+  const proxySeatMat = makeMaterial('booth_proxy_seat_mat', '#2b1318', '#220e13', [0, 0, 0]);
+  const proxyStageMat = makeMaterial('booth_proxy_stage_mat', '#1e1918', '#211a16', [0, 0, 0]);
+  const proxyCurtainMat = makeMaterial('booth_proxy_curtain_mat', '#44171d', '#3a1319', [0, 0, 0]);
+  const proxyLipMat = makeMaterial('booth_proxy_lip_mat', '#2a3642', '#2b3c4d', [0, 0, 0]);
 
   // --- Khối bao phòng 4.80 × 4.20 × 2.90 m ---
   const { xMin, xMax, yMin, yMax, zMin, zMax, wallThickness: t } = BOOTH_CONFIG.bounds;

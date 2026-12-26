@@ -42,7 +42,17 @@ export function createInteractionSystem(scene, camera, options = {}) {
     options.onTargetChange?.(null);
   };
 
-  const isPickableMesh = (mesh) => mesh.isEnabled() && mesh.isPickable && mesh.isVisible;
+  const isRaycastBlockerOrTarget = (mesh) => {
+    if (!mesh || !mesh.isEnabled() || !mesh.isVisible || mesh.visibility <= 0) return false;
+    if (mesh.metadata?.isCollider || /_collider$/i.test(mesh.name || '')) return false;
+    // Giữ tương tác với trigger bán trong suốt (vd. khe tiếng vọng Phòng 13 alpha = 0.22)
+    if (mesh.isPickable && mesh.metadata?.interactId) return true;
+    // Chặn tia xuyên vật đục kể cả khi isPickable = false, nhưng bỏ qua kính/hiệu ứng trong suốt (alpha < 0.85)
+    if (mesh.visibility < 0.85) return false;
+    const mat = mesh.material;
+    if (mat && typeof mat.alpha === 'number' && mat.alpha < 0.85) return false;
+    return true;
+  };
 
   const beforeRenderObserver = scene.onBeforeRenderObservable.add(() => {
     if (options.isActive && !options.isActive()) {
@@ -51,8 +61,9 @@ export function createInteractionSystem(scene, camera, options = {}) {
     }
 
     const ray = camera.getForwardRay(maxDistance);
-    const hit = scene.pickWithRay(ray, isPickableMesh);
-    const meta = hit?.hit && hit.distance <= maxDistance ? hit.pickedMesh?.metadata : null;
+    const hit = scene.pickWithRay(ray, isRaycastBlockerOrTarget);
+    const picked = hit?.hit && hit.distance <= maxDistance ? hit.pickedMesh : null;
+    const meta = picked?.isPickable ? picked.metadata : null;
     let nextId = meta?.interactId || null;
     if (nextId && options.canPickTarget && !options.canPickTarget(nextId)) {
       nextId = null;
