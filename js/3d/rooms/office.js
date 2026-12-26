@@ -151,7 +151,8 @@ export function createOfficeRoom(scene, options = {}) {
   const doorDressingBrassMat = makeMaterial('office_door_dressing_brass_mat', '#a88446', null, [0.18, 0.14, 0.08]);
   const chairLeatherMat = makeMaterial('office_chair_leather_mat', '#2b1b18');
   const brassMat = makeMaterial('office_brass_mat', '#a88446', null, [0.18, 0.14, 0.08]);
-  const lampShadeMat = makeMaterial('office_lamp_shade_mat', '#f2cf83', '#e8b864', [0, 0, 0]);
+  const lampShadeMat = makeMaterial('office_lamp_shade_mat', '#d4b36e', '#9c783c', [0, 0, 0]);
+  const bankerShadeMat = makeMaterial('office_banker_shade_mat', '#6e5a3a', '#3a2c16', [0.02, 0.02, 0.01]);
   const lampStemMat = makeMaterial('office_lamp_stem_mat', '#42331f', null, [0.15, 0.12, 0.07]);
   const shutterMat = makeMaterial('office_shutter_mat', '#1a1513');
   const windowVoidMat = makeMaterial('office_window_void_mat', '#0c1118', '#05080d', [0, 0, 0]);
@@ -170,13 +171,13 @@ export function createOfficeRoom(scene, options = {}) {
   const hoaCoatMat = makeMaterial('office_hoa_coat_mat', '#5e1f27', '#0e0507', [0, 0, 0]);
   const hoaSkinMat = makeMaterial('office_hoa_skin_mat', '#685040', null, [0, 0, 0]);
   const hoaHairMat = makeMaterial('office_hoa_hair_mat', '#6d6966', null, [0, 0, 0]);
-  const hoaCollarMat = makeMaterial('office_hoa_collar_mat', '#82735d', null, [0, 0, 0]);
-  const hoaGlassesMat = makeMaterial('office_hoa_glasses_mat', '#a88446', null, [0.18, 0.14, 0.08]);
+  const hoaCollarMat = makeMaterial('office_hoa_collar_mat', '#5c5040', null, [0, 0, 0]);
+  const hoaGlassesMat = makeMaterial('office_hoa_glasses_mat', '#6b5330', null, [0.04, 0.03, 0.015]);
   const vanCoatMat = makeMaterial('office_van_coat_mat', '#3a2f39', '#09070a', [0, 0, 0]);
   const vanSkinMat = makeMaterial('office_van_skin_mat', '#725846', null, [0, 0, 0]);
   const vanHairMat = makeMaterial('office_van_hair_mat', '#1e1b20', null, [0, 0, 0]);
-  const vanCollarMat = makeMaterial('office_van_collar_mat', '#82735d', null, [0, 0, 0]);
-  for (const mat of [hoaSkinMat, hoaHairMat, hoaCollarMat, vanSkinMat, vanCollarMat]) {
+  const vanCollarMat = makeMaterial('office_van_collar_mat', '#5c5040', null, [0, 0, 0]);
+  for (const mat of [hoaSkinMat, hoaHairMat, hoaCollarMat, hoaGlassesMat, vanSkinMat, vanCollarMat]) {
     mat.metadata = { skipEmissiveBoost: true };
   }
 
@@ -371,7 +372,7 @@ export function createOfficeRoom(scene, options = {}) {
   lampStem.isPickable = false;
   track(lampStem);
 
-  const lampShade = makeBox('office_banker_shade', { x: 0.26, y: 0.11, z: 0.16 }, { x: lp.x + 0.03, y: lp.y - 0.02, z: lp.z }, lampShadeMat, {
+  const lampShade = makeBox('office_banker_shade', { x: 0.26, y: 0.11, z: 0.16 }, { x: lp.x + 0.03, y: lp.y - 0.02, z: lp.z }, bankerShadeMat, {
     inkEdges: 0.65,
   });
   lampShade.rotation.z = -0.15;

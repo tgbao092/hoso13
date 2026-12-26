@@ -1076,10 +1076,31 @@ body.mode-3d #subtitle-bar.is-echo .subtitle-source {
 }
 
 body.mode-3d #toast {
-  top: auto;
-  bottom: 84px;
+  top: 58px;
+  right: 16px;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  max-width: min(256px, 20vw);
+  padding: 0.45rem 0.78rem;
+  font-size: 0.84rem;
+  line-height: 1.38;
+  text-align: left;
   z-index: 60;
   pointer-events: none;
+}
+
+body.mode-3d #modal-backdrop:not(.hidden):not(.modal-dialogue) ~ #toast {
+  right: 10px;
+  max-width: min(184px, 14.5vw);
+}
+
+@media (max-width: 768px) {
+  body.mode-3d #toast {
+    top: 96px;
+    right: 12px;
+    max-width: min(260px, calc(100vw - 24px));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

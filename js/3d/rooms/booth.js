@@ -182,13 +182,14 @@ export function createBoothRoom(scene, options = {}) {
   const lampShadePanelMat = makeMaterial('booth_lamp_panel_mat', '#b8d0e0', '#5f7b90', [0, 0, 0]);
   const lampStemMat = makeMaterial('booth_lamp_stem_mat', '#292d34');
   // Proxy Khán phòng mờ/tối phía ngoài ô kính Bắc (emissive dịu, không thêm đèn)
-  const proxyShellMat = makeMaterial('booth_proxy_shell_mat', '#09080a', '#070609', [0, 0, 0]);
-  const proxyFloorMat = makeMaterial('booth_proxy_floor_mat', '#262020', '#1a1515', [0, 0, 0]);
-  const proxyAisleMat = makeMaterial('booth_proxy_aisle_mat', '#5c242b', '#441a20', [0, 0, 0]);
-  const proxySeatMat = makeMaterial('booth_proxy_seat_mat', '#4a2029', '#36161e', [0, 0, 0]);
-  const proxyStageMat = makeMaterial('booth_proxy_stage_mat', '#1e1918', '#211a16', [0, 0, 0]);
-  const proxyCurtainMat = makeMaterial('booth_proxy_curtain_mat', '#44171d', '#3a1319', [0, 0, 0]);
-  const proxyLipMat = makeMaterial('booth_proxy_lip_mat', '#2a3642', '#2b3c4d', [0, 0, 0]);
+  const proxyShellMat = makeMaterial('booth_proxy_shell_mat', '#111015', '#0d0c11', [0, 0, 0]);
+  const proxyFloorMat = makeMaterial('booth_proxy_floor_mat', '#201c1c', '#161314', [0, 0, 0]);
+  const proxyAisleMat = makeMaterial('booth_proxy_aisle_mat', '#7a2831', '#5c1e26', [0, 0, 0]);
+  const proxySeatMat = makeMaterial('booth_proxy_seat_mat', '#3b1a23', '#2a1219', [0, 0, 0]);
+  const proxySeatCapMat = makeMaterial('booth_proxy_seat_cap_mat', '#6e4e35', '#4c3523', [0, 0, 0]);
+  const proxyStageMat = makeMaterial('booth_proxy_stage_mat', '#342822', '#271e19', [0, 0, 0]);
+  const proxyCurtainMat = makeMaterial('booth_proxy_curtain_mat', '#5a1b23', '#45141b', [0, 0, 0]);
+  const proxyLipMat = makeMaterial('booth_proxy_lip_mat', '#70583c', '#52402b', [0, 0, 0]);
 
   // --- Khối bao phòng 4.80 × 4.20 × 2.90 m ---
   const { xMin, xMax, yMin, yMax, zMin, zMax, wallThickness: t } = BOOTH_CONFIG.bounds;
@@ -265,23 +266,26 @@ export function createBoothRoom(scene, options = {}) {
     isPickable: false,
   });
 
-  // --- Proxy Khán phòng mờ/tối phía ngoài ô kính Bắc (tạo cảm giác tầng lửng, không thêm đèn) ---
-  makeBox('booth_proxy_back', { x: 8.4, y: 5.6, z: 0.16 }, { x: 0, y: 0.9, z: 10.28 }, proxyShellMat);
-  makeBox('booth_proxy_side_w', { x: 0.16, y: 5.6, z: 6.1 }, { x: -4.12, y: 0.9, z: 7.25 }, proxyShellMat);
-  makeBox('booth_proxy_side_e', { x: 0.16, y: 5.6, z: 6.1 }, { x: 4.12, y: 0.9, z: 7.25 }, proxyShellMat);
-  makeBox('booth_proxy_ceil', { x: 8.4, y: 0.16, z: 6.1 }, { x: 0, y: 3.62, z: 7.25 }, proxyShellMat);
-  makeBox('booth_proxy_floor', { x: 8.2, y: 0.12, z: 6.0 }, { x: 0, y: -1.71, z: 7.25 }, proxyFloorMat);
-  makeBox('booth_proxy_aisle', { x: 1.5, y: 0.02, z: 4.2 }, { x: 0, y: -1.64, z: 6.35 }, proxyAisleMat);
+  // --- Proxy Khán phòng mờ/tối phía ngoài ô kính Bắc (nhìn rõ từ pitch = 0°, không thêm đèn) ---
+  makeBox('booth_proxy_back', { x: 10.0, y: 6.2, z: 0.16 }, { x: 0, y: 1.8, z: 12.2 }, proxyShellMat);
+  makeBox('booth_proxy_side_w', { x: 0.16, y: 6.2, z: 8.0 }, { x: -4.92, y: 1.8, z: 8.2 }, proxyShellMat);
+  makeBox('booth_proxy_side_e', { x: 0.16, y: 6.2, z: 8.0 }, { x: 4.92, y: 1.8, z: 8.2 }, proxyShellMat);
+  makeBox('booth_proxy_ceil', { x: 10.0, y: 0.16, z: 8.0 }, { x: 0, y: 4.82, z: 8.2 }, proxyShellMat);
+  makeBox('booth_proxy_floor', { x: 9.2, y: 0.12, z: 5.6 }, { x: 0, y: 0.7, z: 7.2 }, proxyFloorMat);
+  makeBox('booth_proxy_aisle', { x: 1.48, y: 0.02, z: 5.0 }, { x: 0, y: 0.77, z: 7.1 }, proxyAisleMat);
 
-  for (const rz of [5.4, 6.4, 7.4]) {
-    makeBox(`booth_proxy_row_l_${Math.round(rz * 10)}`, { x: 2.3, y: 0.62, z: 0.42 }, { x: -2.05, y: -1.35, z: rz }, proxySeatMat, { inkEdges: 0.6 });
-    makeBox(`booth_proxy_row_r_${Math.round(rz * 10)}`, { x: 2.3, y: 0.62, z: 0.42 }, { x: 2.05, y: -1.35, z: rz }, proxySeatMat, { inkEdges: 0.6 });
+  for (const rz of [6.2, 7.2, 8.2]) {
+    const tag = Math.round(rz * 10);
+    makeBox(`booth_proxy_row_l_${tag}`, { x: 2.6, y: 0.44, z: 0.36 }, { x: -2.06, y: 0.98, z: rz }, proxySeatMat, { inkEdges: 0.6 });
+    makeBox(`booth_proxy_row_r_${tag}`, { x: 2.6, y: 0.44, z: 0.36 }, { x: 2.06, y: 0.98, z: rz }, proxySeatMat, { inkEdges: 0.6 });
+    makeBox(`booth_proxy_row_cap_l_${tag}`, { x: 2.6, y: 0.055, z: 0.1 }, { x: -2.06, y: 1.225, z: rz + 0.12 }, proxySeatCapMat);
+    makeBox(`booth_proxy_row_cap_r_${tag}`, { x: 2.6, y: 0.055, z: 0.1 }, { x: 2.06, y: 1.225, z: rz + 0.12 }, proxySeatCapMat);
   }
-  makeBox('booth_proxy_stage', { x: 7.8, y: 0.72, z: 1.6 }, { x: 0, y: -1.31, z: 9.2 }, proxyStageMat);
-  makeBox('booth_proxy_stage_lip', { x: 7.8, y: 0.08, z: 0.08 }, { x: 0, y: -0.95, z: 8.4 }, proxyLipMat);
-  makeBox('booth_proxy_curtain_l', { x: 1.25, y: 3.6, z: 0.14 }, { x: -2.75, y: 0.85, z: 8.6 }, proxyCurtainMat);
-  makeBox('booth_proxy_curtain_r', { x: 1.25, y: 3.6, z: 0.14 }, { x: 2.75, y: 0.85, z: 8.6 }, proxyCurtainMat);
-  makeBox('booth_proxy_prosc_beam', { x: 7.6, y: 0.6, z: 0.24 }, { x: 0, y: 2.75, z: 8.55 }, proxyShellMat);
+  makeBox('booth_proxy_stage', { x: 8.8, y: 0.62, z: 2.6 }, { x: 0, y: 1.07, z: 10.85 }, proxyStageMat);
+  makeBox('booth_proxy_stage_lip', { x: 8.8, y: 0.075, z: 0.1 }, { x: 0, y: 1.38, z: 9.55 }, proxyLipMat);
+  makeBox('booth_proxy_curtain_l', { x: 1.65, y: 3.3, z: 0.14 }, { x: -2.95, y: 3.03, z: 9.9 }, proxyCurtainMat);
+  makeBox('booth_proxy_curtain_r', { x: 1.65, y: 3.3, z: 0.14 }, { x: 2.95, y: 3.03, z: 9.9 }, proxyCurtainMat);
+  makeBox('booth_proxy_prosc_beam', { x: 9.0, y: 0.8, z: 0.24 }, { x: 0, y: 3.95, z: 9.8 }, proxyShellMat);
 
   // Lam chân tường ngắt gọn tại 2 cửa
   const addWainscot = (name, x, z, len, axis) => {

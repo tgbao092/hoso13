@@ -4,7 +4,10 @@ import { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
+import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
@@ -38,11 +41,80 @@ const ROOM13_FOG = Color3.FromHexString('#08141F');
 const ROOM13_CLEAR = new Color4(0.031, 0.078, 0.122, 1);
 const INK_EDGE_COLOR = Color4.FromHexString('#09131CFF');
 
+function createEchoSeamTexture(scene, name) {
+  const tex = new DynamicTexture(name, { width: 128, height: 256 }, scene, true);
+  tex.hasAlpha = true;
+  tex.wrapU = Texture.CLAMP_ADDRESSMODE;
+  tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+  const ctx = tex.getContext();
+  ctx.clearRect(0, 0, 128, 256);
+
+  const hGrad = ctx.createLinearGradient(0, 0, 128, 0);
+  hGrad.addColorStop(0, 'rgba(122, 198, 228, 0)');
+  hGrad.addColorStop(0.18, 'rgba(122, 198, 228, 0.08)');
+  hGrad.addColorStop(0.38, 'rgba(146, 212, 238, 0.36)');
+  hGrad.addColorStop(0.5, 'rgba(182, 230, 248, 0.68)');
+  hGrad.addColorStop(0.62, 'rgba(146, 212, 238, 0.36)');
+  hGrad.addColorStop(0.82, 'rgba(122, 198, 228, 0.08)');
+  hGrad.addColorStop(1, 'rgba(122, 198, 228, 0)');
+  ctx.fillStyle = hGrad;
+  ctx.fillRect(0, 0, 128, 256);
+
+  ctx.globalCompositeOperation = 'destination-in';
+  const vGrad = ctx.createLinearGradient(0, 0, 0, 256);
+  vGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+  vGrad.addColorStop(0.1, 'rgba(255, 255, 255, 0.72)');
+  vGrad.addColorStop(0.22, 'rgba(255, 255, 255, 1)');
+  vGrad.addColorStop(0.82, 'rgba(255, 255, 255, 1)');
+  vGrad.addColorStop(0.94, 'rgba(255, 255, 255, 0.55)');
+  vGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = vGrad;
+  ctx.fillRect(0, 0, 128, 256);
+  ctx.globalCompositeOperation = 'source-over';
+  tex.update(true);
+  return tex;
+}
+
+function createEchoVeilTexture(scene, name) {
+  const tex = new DynamicTexture(name, { width: 256, height: 256 }, scene, true);
+  tex.hasAlpha = true;
+  tex.wrapU = Texture.CLAMP_ADDRESSMODE;
+  tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+  const ctx = tex.getContext();
+  ctx.clearRect(0, 0, 256, 256);
+
+  const hGrad = ctx.createLinearGradient(0, 0, 256, 0);
+  hGrad.addColorStop(0, 'rgba(110, 186, 218, 0)');
+  hGrad.addColorStop(0.14, 'rgba(120, 194, 226, 0.16)');
+  hGrad.addColorStop(0.3, 'rgba(126, 200, 230, 0.22)');
+  hGrad.addColorStop(0.5, 'rgba(116, 190, 222, 0.17)');
+  hGrad.addColorStop(0.7, 'rgba(126, 200, 230, 0.22)');
+  hGrad.addColorStop(0.86, 'rgba(120, 194, 226, 0.16)');
+  hGrad.addColorStop(1, 'rgba(110, 186, 218, 0)');
+  ctx.fillStyle = hGrad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  ctx.globalCompositeOperation = 'destination-in';
+  const vGrad = ctx.createLinearGradient(0, 0, 0, 256);
+  vGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+  vGrad.addColorStop(0.12, 'rgba(255, 255, 255, 0.7)');
+  vGrad.addColorStop(0.26, 'rgba(255, 255, 255, 1)');
+  vGrad.addColorStop(0.84, 'rgba(255, 255, 255, 1)');
+  vGrad.addColorStop(0.95, 'rgba(255, 255, 255, 0.45)');
+  vGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = vGrad;
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.globalCompositeOperation = 'source-over';
+  tex.update(true);
+  return tex;
+}
+
 export function createRoom13(scene, options = {}) {
   const root = new TransformNode('room_room13', scene);
   const childNodes = [];
   const meshes = [];
   const materials = [];
+  const textures = [];
   const lights = [];
   const interactables = [];
   let disposed = false;
@@ -65,6 +137,7 @@ export function createRoom13(scene, options = {}) {
     }
     for (const node of childNodes) node.dispose();
     for (const mat of materials) mat.dispose();
+    for (const tex of textures) tex.dispose();
     for (const light of lights) light.dispose();
     root.dispose();
   };
@@ -249,8 +322,23 @@ export function createRoom13(scene, options = {}) {
   const exitFrameMat = makeMaterial('r13_exit_frame_mat', '#0e1c26');
   const exitVoidMat = makeMaterial('r13_exit_void_mat', '#07121b', '#0d2638', [0, 0, 0]);
   const exitThresholdMat = makeMaterial('r13_exit_threshold_mat', '#8ecae6', '#3a7c99', [0, 0, 0]);
-  const echoVeilMat = makeMaterial('r13_echo_veil_mat', '#8ecae6', '#397b99', [0, 0, 0], 0.22);
-  const echoSeamMat = makeMaterial('r13_echo_seam_mat', '#9ed4ec', '#3e7f9c', [0, 0, 0], 0.48);
+  const makeSoftGlowMaterial = (name, tex) => {
+    textures.push(tex);
+    const mat = new StandardMaterial(name, scene);
+    mat.diffuseColor = Color3.Black();
+    mat.emissiveColor = Color3.Black();
+    mat.specularColor = Color3.Black();
+    mat.disableLighting = true;
+    mat.emissiveTexture = tex;
+    mat.opacityTexture = tex;
+    mat.backFaceCulling = false;
+    mat.disableDepthWrite = true;
+    mat.maxSimultaneousLights = 4;
+    materials.push(mat);
+    return mat;
+  };
+  const echoVeilMat = makeSoftGlowMaterial('r13_echo_veil_mat', createEchoVeilTexture(scene, 'r13_echo_veil_tex'));
+  const echoSeamMat = makeSoftGlowMaterial('r13_echo_seam_mat', createEchoSeamTexture(scene, 'r13_echo_seam_tex'));
 
   // --- Khối bao phòng cụt 3.20 × 3.40 × 3.10 m (chỉ 1 cửa duy nhất ở vách Tây) ---
   const { xMin, xMax, yMin, yMax, zMin, zMax, wallThickness: t } = ROOM13_CONFIG.bounds;
@@ -561,25 +649,21 @@ export function createRoom13(scene, options = {}) {
     );
     tagInteractable(sill, id, label, 'Quay lại Phòng hóa trang');
 
-    // Nhịp 3: cửa biến mất thành tường kín, giữ khe sáng mờ và vùng trigger thoát an toàn.
-    const veil = makeBox(
-      `${id}_echo_veil`,
-      { x: 0.025, y: 1.98, z: 0.88 },
-      { x: cfg.x, y: 1.0, z: cfg.z },
-      echoVeilMat,
-      { parent: echoSeamRoot }
-    );
-    tagInteractable(veil, id, 'Khe tiếng vọng', 'Thoát qua khe tiếng vọng');
+    // Nhịp 3: cửa biến mất thành tường kín, giữ khe sáng mờ viền mềm và vùng trigger thoát an toàn.
+    const veil = CreatePlane(`${id}_echo_veil`, { width: 1.06, height: 2.08 }, scene);
+    veil.position.set(cfg.x + 0.006, 1.04, cfg.z);
+    veil.rotation.y = -Math.PI / 2;
+    veil.material = echoVeilMat;
+    veil.checkCollisions = false;
+    tagInteractable(track(veil, echoSeamRoot), id, 'Khe tiếng vọng', 'Thoát qua khe tiếng vọng');
 
     for (const dz of [-0.42, 0.42]) {
-      const strip = makeBox(
-        `${id}_echo_strip_${dz < 0 ? 's' : 'n'}`,
-        { x: 0.018, y: 1.92, z: 0.026 },
-        { x: cfg.x + 0.012, y: 1.0, z: cfg.z + dz },
-        echoSeamMat,
-        { parent: echoSeamRoot }
-      );
-      tagInteractable(strip, id, 'Khe tiếng vọng', 'Thoát qua khe tiếng vọng');
+      const strip = CreatePlane(`${id}_echo_strip_${dz < 0 ? 's' : 'n'}`, { width: 0.28, height: 2.04 }, scene);
+      strip.position.set(cfg.x + 0.014, 1.02, cfg.z + dz);
+      strip.rotation.y = -Math.PI / 2;
+      strip.material = echoSeamMat;
+      strip.checkCollisions = false;
+      tagInteractable(track(strip, echoSeamRoot), id, 'Khe tiếng vọng', 'Thoát qua khe tiếng vọng');
     }
     interactables.push({ id, label });
   }
