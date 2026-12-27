@@ -1,4 +1,4 @@
-// Phòng 13 3D greybox (màu phẳng mờ, phòng cụt 3.2 m sau gương nứt Phòng hóa trang).
+// Phòng 13 3D (tông xanh lạnh / ẩm mốc / kín; tái dùng texture auditorium + DynamicTexture).
 // Hệ tọa độ tay trái Babylon.js (+X Đông, +Y lên, +Z Bắc).
 import { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -11,9 +11,15 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 // Bắt buộc để Babylon 9 gắn enableEdgesRendering lên AbstractMesh.
 import '@babylonjs/core/Rendering/edgesRenderer';
+import {
+  createNoiseSurfaceTexture,
+  createPaperTexture,
+  loadTex,
+  makeWorldBoxUVs,
+} from '../texture-utils.js';
 
 // Chiều sâu 3.20 m (trục Tây -> Đông, +X) theo canon 16.0 m - 12.8 m = 3.2 m.
 // Rộng 3.40 m, Cao 3.10 m, dày tường 0.20 m, bàn/gương/vị trí đèn là [GIẢ ĐỊNH].
@@ -40,6 +46,13 @@ export const ROOM13_CONFIG = {
 const ROOM13_FOG = Color3.FromHexString('#08141F');
 const ROOM13_CLEAR = new Color4(0.031, 0.078, 0.122, 1);
 const INK_EDGE_COLOR = Color4.FromHexString('#09131CFF');
+const FONT_VN = '"Segoe UI", Arial, sans-serif';
+
+function topOnlyFaceUV(sideRect = [0.03, 0.03, 0.12, 0.12]) {
+  const side = new Vector4(...sideRect);
+  const full = new Vector4(0, 0, 1, 1);
+  return [side, side, side, side, full, side];
+}
 
 function createEchoSeamTexture(scene, name) {
   const tex = new DynamicTexture(name, { width: 128, height: 256 }, scene, true);
@@ -109,12 +122,252 @@ function createEchoVeilTexture(scene, name) {
   return tex;
 }
 
+// Vé tàu canon js/data.js (ev_train_ticket): Vọng Lâm -> Bạch Liễu, 14/11/2013, Chuyến cuối, Ghế 13, tên bị cào xước + 13 vạch.
+function drawTrainTicket(ctx, w, h) {
+  ctx.strokeStyle = '#2b1e14';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(10, 10, w - 20, h - 20);
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(20, 20, w - 40, h - 40);
+
+  // Dải tiêu đề đỏ sẫm
+  ctx.fillStyle = '#7a1f28';
+  ctx.fillRect(22, 22, w - 44, 52);
+  ctx.fillStyle = '#f6ebd2';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `bold 24px ${FONT_VN}`;
+  ctx.fillText('VÉ TÀU HỎA • CHUYẾN CUỐI', w / 2 - 20, 49);
+
+  // Đường răng cưa xé cuống vé bên phải
+  ctx.save();
+  ctx.setLineDash([8, 6]);
+  ctx.strokeStyle = '#4d3720';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(392, 22);
+  ctx.lineTo(392, h - 22);
+  ctx.stroke();
+  ctx.restore();
+
+  // Tuyến & ngày giờ
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#1b120d';
+  ctx.font = `bold 29px ${FONT_VN}`;
+  ctx.fillText('Vọng Lâm → Bạch Liễu', 34, 108);
+
+  ctx.fillStyle = '#2f1f14';
+  ctx.font = `bold 22px ${FONT_VN}`;
+  ctx.fillText('14/11/2013', 34, 150);
+  ctx.fillStyle = '#7a1f28';
+  ctx.fillText('•  Ghế 13', 180, 150);
+
+  // Tên hành khách bị cào xước
+  ctx.fillStyle = '#2b1e14';
+  ctx.font = `18px ${FONT_VN}`;
+  ctx.fillText('Hành khách:', 34, 192);
+  ctx.fillStyle = 'rgba(28, 19, 14, 0.72)';
+  ctx.fillRect(142, 180, 222, 24);
+  ctx.strokeStyle = '#f0e2c2';
+  ctx.lineWidth = 2.5;
+  for (let s = 0; s < 5; s++) {
+    ctx.beginPath();
+    ctx.moveTo(146 + s * 4, 183 + s * 4);
+    ctx.lineTo(358 - s * 3, 200 - s * 3);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#1a110b';
+  ctx.lineWidth = 3;
+  for (let s = 0; s < 4; s++) {
+    ctx.beginPath();
+    ctx.moveTo(148 + s * 10, 201 - s * 2);
+    ctx.lineTo(346 + s * 3, 181 + s * 2);
+    ctx.stroke();
+  }
+
+  // 13 nét gạch song song khắc thủ công góc trái dưới
+  ctx.fillStyle = 'rgba(26, 18, 13, 0.14)';
+  ctx.fillRect(34, 218, 228, 34);
+  ctx.strokeStyle = '#1e140e';
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 13; i++) {
+    const x = 48 + i * 16;
+    const tall = i % 5 === 4;
+    ctx.beginPath();
+    ctx.moveTo(x, 246);
+    ctx.lineTo(x + (tall ? 5 : 0), tall ? 222 : 227);
+    ctx.stroke();
+  }
+
+  // Cuống phải
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#3b2819';
+  ctx.font = `bold 18px ${FONT_VN}`;
+  ctx.fillText('GHẾ', 442, 118);
+  ctx.fillStyle = '#7a1f28';
+  ctx.font = `bold 52px ${FONT_VN}`;
+  ctx.fillText('13', 442, 166);
+  ctx.fillStyle = '#3b2819';
+  ctx.font = `bold 16px ${FONT_VN}`;
+  ctx.fillText('14/11/13', 442, 226);
+}
+
+// Nhãn cassette canon js/data.js (ev_phuc_tape): "PHÚC • 2013" (KHÔNG lộ Đoạn A/B/C).
+function drawTapeLabel(ctx, w, h) {
+  ctx.fillStyle = '#36566a';
+  ctx.fillRect(10, 10, w - 20, 46);
+  ctx.strokeStyle = '#1f2c36';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(10, 10, w - 20, h - 20);
+
+  ctx.strokeStyle = 'rgba(46, 62, 74, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(28, 134);
+  ctx.lineTo(w - 28, 134);
+  ctx.moveTo(28, 160);
+  ctx.lineTo(w - 28, 160);
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#e7f2f7';
+  ctx.font = `bold 20px ${FONT_VN}`;
+  ctx.fillText('BĂNG GHI ÂM • PHÒNG 13', w / 2, 34);
+
+  ctx.fillStyle = '#1a120d';
+  ctx.font = `italic bold 54px ${FONT_VN}`;
+  ctx.fillText('PHÚC • 2013', w / 2, 102);
+}
+
+// Decal bụi phấn trắng mờ alpha vẽ bằng Canvas 2D (deterministic).
+function drawChalkDecal(ctx, w, h, rand) {
+  ctx.clearRect(0, 0, w, h);
+
+  // Vệt chính phấn quẹt không đều dọc trục X
+  const smear = ctx.createLinearGradient(12, 0, w - 12, 0);
+  smear.addColorStop(0, 'rgba(220, 244, 255, 0)');
+  smear.addColorStop(0.18, 'rgba(220, 244, 255, 0.36)');
+  smear.addColorStop(0.52, 'rgba(232, 248, 255, 0.56)');
+  smear.addColorStop(0.84, 'rgba(210, 238, 250, 0.34)');
+  smear.addColorStop(1, 'rgba(210, 238, 250, 0)');
+
+  ctx.strokeStyle = smear;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    ctx.lineWidth = 7 + rand() * 10;
+    const y0 = h * (0.34 + rand() * 0.32);
+    const y1 = h * (0.3 + rand() * 0.4);
+    const cy = h * (0.28 + rand() * 0.44);
+    ctx.beginPath();
+    ctx.moveTo(16 + rand() * 18, y0);
+    ctx.quadraticCurveTo(w * 0.5, cy, w - 16 - rand() * 18, y1);
+    ctx.stroke();
+  }
+
+  // Bụi phấn vương li ti xung quanh nét quẹt
+  for (let i = 0; i < 160; i++) {
+    const u = rand();
+    const spread = (rand() - 0.5) * 0.78;
+    const x = 14 + u * (w - 28);
+    const y = h * (0.5 + spread);
+    const r = 0.8 + rand() * 2.8;
+    const edgeFade = Math.sin(u * Math.PI);
+    const alpha = Math.max(0.04, (0.14 + rand() * 0.36) * edgeFade);
+    ctx.fillStyle = `rgba(226, 246, 255, ${alpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// Mặt gương bạc tối ẩm mốc có mạng vết nứt mảnh lan từ tâm va chạm (DynamicTexture).
+function createCrackedMirrorTexture(scene, name, trackList) {
+  const tex = new DynamicTexture(name, { width: 512, height: 440 }, scene, true);
+  tex.wrapU = Texture.CLAMP_ADDRESSMODE;
+  tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+  trackList.push(tex);
+  const ctx = tex.getContext();
+  const w = 512;
+  const h = 440;
+
+  const bg = ctx.createRadialGradient(w * 0.46, h * 0.42, 24, w * 0.5, h * 0.5, w * 0.72);
+  bg.addColorStop(0, '#36586c');
+  bg.addColorStop(0.42, '#223b4d');
+  bg.addColorStop(0.78, '#142634');
+  bg.addColorStop(1, '#0b1620');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  // Vệt phản chiếu chéo mờ kiểu gương bạc cũ bị ố ẩm
+  ctx.save();
+  ctx.translate(w * 0.5, h * 0.5);
+  ctx.rotate(-0.42);
+  const sheen = ctx.createLinearGradient(-w, 0, w, 0);
+  sheen.addColorStop(0, 'rgba(180, 224, 242, 0)');
+  sheen.addColorStop(0.42, 'rgba(180, 224, 242, 0.04)');
+  sheen.addColorStop(0.5, 'rgba(200, 236, 250, 0.14)');
+  sheen.addColorStop(0.58, 'rgba(160, 206, 228, 0.03)');
+  sheen.addColorStop(1, 'rgba(180, 224, 242, 0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(-w, -h, w * 2, h * 2);
+  ctx.restore();
+
+  // Bóng ố viền gương
+  ctx.strokeStyle = 'rgba(7, 16, 24, 0.72)';
+  ctx.lineWidth = 34;
+  ctx.strokeRect(0, 0, w, h);
+
+  // Mạng vết nứt mảnh xuất phát từ điểm (ix, iy)
+  const ix = w * 0.44;
+  const iy = h * 0.46;
+  const rays = [
+    [[0, 0], [-68, -56], [-134, -108], [-198, -196]],
+    [[0, 0], [58, -44], [142, -98], [268, -182]],
+    [[0, 0], [42, 62], [116, 134], [214, 232]],
+    [[0, 0], [-54, 48], [-128, 128], [-220, 198]],
+    [[-68, -56], [-108, 12], [-174, 44]],
+    [[58, -44], [46, -128], [88, -198]],
+    [[42, 62], [-18, 138], [-34, 226]],
+    [[116, 134], [220, 102], [292, 118]],
+  ];
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < rays.length; i++) {
+    const pts = rays[i];
+    ctx.strokeStyle = 'rgba(6, 14, 20, 0.78)';
+    ctx.lineWidth = i < 4 ? 4.2 : 2.6;
+    ctx.beginPath();
+    pts.forEach(([dx, dy], idx) => (idx === 0 ? ctx.moveTo(ix + dx, iy + dy) : ctx.lineTo(ix + dx, iy + dy)));
+    ctx.stroke();
+
+    ctx.strokeStyle = i < 4 ? 'rgba(208, 238, 250, 0.78)' : 'rgba(182, 222, 240, 0.5)';
+    ctx.lineWidth = i < 4 ? 1.8 : 1.1;
+    ctx.beginPath();
+    pts.forEach(([dx, dy], idx) => (idx === 0 ? ctx.moveTo(ix + dx - 1.2, iy + dy - 1) : ctx.lineTo(ix + dx - 1.2, iy + dy - 1)));
+    ctx.stroke();
+  }
+
+  const impact = ctx.createRadialGradient(ix, iy, 2, ix, iy, 28);
+  impact.addColorStop(0, 'rgba(220, 244, 255, 0.5)');
+  impact.addColorStop(0.35, 'rgba(120, 180, 208, 0.16)');
+  impact.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = impact;
+  ctx.beginPath();
+  ctx.arc(ix, iy, 28, 0, Math.PI * 2);
+  ctx.fill();
+
+  tex.update(true);
+  return tex;
+}
+
 export function createRoom13(scene, options = {}) {
   const root = new TransformNode('room_room13', scene);
   const childNodes = [];
   const meshes = [];
-  const materials = [];
   const textures = [];
+  const materials = [];
   const lights = [];
   const interactables = [];
   let disposed = false;
@@ -135,10 +388,10 @@ export function createRoom13(scene, options = {}) {
       m.disableEdgesRendering?.();
       m.dispose(false, false);
     }
-    for (const node of childNodes) node.dispose();
-    for (const mat of materials) mat.dispose();
     for (const tex of textures) tex.dispose();
+    for (const mat of materials) mat.dispose();
     for (const light of lights) light.dispose();
+    for (const node of childNodes) node.dispose();
     root.dispose();
   };
 
@@ -151,6 +404,7 @@ export function createRoom13(scene, options = {}) {
   const tapeMeshes = [];
 
   const setBeat = (beat = 1, { reducedFlash = false } = {}) => {
+    if (disposed) return;
     const b = Math.min(3, Math.max(1, Number(beat) || 1));
     normalExitRoot?.setEnabled(b < 3);
     echoSeamRoot?.setEnabled(b >= 3);
@@ -193,480 +447,687 @@ export function createRoom13(scene, options = {}) {
     scene.fogColor = ROOM13_FOG.clone();
     scene.clearColor = ROOM13_CLEAR.clone();
 
-  const track = (mesh, parent = root) => {
-    mesh.parent = parent;
-    meshes.push(mesh);
-    return mesh;
-  };
-
-  const makeMaterial = (
-    name,
-    hex,
-    emissiveHex = null,
-    specularRgb = [0.01, 0.01, 0.01],
-    alpha = 1
-  ) => {
-    const mat = new StandardMaterial(name, scene);
-    mat.diffuseColor = Color3.FromHexString(hex);
-    if (emissiveHex) mat.emissiveColor = Color3.FromHexString(emissiveHex);
-    mat.specularColor = new Color3(...specularRgb);
-    mat.maxSimultaneousLights = 4;
-    if (alpha < 1) {
-      mat.alpha = alpha;
-    }
-    materials.push(mat);
-    return mat;
-  };
-
-  const applyInkEdges = (mesh, width = 0.72, epsilon = 0.95) => {
-    mesh.enableEdgesRendering(epsilon);
-    mesh.edgesWidth = width;
-    mesh.edgesColor = INK_EDGE_COLOR;
-    return mesh;
-  };
-
-  const tagInteractable = (mesh, interactId, label, promptText = null) => {
-    mesh.isPickable = true;
-    mesh.metadata = promptText ? { interactId, label, promptText } : { interactId, label };
-    return mesh;
-  };
-
-  const makeBox = (
-    name,
-    size,
-    pos,
-    material,
-    { checkCollisions = false, isPickable = false, parent = root, inkEdges = 0 } = {}
-  ) => {
-    const mesh = CreateBox(name, { width: size.x, height: size.y, depth: size.z }, scene);
-    mesh.position.set(pos.x, pos.y, pos.z);
-    mesh.material = material;
-    mesh.checkCollisions = checkCollisions;
-    mesh.isPickable = isPickable;
-    if (inkEdges > 0) applyInkEdges(mesh, inkEdges);
-    return track(mesh, parent);
-  };
-
-  // Đúng 3 đèn phòng (+ player_flashlight = 4 đèn toàn scene, giữ <= 4).
-  ambient = new HemisphericLight('room13_ambient', new Vector3(0.05, 1, -0.08), scene);
-  ambient.intensity = 0.3;
-  ambient.diffuse = Color3.FromHexString('#2c4e64');
-  ambient.groundColor = Color3.FromHexString('#08131d');
-  lights.push(ambient);
-
-  deskLight = new PointLight(
-    'room13_desk_light',
-    new Vector3(
-      ROOM13_CONFIG.lights.deskLight.x,
-      ROOM13_CONFIG.lights.deskLight.y,
-      ROOM13_CONFIG.lights.deskLight.z
-    ),
-    scene
-  );
-  deskLight.intensity = 1.35;
-  deskLight.range = 6.5;
-  deskLight.diffuse = Color3.FromHexString('#9bd4eb');
-  deskLight.specular = Color3.FromHexString('#1a3342');
-  deskLight.parent = root;
-  lights.push(deskLight);
-
-  portalLight = new PointLight(
-    'room13_portal_light',
-    new Vector3(
-      ROOM13_CONFIG.lights.portalLight.x,
-      ROOM13_CONFIG.lights.portalLight.y,
-      ROOM13_CONFIG.lights.portalLight.z
-    ),
-    scene
-  );
-  portalLight.intensity = 0.85;
-  portalLight.range = 5.2;
-  portalLight.diffuse = Color3.FromHexString('#6eb8d8');
-  portalLight.specular = Color3.FromHexString('#122634');
-  portalLight.parent = root;
-  lights.push(portalLight);
-
-  // Vật liệu màu phẳng mờ tông xanh lạnh ẩm mốc của Phòng 13.
-  const floorMat = makeMaterial('r13_floor_mat', '#10212e');
-  const ceilingMat = makeMaterial('r13_ceiling_mat', '#08121b');
-  const wallMat = makeMaterial('r13_wall_mat', '#14293a');
-  const wainscotMat = makeMaterial('r13_wainscot_mat', '#0d1c28');
-  const trimMat = makeMaterial('r13_trim_mat', '#0a141d');
-  const deskMat = makeMaterial('r13_desk_mat', '#1c2f3e');
-  const deskDarkMat = makeMaterial('r13_desk_dark_mat', '#13222e');
-  const stoolMat = makeMaterial('r13_stool_mat', '#192936');
-  const deckBodyMat = makeMaterial('r13_deck_body_mat', '#1b2630');
-  const deckTrimMat = makeMaterial('r13_deck_trim_mat', '#4d6475', '#0f1c24', [0.05, 0.06, 0.08]);
-  const lampStemMat = makeMaterial('r13_lamp_stem_mat', '#1a2733');
-  const lampShadeMat = makeMaterial('r13_lamp_shade_mat', '#a3d3e8', '#4f91ad', [0, 0, 0]);
-  const mirrorFrameMat = makeMaterial('r13_mirror_frame_mat', '#101d28');
-  const mirrorGlassMat = makeMaterial('r13_mirror_glass_mat', '#1d3546', '#0b1c28', [0.16, 0.2, 0.24]);
-  const mirrorCrackMat = makeMaterial('r13_mirror_crack_mat', '#cfe8f4', '#4d768a', [0, 0, 0]);
-  const silhouetteMat = makeMaterial('r13_silhouette_mat', '#070f16', '#03080d', [0, 0, 0]);
-
-  // Vật liệu tách riêng cho từng điểm tương tác để hover highlight không loang.
-  const micMetalMat = makeMaterial('r13_mic_metal_mat', '#354957', '#0e1921', [0.18, 0.2, 0.22]);
-  const micHeadMat = makeMaterial('r13_mic_head_mat', '#1a2733', '#0b151d', [0.08, 0.1, 0.12]);
-  const micCordMat = makeMaterial('r13_mic_cord_mat', '#121820', '#070b0f', [0.02, 0.02, 0.02]);
-
-  const tapeBodyMat = makeMaterial('r13_tape_body_mat', '#242f3b', '#0a121a', [0.08, 0.1, 0.12]);
-  const tapeLabelMat = makeMaterial('r13_tape_label_mat', '#d6c5a3', '#2e2517', [0, 0, 0]);
-  const tapeReelMat = makeMaterial('r13_tape_reel_mat', '#0d131a', '#060a0e', [0, 0, 0]);
-
-  const ticketPaperMat = makeMaterial('r13_ticket_paper_mat', '#d9c39b', '#362a18', [0, 0, 0]);
-  const ticketAccentMat = makeMaterial('r13_ticket_accent_mat', '#7a1f28', '#26080b', [0, 0, 0]);
-  const ticketInkMat = makeMaterial('r13_ticket_ink_mat', '#2b1e14', '#0f0a06', [0, 0, 0]);
-
-  const chalkMat = makeMaterial('r13_chalk_mat', '#d9f0fa', '#466778', [0, 0, 0]);
-
-  const exitFrameMat = makeMaterial('r13_exit_frame_mat', '#0e1c26');
-  const exitVoidMat = makeMaterial('r13_exit_void_mat', '#07121b', '#0d2638', [0, 0, 0]);
-  const exitThresholdMat = makeMaterial('r13_exit_threshold_mat', '#8ecae6', '#3a7c99', [0, 0, 0]);
-  const makeSoftGlowMaterial = (name, tex) => {
-    textures.push(tex);
-    const mat = new StandardMaterial(name, scene);
-    mat.diffuseColor = Color3.Black();
-    mat.emissiveColor = Color3.Black();
-    mat.specularColor = Color3.Black();
-    mat.disableLighting = true;
-    mat.emissiveTexture = tex;
-    mat.opacityTexture = tex;
-    mat.backFaceCulling = false;
-    mat.disableDepthWrite = true;
-    mat.maxSimultaneousLights = 4;
-    materials.push(mat);
-    return mat;
-  };
-  const echoVeilMat = makeSoftGlowMaterial('r13_echo_veil_mat', createEchoVeilTexture(scene, 'r13_echo_veil_tex'));
-  const echoSeamMat = makeSoftGlowMaterial('r13_echo_seam_mat', createEchoSeamTexture(scene, 'r13_echo_seam_tex'));
-
-  // --- Khối bao phòng cụt 3.20 × 3.40 × 3.10 m (chỉ 1 cửa duy nhất ở vách Tây) ---
-  const { xMin, xMax, yMin, yMax, zMin, zMax, wallThickness: t } = ROOM13_CONFIG.bounds;
-  const width = xMax - xMin;
-  const depth = zMax - zMin;
-  const height = yMax - yMin;
-  const cx = (xMin + xMax) / 2;
-  const cy = (yMin + yMax) / 2;
-  const cz = (zMin + zMax) / 2;
-  const wh = ROOM13_CONFIG.wainscotHeight;
-
-  makeBox('r13_floor', { x: width, y: t, z: depth }, { x: cx, y: yMin - t / 2, z: cz }, floorMat, {
-    checkCollisions: true,
-  });
-  makeBox('r13_ceiling', { x: width, y: t, z: depth }, { x: cx, y: yMax + t / 2, z: cz }, ceilingMat, {
-    checkCollisions: true,
-  });
-  makeBox('r13_wall_west', { x: t, y: height, z: depth }, { x: xMin - t / 2, y: cy, z: cz }, wallMat, {
-    checkCollisions: true,
-  });
-  makeBox('r13_wall_east', { x: t, y: height, z: depth }, { x: xMax + t / 2, y: cy, z: cz }, wallMat, {
-    checkCollisions: true,
-  });
-  makeBox('r13_wall_south', { x: width + t * 2, y: height, z: t }, { x: cx, y: cy, z: zMin - t / 2 }, wallMat, {
-    checkCollisions: true,
-  });
-  makeBox('r13_wall_north', { x: width + t * 2, y: height, z: t }, { x: cx, y: cy, z: zMax + t / 2 }, wallMat, {
-    checkCollisions: true,
-  });
-
-  // Lam chân tường (ngắt gọn tại lối ra vách Tây)
-  const addWainscotSpan = (name, fixedCoord, from, to, axis) => {
-    const len = to - from;
-    if (len <= 0.05) return;
-    const mid = (from + to) / 2;
-    const isX = axis === 'x';
-    const x = isX ? mid : fixedCoord;
-    const z = isX ? fixedCoord : mid;
-    makeBox(`${name}_panel`, { x: isX ? len : 0.03, y: wh, z: isX ? 0.03 : len }, { x, y: wh / 2, z }, wainscotMat);
-    makeBox(`${name}_cap`, { x: isX ? len : 0.055, y: 0.045, z: isX ? 0.055 : len }, { x, y: wh, z }, trimMat, {
-      inkEdges: 0.65,
-    });
-    makeBox(`${name}_base`, { x: isX ? len : 0.04, y: 0.11, z: isX ? 0.04 : len }, { x, y: 0.055, z }, trimMat);
-  };
-  const doorHalf = (ROOM13_CONFIG.door.width + 0.16) / 2;
-  addWainscotSpan('r13_ws_west_s', xMin + 0.015, zMin, -doorHalf, 'z');
-  addWainscotSpan('r13_ws_west_n', xMin + 0.015, doorHalf, zMax, 'z');
-  addWainscotSpan('r13_ws_east', xMax - 0.015, zMin, zMax, 'z');
-  addWainscotSpan('r13_ws_south', zMin + 0.015, xMin, xMax, 'x');
-  addWainscotSpan('r13_ws_north', zMax - 0.015, xMin, xMax, 'x');
-
-  // Phào trần & 1 đèn treo trần trang trí ứng với deskLight
-  makeBox('r13_crown_n', { x: width, y: 0.12, z: 0.08 }, { x: cx, y: yMax - 0.06, z: zMax - 0.04 }, trimMat, { inkEdges: 0.6 });
-  makeBox('r13_crown_s', { x: width, y: 0.12, z: 0.08 }, { x: cx, y: yMax - 0.06, z: zMin + 0.04 }, trimMat, { inkEdges: 0.6 });
-  makeBox('r13_crown_w', { x: 0.08, y: 0.12, z: depth }, { x: xMin + 0.04, y: yMax - 0.06, z: cz }, trimMat, { inkEdges: 0.6 });
-  makeBox('r13_crown_e', { x: 0.08, y: 0.12, z: depth }, { x: xMax - 0.04, y: yMax - 0.06, z: cz }, trimMat, { inkEdges: 0.6 });
-
-  const lp = ROOM13_CONFIG.lights.deskLight;
-  const stem = CreateCylinder('r13_pendant_stem', { diameter: 0.032, height: Math.max(0.12, yMax - lp.y), tessellation: 10 }, scene);
-  stem.position.set(lp.x, (yMax + lp.y) / 2, lp.z);
-  stem.material = lampStemMat;
-  stem.checkCollisions = false;
-  stem.isPickable = false;
-  track(stem);
-
-  const shade = CreateCylinder(
-    'r13_pendant_shade',
-    { diameterTop: 0.11, diameterBottom: 0.34, height: 0.1, tessellation: 12 },
-    scene
-  );
-  shade.position.set(lp.x, lp.y + 0.02, lp.z);
-  shade.material = lampShadeMat;
-  shade.checkCollisions = false;
-  shade.isPickable = false;
-  track(shade);
-
-  // --- Gương nứt trên vách cụt phía Đông + bóng Phúc (chỉ hiện Nhịp 2) ---
-  const mc = ROOM13_CONFIG.mirror;
-  makeBox('r13_mirror_frame', { x: 0.06, y: mc.height, z: mc.width }, { x: mc.x, y: mc.y, z: mc.z }, mirrorFrameMat, {
-    inkEdges: 0.78,
-  });
-  makeBox('r13_mirror_glass', { x: 0.03, y: mc.height - 0.14, z: mc.width - 0.14 }, { x: mc.x - 0.025, y: mc.y, z: mc.z }, mirrorGlassMat);
-  const mirrorCracks = [
-    { dy: 0.08, dz: 0.0, len: 1.02, rotX: 0.68 },
-    { dy: -0.18, dz: -0.16, len: 0.56, rotX: -0.52 },
-    { dy: 0.24, dz: 0.2, len: 0.44, rotX: -1.12 },
-  ];
-  mirrorCracks.forEach((cr, idx) => {
-    const crack = makeBox(
-      `r13_mirror_crack_${idx}`,
-      { x: 0.012, y: 0.016, z: cr.len },
-      { x: mc.x - 0.044, y: mc.y + cr.dy, z: mc.z + cr.dz },
-      mirrorCrackMat
-    );
-    crack.rotation.x = cr.rotX;
-  });
-
-  phucSilhouetteRoot = new TransformNode('r13_phuc_silhouette_root', scene);
-  phucSilhouetteRoot.parent = root;
-  childNodes.push(phucSilhouetteRoot);
-  {
-    const sx = mc.x - 0.035;
-    makeBox('r13_phuc_torso', { x: 0.02, y: 0.54, z: 0.4 }, { x: sx, y: mc.y - 0.24, z: mc.z }, silhouetteMat, {
-      parent: phucSilhouetteRoot,
-    });
-    makeBox('r13_phuc_shoulders', { x: 0.02, y: 0.14, z: 0.5 }, { x: sx, y: mc.y - 0.02, z: mc.z }, silhouetteMat, {
-      parent: phucSilhouetteRoot,
-    });
-    makeBox('r13_phuc_neck', { x: 0.02, y: 0.11, z: 0.12 }, { x: sx, y: mc.y + 0.09, z: mc.z }, silhouetteMat, {
-      parent: phucSilhouetteRoot,
-    });
-    const head = CreateCylinder('r13_phuc_head', { diameter: 0.22, height: 0.26, tessellation: 12 }, scene);
-    track(head, phucSilhouetteRoot);
-    head.rotation.z = Math.PI / 2;
-    head.scaling.set(1.0, 0.1, 0.88);
-    head.position.set(sx, mc.y + 0.24, mc.z);
-    head.material = silhouetteMat;
-    head.checkCollisions = false;
-    head.isPickable = false;
-  }
-  phucSilhouetteRoot.setEnabled(false);
-
-  // --- Bàn ghi âm (vách Đông, khoang gầm trống giữa z ∈ [-0.40, +0.40] để nhìn thấy vé tàu) ---
-  const dk = ROOM13_CONFIG.desk;
-  {
-    const pedH = dk.height - 0.055;
-    makeBox('r13_desk_top', { x: dk.depthX, y: 0.055, z: dk.widthZ }, { x: dk.x, y: dk.height - 0.0275, z: dk.z }, deskMat, {
-      checkCollisions: true,
-      inkEdges: 0.74,
-    });
-    makeBox('r13_desk_ped_s', { x: dk.depthX - 0.06, y: pedH, z: 0.36 }, { x: dk.x, y: pedH / 2, z: dk.z - 0.58 }, deskDarkMat, {
-      checkCollisions: true,
-      inkEdges: 0.65,
-    });
-    makeBox('r13_desk_ped_n', { x: dk.depthX - 0.06, y: pedH, z: 0.36 }, { x: dk.x, y: pedH / 2, z: dk.z + 0.58 }, deskDarkMat, {
-      checkCollisions: true,
-      inkEdges: 0.65,
-    });
-    // Đầu máy cassette trang trí góc Nam mặt bàn
-    makeBox('r13_deck_body', { x: 0.28, y: 0.13, z: 0.36 }, { x: 2.6, y: dk.height + 0.065, z: -0.56 }, deckBodyMat, {
-      inkEdges: 0.65,
-    });
-    makeBox('r13_deck_window', { x: 0.02, y: 0.06, z: 0.18 }, { x: 2.455, y: dk.height + 0.08, z: -0.56 }, deckTrimMat);
-    // Ghế đẩu lệch sang góc Nam (không cản đường tới gầm bàn)
-    const stoolSeat = CreateCylinder('r13_stool_seat', { diameter: 0.34, height: 0.05, tessellation: 12 }, scene);
-    stoolSeat.position.set(2.05, 0.44, -1.12);
-    stoolSeat.material = stoolMat;
-    stoolSeat.checkCollisions = false;
-    stoolSeat.isPickable = false;
-    track(stoolSeat);
-    const stoolLeg = CreateCylinder('r13_stool_leg', { diameter: 0.06, height: 0.42, tessellation: 10 }, scene);
-    stoolLeg.position.set(2.05, 0.21, -1.12);
-    stoolLeg.material = deskDarkMat;
-    stoolLeg.checkCollisions = false;
-    stoolLeg.isPickable = false;
-    track(stoolLeg);
-  }
-
-  // --- Hotspot 1: r13_mic (Micro không cắm điện trên bàn) ---
-  {
-    const id = 'r13_mic';
-    const label = 'Micro không cắm điện';
-    const promptText = 'Kiểm tra micro không cắm điện';
-    const mx = 2.42;
-    const my = dk.height;
-    const mz = 0.44;
-
-    const base = CreateCylinder(`${id}_base`, { diameter: 0.15, height: 0.028, tessellation: 12 }, scene);
-    base.position.set(mx, my + 0.014, mz);
-    base.material = micMetalMat;
-    tagInteractable(track(base), id, label, promptText);
-
-    const stand = CreateCylinder(`${id}_stand`, { diameter: 0.022, height: 0.24, tessellation: 10 }, scene);
-    stand.position.set(mx, my + 0.14, mz);
-    stand.material = micMetalMat;
-    tagInteractable(track(stand), id, label, promptText);
-
-    const capsule = CreateCylinder(id, { diameter: 0.078, height: 0.13, tessellation: 12 }, scene);
-    capsule.position.set(mx - 0.02, my + 0.28, mz);
-    capsule.rotation.z = 0.52;
-    capsule.material = micHeadMat;
-    applyInkEdges(capsule, 0.55);
-    tagInteractable(track(capsule), id, label, promptText);
-
-    // Đoạn dây rời đứt ngắn nằm cạnh đế micro (không cắm vào ổ điện nào)
-    const stubCord = makeBox(`${id}_cord_stub`, { x: 0.14, y: 0.016, z: 0.022 }, { x: mx + 0.1, y: my + 0.008, z: mz + 0.1 }, micCordMat);
-    stubCord.rotation.y = 0.48;
-    tagInteractable(stubCord, id, label, promptText);
-    interactables.push({ id, label });
-  }
-
-  // --- Hotspot 2: r13_tape (Cuộn băng của Phúc — ev_phuc_tape) ---
-  {
-    const id = 'r13_tape';
-    const label = 'Cuộn băng của Phúc';
-    const tx = 2.38;
-    const ty = dk.height + 0.016;
-    const tz = -0.16;
-    const addTape = (mesh) => {
-      tagInteractable(mesh, id, label, 'Nhặt cuộn băng của Phúc');
-      tapeMeshes.push(mesh);
+    const track = (mesh, parent = root) => {
+      mesh.parent = parent;
+      meshes.push(mesh);
       return mesh;
     };
 
-    const body = makeBox(id, { x: 0.2, y: 0.032, z: 0.13 }, { x: tx, y: ty, z: tz }, tapeBodyMat, { inkEdges: 0.65 });
-    body.rotation.y = 0.16;
-    addTape(body);
+    const makeMaterial = (
+      name,
+      hex,
+      emissiveHex = null,
+      specularRgb = [0.008, 0.008, 0.008],
+      alpha = 1
+    ) => {
+      const mat = new StandardMaterial(name, scene);
+      mat.diffuseColor = Color3.FromHexString(hex);
+      if (emissiveHex) mat.emissiveColor = Color3.FromHexString(emissiveHex);
+      mat.specularColor = new Color3(...specularRgb);
+      mat.maxSimultaneousLights = 4;
+      if (alpha < 1) {
+        mat.alpha = alpha;
+      }
+      materials.push(mat);
+      return mat;
+    };
 
-    const labelStrip = makeBox(`${id}_label`, { x: 0.15, y: 0.01, z: 0.055 }, { x: tx - 0.005, y: ty + 0.018, z: tz + 0.01 }, tapeLabelMat);
-    labelStrip.rotation.y = 0.16;
-    addTape(labelStrip);
+    const applyInkEdges = (mesh, width = 0.72, epsilon = 0.95) => {
+      mesh.enableEdgesRendering(epsilon);
+      mesh.edgesWidth = width;
+      mesh.edgesColor = INK_EDGE_COLOR;
+      return mesh;
+    };
 
-    for (const dz of [-0.028, 0.028]) {
-      const reel = CreateCylinder(`${id}_reel_${dz < 0 ? 's' : 'n'}`, { diameter: 0.036, height: 0.016, tessellation: 10 }, scene);
-      reel.position.set(tx + (dz < 0 ? -0.04 : 0.04), ty + 0.016, tz - 0.022 + dz * 0.2);
-      reel.material = tapeReelMat;
-      addTape(track(reel));
-    }
-    interactables.push({ id, label });
-  }
+    const tagInteractable = (mesh, interactId, label, promptText = null) => {
+      mesh.isPickable = true;
+      mesh.metadata = promptText ? { interactId, label, promptText } : { interactId, label };
+      return mesh;
+    };
 
-  // --- Hotspot 3: r13_ticket (Vé tàu dưới gầm bàn — ev_train_ticket) ---
-  {
-    const id = 'r13_ticket';
-    const label = 'Vé tàu dưới bàn';
-    const promptText = 'Nhặt vé tàu dưới gầm bàn';
-    const kx = 2.15;
-    const ky = 0.015;
-    const kz = 0.04;
-
-    const card = makeBox(id, { x: 0.22, y: 0.02, z: 0.12 }, { x: kx, y: ky, z: kz }, ticketPaperMat, { inkEdges: 0.55 });
-    card.rotation.y = 0.28;
-    tagInteractable(card, id, label, promptText);
-
-    const stripe = makeBox(`${id}_accent`, { x: 0.18, y: 0.008, z: 0.028 }, { x: kx, y: ky + 0.012, z: kz - 0.018 }, ticketAccentMat);
-    stripe.rotation.y = 0.28;
-    tagInteractable(stripe, id, label, promptText);
-
-    const tally = makeBox(`${id}_tally`, { x: 0.08, y: 0.008, z: 0.018 }, { x: kx - 0.03, y: ky + 0.012, z: kz + 0.024 }, ticketInkMat);
-    tally.rotation.y = 0.28;
-    tagInteractable(tally, id, label, promptText);
-    interactables.push({ id, label });
-  }
-
-  // --- Hotspot 4: r13_chalk (Vệt phấn trắng chạy từ chân bàn về lối mở sang Phòng hóa trang rồi đứt sát tường cụt) ---
-  {
-    const id = 'r13_chalk';
-    const label = 'Vệt phấn trắng';
-    const promptText = 'Kiểm tra vệt phấn trắng trên sàn';
-    const dashes = [
-      { x: 2.1, z: 0.24, len: 0.26, rotY: 0.24 },
-      { x: 1.78, z: 0.16, len: 0.28, rotY: 0.22 },
-      { x: 1.42, z: 0.08, len: 0.3, rotY: 0.28 },
-      { x: 1.06, z: -0.02, len: 0.28, rotY: 0.36 },
-      { x: 0.72, z: -0.16, len: 0.26, rotY: 0.72 },
-      { x: 0.44, z: -0.4, len: 0.26, rotY: 0.84 },
-      { x: 0.2, z: -0.66, len: 0.24, rotY: 0.9 },
-    ];
-    dashes.forEach((d, idx) => {
-      const dash = makeBox(
-        idx === 0 ? id : `${id}_${idx}`,
-        { x: d.len, y: 0.012, z: 0.11 },
-        { x: d.x, y: 0.008, z: d.z },
-        chalkMat
+    const makeBox = (
+      name,
+      size,
+      pos,
+      material,
+      {
+        checkCollisions = false,
+        isPickable = false,
+        parent = root,
+        wrap = false,
+        faceUV = undefined,
+        topBaseAt = undefined,
+        inkEdges = 0,
+      } = {}
+    ) => {
+      const mesh = CreateBox(
+        name,
+        { width: size.x, height: size.y, depth: size.z, wrap, faceUV, topBaseAt },
+        scene
       );
-      dash.rotation.y = d.rotY;
-      tagInteractable(dash, id, label, promptText);
+      mesh.position.set(pos.x, pos.y, pos.z);
+      mesh.material = material;
+      mesh.checkCollisions = checkCollisions;
+      mesh.isPickable = isPickable;
+      if (inkEdges > 0) applyInkEdges(mesh, inkEdges);
+      return track(mesh, parent);
+    };
+
+    // Đúng 3 đèn phòng (+ player_flashlight = 4 đèn toàn scene, giữ <= 4).
+    ambient = new HemisphericLight('room13_ambient', new Vector3(0.05, 1, -0.08), scene);
+    ambient.intensity = 0.3;
+    ambient.diffuse = Color3.FromHexString('#2c4e64');
+    ambient.groundColor = Color3.FromHexString('#08131d');
+    lights.push(ambient);
+
+    deskLight = new PointLight(
+      'room13_desk_light',
+      new Vector3(
+        ROOM13_CONFIG.lights.deskLight.x,
+        ROOM13_CONFIG.lights.deskLight.y,
+        ROOM13_CONFIG.lights.deskLight.z
+      ),
+      scene
+    );
+    deskLight.intensity = 1.35;
+    deskLight.range = 6.5;
+    deskLight.diffuse = Color3.FromHexString('#9bd4eb');
+    deskLight.specular = Color3.FromHexString('#1a3342');
+    deskLight.parent = root;
+    lights.push(deskLight);
+
+    portalLight = new PointLight(
+      'room13_portal_light',
+      new Vector3(
+        ROOM13_CONFIG.lights.portalLight.x,
+        ROOM13_CONFIG.lights.portalLight.y,
+        ROOM13_CONFIG.lights.portalLight.z
+      ),
+      scene
+    );
+    portalLight.intensity = 0.85;
+    portalLight.range = 5.2;
+    portalLight.diffuse = Color3.FromHexString('#6eb8d8');
+    portalLight.specular = Color3.FromHexString('#122634');
+    portalLight.parent = root;
+    lights.push(portalLight);
+
+    // --- Texture tái dùng từ public/3d/auditorium/ + DynamicTexture (tất cả vào textures[]) ---
+    const floorDiffTex = loadTex(
+      scene,
+      './3d/auditorium/aud_stage_floor.webp',
+      { wrapU: Texture.WRAP_ADDRESSMODE, wrapV: Texture.WRAP_ADDRESSMODE, uScale: 2.0, vScale: 2.2 },
+      textures
+    );
+    const floorNormTex = loadTex(
+      scene,
+      './3d/auditorium/aud_stage_floor_normal.webp',
+      { wrapU: Texture.WRAP_ADDRESSMODE, wrapV: Texture.WRAP_ADDRESSMODE, uScale: 2.0, vScale: 2.2 },
+      textures
+    );
+    const wallTex = loadTex(
+      scene,
+      './3d/auditorium/aud_plaster_upper.webp',
+      { wrapU: Texture.WRAP_ADDRESSMODE, wrapV: Texture.WRAP_ADDRESSMODE, uScale: 1, vScale: 1 },
+      textures
+    );
+    const woodTex = loadTex(
+      scene,
+      './3d/auditorium/aud_wood_wainscot.webp',
+      { wrapU: Texture.WRAP_ADDRESSMODE, wrapV: Texture.CLAMP_ADDRESSMODE, uScale: 1, vScale: 1 },
+      textures
+    );
+    const deskTopDiffTex = loadTex(
+      scene,
+      './3d/auditorium/aud_stage_floor.webp',
+      { wrapU: Texture.WRAP_ADDRESSMODE, wrapV: Texture.WRAP_ADDRESSMODE, uScale: 1.4, vScale: 0.9 },
+      textures
+    );
+    const deskTopNormTex = loadTex(
+      scene,
+      './3d/auditorium/aud_stage_floor_normal.webp',
+      { wrapU: Texture.WRAP_ADDRESSMODE, wrapV: Texture.WRAP_ADDRESSMODE, uScale: 1.4, vScale: 0.9 },
+      textures
+    );
+    const ceilingTex = loadTex(
+      scene,
+      './3d/auditorium/aud_ceiling.webp',
+      { wrapU: Texture.MIRROR_ADDRESSMODE, wrapV: Texture.MIRROR_ADDRESSMODE, uScale: 1.6, vScale: 1.6 },
+      textures
+    );
+    const dampTex = createNoiseSurfaceTexture(
+      scene,
+      'r13_damp_stain_tex',
+      {
+        width: 256,
+        height: 256,
+        alpha: true,
+        stainColors: ['rgba(7, 22, 32, 0.42)', 'rgba(14, 38, 52, 0.34)', 'rgba(22, 54, 66, 0.24)'],
+        speckCount: 180,
+        streakCount: 18,
+        seed: 1313,
+        wrapU: Texture.CLAMP_ADDRESSMODE,
+        wrapV: Texture.CLAMP_ADDRESSMODE,
+      },
+      textures
+    );
+    const metalTex = createNoiseSurfaceTexture(
+      scene,
+      'r13_metal_noise_tex',
+      {
+        width: 128,
+        height: 128,
+        baseHex: '#1f2d38',
+        stainColors: ['rgba(10, 18, 24, 0.32)', 'rgba(84, 112, 130, 0.14)'],
+        speckCount: 140,
+        streakCount: 16,
+        seed: 42,
+      },
+      textures
+    );
+
+    // --- Vật liệu tông xanh lạnh ẩm mốc (lì, maxSimultaneousLights = 4) ---
+    const floorMat = makeMaterial('r13_floor_mat', '#3e66c8', null, [0.005, 0.008, 0.01]);
+    floorMat.diffuseTexture = floorDiffTex;
+    floorMat.bumpTexture = floorNormTex;
+    floorMat.bumpTexture.level = 0.2;
+
+    const ceilingMat = makeMaterial('r13_ceiling_mat', '#284254', null, [0, 0, 0]);
+    ceilingMat.diffuseTexture = ceilingTex;
+
+    const wallMat = makeMaterial('r13_wall_mat', '#486d80', null, [0, 0, 0]);
+    wallMat.diffuseTexture = wallTex;
+
+    const dampMat = makeMaterial('r13_damp_mat', '#7ea8bc', null, [0, 0, 0], 0.52);
+    dampMat.diffuseTexture = dampTex;
+    dampMat.useAlphaFromDiffuseTexture = true;
+    dampMat.disableDepthWrite = true;
+    dampMat.backFaceCulling = false;
+
+    const wainscotMat = makeMaterial('r13_wainscot_mat', '#2d4c5e', null, [0.005, 0.008, 0.01]);
+    wainscotMat.diffuseTexture = woodTex;
+
+    const trimMat = makeMaterial('r13_trim_mat', '#0a141d');
+
+    const deskMat = makeMaterial('r13_desk_mat', '#385872', null, [0.01, 0.012, 0.014]);
+    deskMat.diffuseTexture = deskTopDiffTex;
+    deskMat.bumpTexture = deskTopNormTex;
+    deskMat.bumpTexture.level = 0.08;
+
+    const deskDarkMat = makeMaterial('r13_desk_dark_mat', '#2a4459', null, [0.01, 0.012, 0.014]);
+    deskDarkMat.diffuseTexture = woodTex;
+
+    const stoolMat = makeMaterial('r13_stool_mat', '#192936');
+    const deckBodyMat = makeMaterial('r13_deck_body_mat', '#6d8594', null, [0.03, 0.04, 0.05]);
+    deckBodyMat.diffuseTexture = metalTex;
+    const deckTrimMat = makeMaterial('r13_deck_trim_mat', '#4d6475', '#0f1c24', [0.05, 0.06, 0.08]);
+    const lampStemMat = makeMaterial('r13_lamp_stem_mat', '#1a2733');
+    const lampShadeMat = makeMaterial('r13_lamp_shade_mat', '#a3d3e8', '#4f91ad', [0, 0, 0]);
+    const mirrorFrameMat = makeMaterial('r13_mirror_frame_mat', '#101d28');
+    const mirrorGlassTex = createCrackedMirrorTexture(scene, 'r13_mirror_glass_tex', textures);
+    const mirrorGlassMat = makeMaterial('r13_mirror_glass_mat', '#d8eef7', '#1a3547', [0.14, 0.18, 0.22]);
+    mirrorGlassMat.diffuseTexture = mirrorGlassTex;
+    const silhouetteMat = makeMaterial('r13_silhouette_mat', '#070f16', '#03080d', [0, 0, 0]);
+
+    // Vật liệu tách riêng cho từng điểm tương tác (matOverlaps = 0).
+    const micMetalMat = makeMaterial('r13_mic_metal_mat', '#354957', '#0e1921', [0.18, 0.2, 0.22]);
+    const micHeadMat = makeMaterial('r13_mic_head_mat', '#1a2733', '#0b151d', [0.08, 0.1, 0.12]);
+    const micCordMat = makeMaterial('r13_mic_cord_mat', '#121820', '#070b0f', [0.02, 0.02, 0.02]);
+
+    const tapeBodyMat = makeMaterial('r13_tape_body_mat', '#7c94a3', '#080e14', [0.03, 0.04, 0.05]);
+    tapeBodyMat.diffuseTexture = metalTex;
+    const tapeLabelMat = makeMaterial('r13_tape_label_mat', '#ece2cb', '#262016', [0, 0, 0]);
+    const tapeReelMat = makeMaterial('r13_tape_reel_mat', '#2c3d4a', '#0a1218', [0.06, 0.08, 0.1]);
+
+    const ticketPaperMat = makeMaterial('r13_ticket_paper_mat', '#efe4cc', '#2b2318', [0, 0, 0]);
+
+    const chalkTex = createNoiseSurfaceTexture(
+      scene,
+      'r13_chalk_tex',
+      {
+        width: 256,
+        height: 128,
+        alpha: true,
+        speckCount: 0,
+        streakCount: 0,
+        seed: 2013,
+        wrapU: Texture.CLAMP_ADDRESSMODE,
+        wrapV: Texture.CLAMP_ADDRESSMODE,
+        customDraw: drawChalkDecal,
+      },
+      textures
+    );
+    const chalkMat = makeMaterial('r13_chalk_mat', '#e4f5fc', '#3c5d70', [0, 0, 0]);
+    chalkMat.diffuseTexture = chalkTex;
+    chalkMat.useAlphaFromDiffuseTexture = true;
+    chalkMat.disableDepthWrite = true;
+    chalkMat.backFaceCulling = false;
+
+    const exitFrameMat = makeMaterial('r13_exit_frame_mat', '#0e1c26');
+    const exitVoidMat = makeMaterial('r13_exit_void_mat', '#07121b', '#0d2638', [0, 0, 0]);
+    const exitThresholdMat = makeMaterial('r13_exit_threshold_mat', '#8ecae6', '#3a7c99', [0, 0, 0]);
+    const makeSoftGlowMaterial = (name, tex) => {
+      textures.push(tex);
+      const mat = new StandardMaterial(name, scene);
+      mat.diffuseColor = Color3.Black();
+      mat.emissiveColor = Color3.Black();
+      mat.specularColor = Color3.Black();
+      mat.disableLighting = true;
+      mat.emissiveTexture = tex;
+      mat.opacityTexture = tex;
+      mat.backFaceCulling = false;
+      mat.disableDepthWrite = true;
+      mat.maxSimultaneousLights = 4;
+      materials.push(mat);
+      return mat;
+    };
+    const echoVeilMat = makeSoftGlowMaterial('r13_echo_veil_mat', createEchoVeilTexture(scene, 'r13_echo_veil_tex'));
+    const echoSeamMat = makeSoftGlowMaterial('r13_echo_seam_mat', createEchoSeamTexture(scene, 'r13_echo_seam_tex'));
+
+    // --- Khối bao phòng cụt 3.20 × 3.40 × 3.10 m (chỉ 1 cửa duy nhất ở vách Tây) ---
+    const { xMin, xMax, yMin, yMax, zMin, zMax, wallThickness: t } = ROOM13_CONFIG.bounds;
+    const width = xMax - xMin;
+    const depth = zMax - zMin;
+    const height = yMax - yMin;
+    const cx = (xMin + xMax) / 2;
+    const cy = (yMin + yMax) / 2;
+    const cz = (zMin + zMax) / 2;
+    const wh = ROOM13_CONFIG.wainscotHeight;
+    const wallUV = (size, uOffset) =>
+      makeWorldBoxUVs(size, 2.4, height - wh, { vMin: -wh / (height - wh), vMax: 1.0, uOffset });
+
+    makeBox('r13_floor', { x: width, y: t, z: depth }, { x: cx, y: yMin - t / 2, z: cz }, floorMat, {
+      checkCollisions: true,
+      wrap: true,
+      topBaseAt: 2,
     });
-    interactables.push({ id, label });
-  }
+    makeBox('r13_ceiling', { x: width, y: t, z: depth }, { x: cx, y: yMax + t / 2, z: cz }, ceilingMat, {
+      checkCollisions: true,
+      wrap: true,
+    });
 
-  // --- Hotspot 5: door_room13_to_dressing (Lối ra vách Tây; Nhịp 3 ẩn cửa, giữ khe tiếng vọng) ---
-  normalExitRoot = new TransformNode('r13_normal_exit_root', scene);
-  normalExitRoot.parent = root;
-  childNodes.push(normalExitRoot);
-  echoSeamRoot = new TransformNode('r13_echo_seam_root', scene);
-  echoSeamRoot.parent = root;
-  childNodes.push(echoSeamRoot);
-  {
-    const id = 'door_room13_to_dressing';
-    const label = 'Lối ra Phòng hóa trang';
-    const cfg = ROOM13_CONFIG.door;
+    const weSize = { x: t, y: height, z: depth };
+    const snSize = { x: width + t * 2, y: height, z: t };
+    makeBox('r13_wall_west', weSize, { x: xMin - t / 2, y: cy, z: cz }, wallMat, {
+      checkCollisions: true,
+      wrap: true,
+      faceUV: wallUV(weSize, 0.13),
+    });
+    makeBox('r13_wall_east', weSize, { x: xMax + t / 2, y: cy, z: cz }, wallMat, {
+      checkCollisions: true,
+      wrap: true,
+      faceUV: wallUV(weSize, 0.57),
+    });
+    makeBox('r13_wall_south', snSize, { x: cx, y: cy, z: zMin - t / 2 }, wallMat, {
+      checkCollisions: true,
+      wrap: true,
+      faceUV: wallUV(snSize, 0.31),
+    });
+    makeBox('r13_wall_north', snSize, { x: cx, y: cy, z: zMax + t / 2 }, wallMat, {
+      checkCollisions: true,
+      wrap: true,
+      faceUV: wallUV(snSize, 0.79),
+    });
 
-    const frame = makeBox(
-      `${id}_frame`,
-      { x: 0.06, y: cfg.height + 0.08, z: cfg.width + 0.16 },
-      { x: cfg.x, y: cfg.y, z: cfg.z },
-      exitFrameMat,
-      { parent: normalExitRoot, inkEdges: 0.75 }
-    );
-    tagInteractable(frame, id, label, 'Quay lại Phòng hóa trang');
-
-    const voidDoor = makeBox(
-      id,
-      { x: 0.04, y: cfg.height, z: cfg.width },
-      { x: cfg.x - 0.01, y: cfg.y, z: cfg.z },
-      exitVoidMat,
-      { parent: normalExitRoot }
-    );
-    tagInteractable(voidDoor, id, label, 'Quay lại Phòng hóa trang');
-
-    const sill = makeBox(
-      `${id}_sill`,
-      { x: 0.09, y: 0.024, z: cfg.width },
-      { x: cfg.x + 0.03, y: 0.012, z: cfg.z },
-      exitThresholdMat,
-      { parent: normalExitRoot }
-    );
-    tagInteractable(sill, id, label, 'Quay lại Phòng hóa trang');
-
-    // Nhịp 3: cửa biến mất thành tường kín, giữ khe sáng mờ viền mềm và vùng trigger thoát an toàn.
-    const veil = CreatePlane(`${id}_echo_veil`, { width: 1.06, height: 2.08 }, scene);
-    veil.position.set(cfg.x + 0.006, 1.04, cfg.z);
-    veil.rotation.y = -Math.PI / 2;
-    veil.material = echoVeilMat;
-    veil.checkCollisions = false;
-    tagInteractable(track(veil, echoSeamRoot), id, 'Khe tiếng vọng', 'Thoát qua khe tiếng vọng');
-
-    for (const dz of [-0.42, 0.42]) {
-      const strip = CreatePlane(`${id}_echo_strip_${dz < 0 ? 's' : 'n'}`, { width: 0.28, height: 2.04 }, scene);
-      strip.position.set(cfg.x + 0.014, 1.02, cfg.z + dz);
-      strip.rotation.y = -Math.PI / 2;
-      strip.material = echoSeamMat;
-      strip.checkCollisions = false;
-      tagInteractable(track(strip, echoSeamRoot), id, 'Khe tiếng vọng', 'Thoát qua khe tiếng vọng');
+    // Lớp loang ẩm nhẹ trên tường (alpha < 0.85, không pickable, không chắn tia tương tác).
+    const dampY = (wh + yMax) / 2;
+    const dampH = yMax - wh - 0.14;
+    const dampSpecs = [
+      { name: 'r13_damp_wall_west', w: depth - 0.08, x: xMin + 0.004, z: cz, rotY: -Math.PI / 2 },
+      { name: 'r13_damp_wall_east', w: depth - 0.08, x: xMax - 0.004, z: cz, rotY: Math.PI / 2 },
+      { name: 'r13_damp_wall_south', w: width - 0.08, x: cx, z: zMin + 0.004, rotY: Math.PI },
+      { name: 'r13_damp_wall_north', w: width - 0.08, x: cx, z: zMax - 0.004, rotY: 0 },
+    ];
+    for (const ds of dampSpecs) {
+      const decal = CreatePlane(ds.name, { width: ds.w, height: dampH }, scene);
+      decal.position.set(ds.x, dampY, ds.z);
+      decal.rotation.y = ds.rotY;
+      decal.material = dampMat;
+      decal.checkCollisions = false;
+      decal.isPickable = false;
+      track(decal);
     }
-    interactables.push({ id, label });
-  }
+
+    // Lam chân tường (ngắt gọn tại lối ra vách Tây)
+    const addWainscotSpan = (name, fixedCoord, from, to, axis) => {
+      const len = to - from;
+      if (len <= 0.05) return;
+      const mid = (from + to) / 2;
+      const isX = axis === 'x';
+      const x = isX ? mid : fixedCoord;
+      const z = isX ? fixedCoord : mid;
+      const panelSize = { x: isX ? len : 0.03, y: wh, z: isX ? 0.03 : len };
+      makeBox(`${name}_panel`, panelSize, { x, y: wh / 2, z }, wainscotMat, {
+        wrap: true,
+        faceUV: makeWorldBoxUVs(panelSize, 2.0, wh, { vMin: 0, vMax: 1 }),
+      });
+      makeBox(`${name}_cap`, { x: isX ? len : 0.055, y: 0.045, z: isX ? 0.055 : len }, { x, y: wh, z }, trimMat, {
+        inkEdges: 0.65,
+      });
+      makeBox(`${name}_base`, { x: isX ? len : 0.04, y: 0.11, z: isX ? 0.04 : len }, { x, y: 0.055, z }, trimMat);
+    };
+    const doorHalf = (ROOM13_CONFIG.door.width + 0.16) / 2;
+    addWainscotSpan('r13_ws_west_s', xMin + 0.015, zMin, -doorHalf, 'z');
+    addWainscotSpan('r13_ws_west_n', xMin + 0.015, doorHalf, zMax, 'z');
+    addWainscotSpan('r13_ws_east', xMax - 0.015, zMin, zMax, 'z');
+    addWainscotSpan('r13_ws_south', zMin + 0.015, xMin, xMax, 'x');
+    addWainscotSpan('r13_ws_north', zMax - 0.015, xMin, xMax, 'x');
+
+    // Phào trần & 1 đèn treo trần trang trí ứng với deskLight
+    makeBox('r13_crown_n', { x: width, y: 0.12, z: 0.08 }, { x: cx, y: yMax - 0.06, z: zMax - 0.04 }, trimMat, { inkEdges: 0.6 });
+    makeBox('r13_crown_s', { x: width, y: 0.12, z: 0.08 }, { x: cx, y: yMax - 0.06, z: zMin + 0.04 }, trimMat, { inkEdges: 0.6 });
+    makeBox('r13_crown_w', { x: 0.08, y: 0.12, z: depth }, { x: xMin + 0.04, y: yMax - 0.06, z: cz }, trimMat, { inkEdges: 0.6 });
+    makeBox('r13_crown_e', { x: 0.08, y: 0.12, z: depth }, { x: xMax - 0.04, y: yMax - 0.06, z: cz }, trimMat, { inkEdges: 0.6 });
+
+    const lp = ROOM13_CONFIG.lights.deskLight;
+    const stem = CreateCylinder('r13_pendant_stem', { diameter: 0.032, height: Math.max(0.12, yMax - lp.y), tessellation: 10 }, scene);
+    stem.position.set(lp.x, (yMax + lp.y) / 2, lp.z);
+    stem.material = lampStemMat;
+    stem.checkCollisions = false;
+    stem.isPickable = false;
+    track(stem);
+
+    const shade = CreateCylinder(
+      'r13_pendant_shade',
+      { diameterTop: 0.11, diameterBottom: 0.34, height: 0.1, tessellation: 12 },
+      scene
+    );
+    shade.position.set(lp.x, lp.y + 0.02, lp.z);
+    shade.material = lampShadeMat;
+    shade.checkCollisions = false;
+    shade.isPickable = false;
+    track(shade);
+
+    // --- Gương nứt trên vách cụt phía Đông + bóng Phúc (chỉ hiện Nhịp 2; giữ nguyên scaling đầu) ---
+    const mc = ROOM13_CONFIG.mirror;
+    makeBox('r13_mirror_frame', { x: 0.06, y: mc.height, z: mc.width }, { x: mc.x, y: mc.y, z: mc.z }, mirrorFrameMat, {
+      inkEdges: 0.78,
+    });
+    const mirrorGlass = CreatePlane('r13_mirror_glass', { width: mc.width - 0.14, height: mc.height - 0.14 }, scene);
+    mirrorGlass.position.set(mc.x - 0.034, mc.y, mc.z);
+    mirrorGlass.rotation.y = Math.PI / 2;
+    mirrorGlass.material = mirrorGlassMat;
+    mirrorGlass.checkCollisions = false;
+    mirrorGlass.isPickable = false;
+    track(mirrorGlass);
+
+    phucSilhouetteRoot = new TransformNode('r13_phuc_silhouette_root', scene);
+    phucSilhouetteRoot.parent = root;
+    childNodes.push(phucSilhouetteRoot);
+    {
+      const sx = mc.x - 0.035;
+      makeBox('r13_phuc_torso', { x: 0.02, y: 0.54, z: 0.4 }, { x: sx, y: mc.y - 0.24, z: mc.z }, silhouetteMat, {
+        parent: phucSilhouetteRoot,
+      });
+      makeBox('r13_phuc_shoulders', { x: 0.02, y: 0.14, z: 0.5 }, { x: sx, y: mc.y - 0.02, z: mc.z }, silhouetteMat, {
+        parent: phucSilhouetteRoot,
+      });
+      makeBox('r13_phuc_neck', { x: 0.02, y: 0.11, z: 0.12 }, { x: sx, y: mc.y + 0.09, z: mc.z }, silhouetteMat, {
+        parent: phucSilhouetteRoot,
+      });
+      const head = CreateCylinder('r13_phuc_head', { diameter: 0.22, height: 0.26, tessellation: 12 }, scene);
+      track(head, phucSilhouetteRoot);
+      head.rotation.z = Math.PI / 2;
+      head.scaling.set(1.0, 0.1, 0.88);
+      head.position.set(sx, mc.y + 0.24, mc.z);
+      head.material = silhouetteMat;
+      head.checkCollisions = false;
+      head.isPickable = false;
+    }
+    phucSilhouetteRoot.setEnabled(false);
+
+    // --- Bàn ghi âm (vách Đông, khoang gầm trống giữa z ∈ [-0.40, +0.40] để nhìn thấy vé tàu) ---
+    const dk = ROOM13_CONFIG.desk;
+    {
+      const pedH = dk.height - 0.055;
+      const deskTopSize = { x: dk.depthX, y: 0.055, z: dk.widthZ };
+      makeBox('r13_desk_top', deskTopSize, { x: dk.x, y: dk.height - 0.0275, z: dk.z }, deskMat, {
+        checkCollisions: true,
+        wrap: true,
+        topBaseAt: 3,
+        inkEdges: 0.74,
+      });
+      const pedSize = { x: dk.depthX - 0.06, y: pedH, z: 0.36 };
+      const pedUV = makeWorldBoxUVs(pedSize, 1.2, pedSize.y, { vMin: 0, vMax: 1 });
+      makeBox('r13_desk_ped_s', pedSize, { x: dk.x, y: pedH / 2, z: dk.z - 0.58 }, deskDarkMat, {
+        checkCollisions: true,
+        wrap: true,
+        faceUV: pedUV,
+        inkEdges: 0.65,
+      });
+      makeBox('r13_desk_ped_n', pedSize, { x: dk.x, y: pedH / 2, z: dk.z + 0.58 }, deskDarkMat, {
+        checkCollisions: true,
+        wrap: true,
+        faceUV: pedUV,
+        inkEdges: 0.65,
+      });
+      // Đầu máy cassette trang trí góc Nam mặt bàn
+      makeBox('r13_deck_body', { x: 0.28, y: 0.13, z: 0.36 }, { x: 2.6, y: dk.height + 0.065, z: -0.56 }, deckBodyMat, {
+        wrap: true,
+        inkEdges: 0.65,
+      });
+      makeBox('r13_deck_window', { x: 0.02, y: 0.06, z: 0.18 }, { x: 2.455, y: dk.height + 0.08, z: -0.56 }, deckTrimMat);
+      // Ghế đẩu lệch sang góc Nam (không cản đường tới gầm bàn)
+      const stoolSeat = CreateCylinder('r13_stool_seat', { diameter: 0.34, height: 0.05, tessellation: 12 }, scene);
+      stoolSeat.position.set(2.05, 0.44, -1.12);
+      stoolSeat.material = stoolMat;
+      stoolSeat.checkCollisions = false;
+      stoolSeat.isPickable = false;
+      track(stoolSeat);
+      const stoolLeg = CreateCylinder('r13_stool_leg', { diameter: 0.06, height: 0.42, tessellation: 10 }, scene);
+      stoolLeg.position.set(2.05, 0.21, -1.12);
+      stoolLeg.material = deskDarkMat;
+      stoolLeg.checkCollisions = false;
+      stoolLeg.isPickable = false;
+      track(stoolLeg);
+    }
+
+    // --- Hotspot 1: r13_mic (Micro không cắm điện trên bàn) ---
+    {
+      const id = 'r13_mic';
+      const label = 'Micro không cắm điện';
+      const promptText = 'Kiểm tra micro không cắm điện';
+      const mx = 2.42;
+      const my = dk.height;
+      const mz = 0.44;
+
+      const base = CreateCylinder(`${id}_base`, { diameter: 0.15, height: 0.028, tessellation: 12 }, scene);
+      base.position.set(mx, my + 0.014, mz);
+      base.material = micMetalMat;
+      tagInteractable(track(base), id, label, promptText);
+
+      const stand = CreateCylinder(`${id}_stand`, { diameter: 0.022, height: 0.24, tessellation: 10 }, scene);
+      stand.position.set(mx, my + 0.14, mz);
+      stand.material = micMetalMat;
+      tagInteractable(track(stand), id, label, promptText);
+
+      const capsule = CreateCylinder(id, { diameter: 0.078, height: 0.13, tessellation: 12 }, scene);
+      capsule.position.set(mx - 0.02, my + 0.28, mz);
+      capsule.rotation.z = 0.52;
+      capsule.material = micHeadMat;
+      applyInkEdges(capsule, 0.55);
+      tagInteractable(track(capsule), id, label, promptText);
+
+      const stubCord = makeBox(`${id}_cord_stub`, { x: 0.14, y: 0.016, z: 0.022 }, { x: mx + 0.1, y: my + 0.008, z: mz + 0.1 }, micCordMat);
+      stubCord.rotation.y = 0.48;
+      tagInteractable(stubCord, id, label, promptText);
+      interactables.push({ id, label });
+    }
+
+    // --- Hotspot 2: r13_tape (Cuộn băng của Phúc — nhãn PHÚC • 2013 DynamicTexture) ---
+    {
+      const id = 'r13_tape';
+      const label = 'Cuộn băng của Phúc';
+      const tx = 2.38;
+      const ty = dk.height + 0.016;
+      const tz = -0.16;
+
+      const tapeLabelTex = createPaperTexture(
+        scene,
+        'r13_tape_label_tex',
+        {
+          width: 512,
+          height: 192,
+          isDisposed: () => disposed,
+          draw: drawTapeLabel,
+        },
+        textures
+      );
+      tapeLabelMat.diffuseTexture = tapeLabelTex;
+
+      const addTape = (mesh) => {
+        tagInteractable(mesh, id, label, 'Nhặt cuộn băng của Phúc');
+        tapeMeshes.push(mesh);
+        return mesh;
+      };
+
+      const tapeRoot = new TransformNode(`${id}_root`, scene);
+      tapeRoot.parent = root;
+      tapeRoot.position.set(tx, ty, tz);
+      tapeRoot.rotation.y = 0.16;
+      childNodes.push(tapeRoot);
+
+      const body = makeBox(id, { x: 0.13, y: 0.032, z: 0.2 }, { x: 0, y: 0, z: 0 }, tapeBodyMat, {
+        parent: tapeRoot,
+        wrap: true,
+        inkEdges: 0.65,
+      });
+      addTape(body);
+
+      const labelStrip = makeBox(`${id}_label`, { x: 0.056, y: 0.008, z: 0.156 }, { x: -0.028, y: 0.018, z: 0 }, tapeLabelMat, {
+        parent: tapeRoot,
+        wrap: true,
+        topBaseAt: 3,
+        faceUV: topOnlyFaceUV([0.14, 0.35, 0.22, 0.45]),
+      });
+      addTape(labelStrip);
+
+      for (const dz of [-0.044, 0.044]) {
+        const reel = CreateCylinder(`${id}_reel_${dz < 0 ? 's' : 'n'}`, { diameter: 0.034, height: 0.012, tessellation: 16 }, scene);
+        reel.position.set(0.034, 0.018, dz);
+        reel.material = tapeReelMat;
+        reel.checkCollisions = false;
+        addTape(track(reel, tapeRoot));
+      }
+      interactables.push({ id, label });
+    }
+
+    // --- Hotspot 3: r13_ticket (Vé tàu dưới gầm bàn — giữ đúng vị trí (2.15, 0.015, 0.04)) ---
+    {
+      const id = 'r13_ticket';
+      const label = 'Vé tàu dưới bàn';
+      const promptText = 'Nhặt vé tàu dưới gầm bàn';
+      const kx = 2.15;
+      const ky = 0.015;
+      const kz = 0.04;
+
+      const ticketTex = createPaperTexture(
+        scene,
+        'r13_ticket_tex',
+        {
+          width: 512,
+          height: 280,
+          isDisposed: () => disposed,
+          draw: drawTrainTicket,
+        },
+        textures
+      );
+      ticketPaperMat.diffuseTexture = ticketTex;
+
+      const card = makeBox(id, { x: 0.12, y: 0.02, z: 0.22 }, { x: kx, y: ky, z: kz }, ticketPaperMat, {
+        wrap: true,
+        topBaseAt: 3,
+        faceUV: topOnlyFaceUV(),
+        inkEdges: 0.55,
+      });
+      card.rotation.y = 0.28;
+      tagInteractable(card, id, label, promptText);
+      interactables.push({ id, label });
+    }
+
+    // --- Hotspot 4: r13_chalk (7 decal bụi phấn trắng mờ alpha, giữ nguyên vị trí) ---
+    {
+      const id = 'r13_chalk';
+      const label = 'Vệt phấn trắng';
+      const promptText = 'Kiểm tra vệt phấn trắng trên sàn';
+      const dashes = [
+        { x: 2.1, z: 0.24, len: 0.26, rotY: 0.24 },
+        { x: 1.78, z: 0.16, len: 0.28, rotY: 0.22 },
+        { x: 1.42, z: 0.08, len: 0.3, rotY: 0.28 },
+        { x: 1.06, z: -0.02, len: 0.28, rotY: 0.36 },
+        { x: 0.72, z: -0.16, len: 0.26, rotY: 0.72 },
+        { x: 0.44, z: -0.4, len: 0.26, rotY: 0.84 },
+        { x: 0.2, z: -0.66, len: 0.24, rotY: 0.9 },
+      ];
+      dashes.forEach((d, idx) => {
+        const dash = CreatePlane(idx === 0 ? id : `${id}_${idx}`, { width: d.len * 1.15, height: 0.15 }, scene);
+        dash.position.set(d.x, 0.009, d.z);
+        dash.rotation.x = Math.PI / 2;
+        dash.rotation.y = d.rotY;
+        dash.material = chalkMat;
+        dash.checkCollisions = false;
+        tagInteractable(track(dash), id, label, promptText);
+      });
+      interactables.push({ id, label });
+    }
+
+    // --- Hotspot 5: door_room13_to_dressing (Lối ra vách Tây; Nhịp 3 ẩn cửa, giữ khe tiếng vọng) ---
+    normalExitRoot = new TransformNode('r13_normal_exit_root', scene);
+    normalExitRoot.parent = root;
+    childNodes.push(normalExitRoot);
+    echoSeamRoot = new TransformNode('r13_echo_seam_root', scene);
+    echoSeamRoot.parent = root;
+    childNodes.push(echoSeamRoot);
+    {
+      const id = 'door_room13_to_dressing';
+      const label = 'Lối ra Phòng hóa trang';
+      const cfg = ROOM13_CONFIG.door;
+
+      const frame = makeBox(
+        `${id}_frame`,
+        { x: 0.06, y: cfg.height + 0.08, z: cfg.width + 0.16 },
+        { x: cfg.x, y: cfg.y, z: cfg.z },
+        exitFrameMat,
+        { parent: normalExitRoot, inkEdges: 0.75 }
+      );
+      tagInteractable(frame, id, label, 'Quay lại Phòng hóa trang');
+
+      const voidDoor = makeBox(
+        id,
+        { x: 0.04, y: cfg.height, z: cfg.width },
+        { x: cfg.x - 0.01, y: cfg.y, z: cfg.z },
+        exitVoidMat,
+        { parent: normalExitRoot }
+      );
+      tagInteractable(voidDoor, id, label, 'Quay lại Phòng hóa trang');
+
+      const sill = makeBox(
+        `${id}_sill`,
+        { x: 0.09, y: 0.024, z: cfg.width },
+        { x: cfg.x + 0.03, y: 0.012, z: cfg.z },
+        exitThresholdMat,
+        { parent: normalExitRoot }
+      );
+      tagInteractable(sill, id, label, 'Quay lại Phòng hóa trang');
+
+      // Nhịp 3: cửa biến mất thành tường kín, giữ khe sáng mờ viền mềm và vùng trigger thoát an toàn.
+      const veil = CreatePlane(`${id}_echo_veil`, { width: 1.06, height: 2.08 }, scene);
+      veil.position.set(cfg.x + 0.006, 1.04, cfg.z);
+      veil.rotation.y = -Math.PI / 2;
+      veil.material = echoVeilMat;
+      veil.checkCollisions = false;
+      tagInteractable(track(veil, echoSeamRoot), id, 'Khe tiếng vọng', 'Thoát qua khe tiếng vọng');
+
+      for (const dz of [-0.42, 0.42]) {
+        const strip = CreatePlane(`${id}_echo_strip_${dz < 0 ? 's' : 'n'}`, { width: 0.28, height: 2.04 }, scene);
+        strip.position.set(cfg.x + 0.014, 1.02, cfg.z + dz);
+        strip.rotation.y = -Math.PI / 2;
+        strip.material = echoSeamMat;
+        strip.checkCollisions = false;
+        tagInteractable(track(strip, echoSeamRoot), id, 'Khe tiếng vọng', 'Thoát qua khe tiếng vọng');
+      }
+      interactables.push({ id, label });
+    }
 
     syncState(options);
   } catch (err) {
