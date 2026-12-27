@@ -200,3 +200,12 @@ export function createNoiseSurfaceTexture(
   tex.update(true);
   return tex;
 }
+
+// Maps one or more CreateBox(..., { wrap: true, faceUV }) faces to [0,0,1,1] and others to sideRect.
+// Face indices: 0=+Z, 1=-Z, 2=+X, 3=-X, 4=+Y (top), 5=-Y (bottom).
+export function boxFaceUV(activeFaces, sideRect = [0.03, 0.03, 0.12, 0.12]) {
+  const active = Array.isArray(activeFaces) ? activeFaces : [activeFaces];
+  const side = new Vector4(...sideRect);
+  const full = new Vector4(0, 0, 1, 1);
+  return [0, 1, 2, 3, 4, 5].map((i) => (active.includes(i) ? full : side));
+}
