@@ -110,7 +110,13 @@ export function createInteractionSystem(scene, camera, options = {}) {
     const hit = scene.pickWithRay(ray, isInteractRaycastMesh);
     const nextTarget = resolvePickHit(hit);
 
-    if ((nextTarget?.id || null) === (currentTarget?.id || null)) return;
+    if (
+      (nextTarget?.id || null) === (currentTarget?.id || null) &&
+      (nextTarget?.label || null) === (currentTarget?.label || null) &&
+      (nextTarget?.promptText || null) === (currentTarget?.promptText || null)
+    ) {
+      return;
+    }
 
     restoreHighlights();
     if (nextTarget) {

@@ -50,7 +50,7 @@ export const FOYER_CONFIG = {
   doors: {
     exterior: { x: 0, y: 1.05, z: 0.04, width: 1.6, height: 2.1, depth: 0.08 },
     auditorium: { x: 0, y: 1.05, z: 6.96, width: 1.5, height: 2.1, frameWidth: 1.7, frameHeight: 2.21, depth: 0.08 },
-    office: { x: 3.85, y: 1.05, z: 6.96, width: 0.9, height: 2.1, ajarAngleRad: -0.14 },
+    office: { x: 3.85, y: 1.05, z: 6.96, width: 0.9, height: 2.1, ajarAngleRad: 0.14 },
   },
   clock: { x: 0, y: 2.68, z: 6.95, diameter: 0.84, depth: 0.08 },
   khoa: {
@@ -90,9 +90,9 @@ export const FOYER_CONFIG = {
   },
   currentPlan: { x: 2.82, y: 0.99, z: 5.915, width: 0.34, height: 0.018, depth: 0.23 },
   waitingChair: {
-    basePos: { x: -3.35, y: 0, z: 2.6 },
+    basePos: { x: -3.45, y: 0, z: 2.55 },
     baseRotY: 0.42,
-    shiftedPos: { x: -2.95, y: 0, z: 3.15 },
+    shiftedPos: { x: -3.05, y: 0, z: 3.1 },
     shiftedRotY: 1.28,
     lookHeight: 0.55,
   },
@@ -1127,7 +1127,8 @@ export function createFoyerRoom(scene, options = {}) {
     );
   };
 
-  addWainscotStrip('foyer_ws_west', xMin + 0.013, cz, depth, 'z');
+  const westWsLen = FOYER_CONFIG.northWings.protrusionZ - 0.02;
+  addWainscotStrip('foyer_ws_west', xMin + 0.013, westWsLen / 2, westWsLen, 'z');
   addWainscotStrip('foyer_ws_east', xMax - 0.013, cz, depth, 'z');
   addWainscotStrip('foyer_ws_south_l', (-4.0 + -0.85) / 2, zMin + 0.013, 3.15, 'x');
   addWainscotStrip('foyer_ws_south_r', (0.85 + 4.5) / 2, zMin + 0.013, 3.65, 'x');
@@ -1223,13 +1224,14 @@ export function createFoyerRoom(scene, options = {}) {
     const label = 'Cửa chính';
     const cfg = FOYER_CONFIG.doors.exterior;
     const matWood = makeMaterial(`${id}_wood`, [0.27, 0.185, 0.125]);
+    const matTrim = makeMaterial(`${id}_trim`, [0.24, 0.165, 0.11], null, [0.01, 0.008, 0.006]);
     const matSeam = makeMaterial(`${id}_seam`, [0.1, 0.075, 0.055], null, [0, 0, 0]);
     const matBrass = makeMaterial(`${id}_brass`, [0.7, 0.54, 0.25], null, [0.18, 0.14, 0.08]);
 
     tagInteractable(makeBox(id, { x: cfg.width, y: cfg.height, z: cfg.depth }, { x: cfg.x, y: cfg.y, z: cfg.z }, matWood), id, label);
-    tagInteractable(makeBox(`${id}_trim_l`, { x: 0.09, y: cfg.height + 0.08, z: 0.05 }, { x: cfg.x - cfg.width / 2 - 0.045, y: (cfg.height + 0.08) / 2, z: cfg.z + 0.04 }, doorTrimMat, { inkEdges: 0.7 }), id, label);
-    tagInteractable(makeBox(`${id}_trim_r`, { x: 0.09, y: cfg.height + 0.08, z: 0.05 }, { x: cfg.x + cfg.width / 2 + 0.045, y: (cfg.height + 0.08) / 2, z: cfg.z + 0.04 }, doorTrimMat, { inkEdges: 0.7 }), id, label);
-    tagInteractable(makeBox(`${id}_trim_t`, { x: cfg.width + 0.22, y: 0.1, z: 0.06 }, { x: cfg.x, y: cfg.height + 0.05, z: cfg.z + 0.045 }, doorTrimMat, { inkEdges: 0.7 }), id, label);
+    tagInteractable(makeBox(`${id}_trim_l`, { x: 0.09, y: cfg.height + 0.08, z: 0.05 }, { x: cfg.x - cfg.width / 2 - 0.045, y: (cfg.height + 0.08) / 2, z: cfg.z + 0.04 }, matTrim, { inkEdges: 0.7 }), id, label);
+    tagInteractable(makeBox(`${id}_trim_r`, { x: 0.09, y: cfg.height + 0.08, z: 0.05 }, { x: cfg.x + cfg.width / 2 + 0.045, y: (cfg.height + 0.08) / 2, z: cfg.z + 0.04 }, matTrim, { inkEdges: 0.7 }), id, label);
+    tagInteractable(makeBox(`${id}_trim_t`, { x: cfg.width + 0.22, y: 0.1, z: 0.06 }, { x: cfg.x, y: cfg.height + 0.05, z: cfg.z + 0.045 }, matTrim, { inkEdges: 0.7 }), id, label);
     tagInteractable(makeBox(`${id}_seam`, { x: 0.04, y: cfg.height, z: 0.02 }, { x: cfg.x, y: cfg.y, z: cfg.z + cfg.depth / 2 + 0.01 }, matSeam), id, label);
     tagInteractable(makeBox(`${id}_handle_l`, { x: 0.04, y: 0.22, z: 0.05 }, { x: cfg.x - 0.1, y: 1.0, z: cfg.z + cfg.depth / 2 + 0.025 }, matBrass), id, label);
     tagInteractable(makeBox(`${id}_handle_r`, { x: 0.04, y: 0.22, z: 0.05 }, { x: cfg.x + 0.1, y: 1.0, z: cfg.z + cfg.depth / 2 + 0.025 }, matBrass), id, label);
@@ -1629,12 +1631,12 @@ export function createFoyerRoom(scene, options = {}) {
     crestPlaque.checkCollisions = false;
     tagInteractable(track(crestPlaque), id, label);
 
-    // Hậu cảnh ấm bụi trong hốc cửa sổ & khe bán vé hình vòm tối
-    tagInteractable(makeBox(id, { x: cfg.windowWidth, y: cfg.windowHeight, z: 0.04 }, { x: cfg.x, y: cfg.y, z: cfg.z - 0.015 }, matOpening, { wrap: true }), id, label);
-    tagInteractable(makeBox(`${id}_slot_base`, { x: 0.26, y: 0.08, z: 0.02 }, { x: cfg.x, y: 1.02, z: 6.142 }, matSlotHole), id, label);
+    // Hậu cảnh ấm bụi trong hốc cửa sổ & khe bán vé hình vòm tối (cách lớp >= 8 mm chống z-fighting)
+    tagInteractable(makeBox(id, { x: cfg.windowWidth, y: cfg.windowHeight, z: 0.024 }, { x: cfg.x, y: cfg.y, z: 6.168 }, matOpening, { wrap: true }), id, label);
+    tagInteractable(makeBox(`${id}_slot_base`, { x: 0.26, y: 0.08, z: 0.016 }, { x: cfg.x, y: 1.02, z: 6.148 }, matSlotHole), id, label);
 
     const slotRim = CreateDisc(`${id}_slot_rim`, { radius: 0.155, arc: 0.5, tessellation: 16 }, scene);
-    slotRim.position.set(cfg.x, 1.06, 6.144);
+    slotRim.position.set(cfg.x, 1.06, 6.148);
     slotRim.material = matLedge;
     slotRim.checkCollisions = false;
     tagInteractable(track(slotRim), id, label);
@@ -1645,17 +1647,18 @@ export function createFoyerRoom(scene, options = {}) {
     slotArch.checkCollisions = false;
     tagInteractable(track(slotArch), id, label);
 
-    // 5 song sắt isPickable = false, KHÔNG bật EdgesRenderer (song giữa rút ngắn để chừa khe vòm)
+    // 5 song sắt cho tia raycast đi xuyên tới foyer_ticket (isCollider) nhưng vẫn highlight đồng bộ theo interactId
     for (let i = 0; i < cfg.barCount; i++) {
       const bx = 1.8 + i * ((2.9 - 1.8) / (cfg.barCount - 1));
       const isCenter = i === 2;
       const barH = isCenter ? 0.87 : cfg.windowHeight;
       const barY = isCenter ? 1.645 : cfg.y;
-      const bar = CreateCylinder(`${id}_bar_${i}`, { diameter: 0.025, height: barH, tessellation: 10 }, scene);
-      bar.position.set(bx, barY, 6.155);
+      const bar = CreateCylinder(`${id}_bar_${i}`, { diameter: 0.024, height: barH, tessellation: 10 }, scene);
+      bar.position.set(bx, barY, 6.13);
       bar.material = matBar;
       bar.checkCollisions = false;
-      bar.isPickable = false;
+      bar.isPickable = true;
+      bar.metadata = { interactId: id, label, isCollider: true };
       track(bar);
     }
     interactables.push({ id, label });
@@ -1687,6 +1690,7 @@ export function createFoyerRoom(scene, options = {}) {
   chairRoot.parent = root;
   chairRoot.position.set(chairCfg.basePos.x, chairCfg.basePos.y, chairCfg.basePos.z);
   chairRoot.rotation.y = chairCfg.baseRotY;
+  let chairCollider = null;
   {
     const matWood = makeMaterial('foyer_prop_chair_wood', [0.27, 0.18, 0.115], null, [0.01, 0.008, 0.006]);
     const legOffsets = [
@@ -1713,6 +1717,15 @@ export function createFoyerRoom(scene, options = {}) {
       isPickable: false,
       parent: chairRoot,
     });
+    chairCollider = makeBox(
+      'foyer_prop_chair_collider',
+      { x: 0.48, y: 0.94, z: 0.46 },
+      { x: 0, y: 0.47, z: 0 },
+      matWood,
+      { checkCollisions: true, isPickable: false, parent: chairRoot }
+    );
+    chairCollider.isVisible = false;
+    chairCollider.metadata = { isCollider: true };
   }
 
   // --- 10. 32 hạt bụi mờ quanh đồng hồ (tắt khi prefers-reduced-motion) ---
@@ -1784,6 +1797,7 @@ export function createFoyerRoom(scene, options = {}) {
     officeDoorHinge,
     movableProp: {
       node: chairRoot,
+      collider: chairCollider,
       ...chairCfg,
     },
     dispose,

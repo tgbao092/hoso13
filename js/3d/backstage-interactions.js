@@ -255,7 +255,7 @@ export function createBackstageInteractions({
       case 'door_bs_to_booth': {
         if (!isDoorUnlocked('door_bs_to_booth', state)) {
           audio?.playLockedDoor?.();
-          showToast?.('Cửa Phòng điều khiển (door_bs_to_booth) đang khóa. Cần mở lối Hậu trường trước.');
+          showToast?.('Cửa Phòng điều khiển đang khóa. Cần mở lối Hậu trường trước.');
           return;
         }
         audio?.playUiClick?.();
@@ -266,7 +266,7 @@ export function createBackstageInteractions({
       case 'door_bs_to_dressing': {
         if (!isDoorUnlocked('door_bs_to_dressing', state)) {
           audio?.playLockedDoor?.();
-          showToast?.('Cửa Phòng hóa trang (door_bs_to_dressing) đang khóa. Cần mở lối Hậu trường trước.');
+          showToast?.('Cửa Phòng hóa trang đang khóa. Cần mở lối Hậu trường trước.');
           return;
         }
         audio?.playUiClick?.();

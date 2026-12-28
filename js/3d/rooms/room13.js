@@ -418,6 +418,7 @@ export function createRoom13(scene, options = {}) {
   let portalLight = null;
   let ambient = null;
   const tapeMeshes = [];
+  const deckMeshes = [];
 
   const setBeat = (beat = 1, { reducedFlash = false } = {}) => {
     if (disposed) return;
@@ -452,8 +453,18 @@ export function createRoom13(scene, options = {}) {
       : tapeFound
         ? 'Lắp cuộn băng của Phúc vào máy phát'
         : 'Nhặt cuộn băng của Phúc';
+    const hasTape = Boolean(tapeFound || tapeSolved);
     for (const mesh of tapeMeshes) {
       if (mesh.metadata) mesh.metadata.promptText = tapePrompt;
+    }
+    for (const mesh of deckMeshes) {
+      if (hasTape) {
+        mesh.isPickable = true;
+        mesh.metadata = { interactId: 'r13_tape', label: 'Máy phát cassette', promptText: tapePrompt };
+      } else {
+        mesh.isPickable = false;
+        mesh.metadata = null;
+      }
     }
   };
 
@@ -738,7 +749,9 @@ export function createRoom13(scene, options = {}) {
       return mat;
     };
     const echoVeilMat = makeSoftGlowMaterial('r13_echo_veil_mat', createEchoVeilTexture(scene, 'r13_echo_veil_tex'));
+    echoVeilMat.metadata = { skipEmissiveBoost: true };
     const echoSeamMat = makeSoftGlowMaterial('r13_echo_seam_mat', createEchoSeamTexture(scene, 'r13_echo_seam_tex'));
+    echoSeamMat.metadata = { skipEmissiveBoost: true };
 
     // --- Khối bao phòng cụt 3.20 × 3.40 × 3.10 m (chỉ 1 cửa duy nhất ở vách Tây) ---
     const { xMin, xMax, yMin, yMax, zMin, zMax, wallThickness: t } = ROOM13_CONFIG.bounds;
@@ -917,12 +930,16 @@ export function createRoom13(scene, options = {}) {
         faceUV: pedUV,
         inkEdges: 0.65,
       });
-      // Đầu máy cassette trang trí góc Nam mặt bàn
-      makeBox('r13_deck_body', { x: 0.28, y: 0.13, z: 0.36 }, { x: 2.6, y: dk.height + 0.065, z: -0.56 }, deckBodyMat, {
-        wrap: true,
-        inkEdges: 0.65,
-      });
-      makeBox('r13_deck_window', { x: 0.02, y: 0.06, z: 0.18 }, { x: 2.455, y: dk.height + 0.08, z: -0.56 }, deckTrimMat);
+      // Đầu máy cassette góc Nam mặt bàn (gắn interactId r13_tape sau khi đã nhặt băng)
+      deckMeshes.push(
+        makeBox('r13_deck_body', { x: 0.28, y: 0.13, z: 0.36 }, { x: 2.6, y: dk.height + 0.065, z: -0.56 }, deckBodyMat, {
+          wrap: true,
+          inkEdges: 0.65,
+        })
+      );
+      deckMeshes.push(
+        makeBox('r13_deck_window', { x: 0.02, y: 0.06, z: 0.18 }, { x: 2.455, y: dk.height + 0.08, z: -0.56 }, deckTrimMat)
+      );
       // Ghế đẩu lệch sang góc Nam (không cản đường tới gầm bàn)
       const stoolSeat = CreateCylinder('r13_stool_seat', { diameter: 0.34, height: 0.05, tessellation: 12 }, scene);
       stoolSeat.position.set(2.05, 0.44, -1.12);
@@ -1134,6 +1151,7 @@ export function createRoom13(scene, options = {}) {
       veil.material = echoVeilMat;
       veil.checkCollisions = false;
       tagInteractable(track(veil, echoSeamRoot), id, 'Khe tiếng vọng', 'Thoát qua khe tiếng vọng');
+      veil.metadata.skipEmissiveBoost = true;
 
       for (const dz of [-0.42, 0.42]) {
         const strip = CreatePlane(`${id}_echo_strip_${dz < 0 ? 's' : 'n'}`, { width: 0.28, height: 2.04 }, scene);
@@ -1142,6 +1160,7 @@ export function createRoom13(scene, options = {}) {
         strip.material = echoSeamMat;
         strip.checkCollisions = false;
         tagInteractable(track(strip, echoSeamRoot), id, 'Khe tiếng vọng', 'Thoát qua khe tiếng vọng');
+        strip.metadata.skipEmissiveBoost = true;
       }
       interactables.push({ id, label });
     }

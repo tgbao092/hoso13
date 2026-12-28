@@ -1068,13 +1068,13 @@ export function createBoothRoom(scene, options = {}) {
     makeBox('booth_win_frame_t', { x: winW + 0.14, y: 0.08, z: 0.24 }, { x: cx, y: win.yMax, z: zMax + 0.06 }, trimMat, {
       inkEdges: 0.72,
     });
-    makeBox('booth_win_frame_w', { x: 0.08, y: winH, z: 0.24 }, { x: win.xMin, y: winMidY, z: zMax + 0.06 }, trimMat, {
+    makeBox('booth_win_frame_w', { x: 0.08, y: winH - 0.08, z: 0.236 }, { x: win.xMin, y: winMidY, z: zMax + 0.06 }, trimMat, {
       inkEdges: 0.72,
     });
-    makeBox('booth_win_frame_e', { x: 0.08, y: winH, z: 0.24 }, { x: win.xMax, y: winMidY, z: zMax + 0.06 }, trimMat, {
+    makeBox('booth_win_frame_e', { x: 0.08, y: winH - 0.08, z: 0.236 }, { x: win.xMax, y: winMidY, z: zMax + 0.06 }, trimMat, {
       inkEdges: 0.72,
     });
-    makeBox('booth_obs_glass', { x: winW - 0.04, y: winH - 0.04, z: 0.03 }, { x: cx, y: winMidY, z: zMax + 0.08 }, glassMat, {
+    makeBox('booth_obs_glass', { x: winW - 0.08, y: winH - 0.08, z: 0.03 }, { x: cx, y: winMidY, z: zMax + 0.08 }, glassMat, {
       checkCollisions: true,
       isPickable: false,
     });
@@ -1314,6 +1314,9 @@ export function createBoothRoom(scene, options = {}) {
     childNodes.push(drawerRoot);
     const drawerMeshes = [];
     let drawerLockPlate = null;
+    let drawerCollider = null;
+    const drawerCenterX = con.x;
+    let wasLightSolved = false;
     {
       const id = 'bt_drawer';
       const label = 'Ngăn bàn cue';
@@ -1334,6 +1337,15 @@ export function createBoothRoom(scene, options = {}) {
       drawerLockPlate = addDrawer(
         makeBox(`${id}_lock_plate`, { x: 0.06, y: 0.07, z: 0.02 }, { x: dx, y: dy - 0.05, z: dz - 0.048 }, drawerLockMat, { parent: drawerRoot })
       );
+      drawerCollider = makeBox(
+        'bt_drawer_collider',
+        { x: 0.74, y: 0.24, z: 0.28 },
+        { x: dx, y: dy, z: dz + 0.115 },
+        drawerWoodMat,
+        { parent: drawerRoot, checkCollisions: false, isPickable: false }
+      );
+      drawerCollider.isVisible = false;
+      drawerCollider.metadata = { isCollider: true };
 
       addDrawer(
         makeBox('ev_light_log_cover', { x: 0.36, y: 0.028, z: 0.24 }, { x: dx, y: dy - 0.06, z: dz + 0.16 }, logCoverMat, {
@@ -1510,6 +1522,19 @@ export function createBoothRoom(scene, options = {}) {
     syncState = ({ lightSolved = false } = {}) => {
       const solved = Boolean(lightSolved);
       drawerRoot.position.z = solved ? -0.24 : 0;
+      if (drawerCollider) {
+        drawerCollider.checkCollisions = solved;
+        drawerRoot.computeWorldMatrix(true);
+        drawerCollider.computeWorldMatrix(true);
+        drawerCollider.refreshBoundingInfo(true);
+        if (solved && !wasLightSolved) {
+          const cam = scene.activeCamera;
+          if (cam?.position && Math.abs(cam.position.x - drawerCenterX) < 0.72 && cam.position.z > 1.87 && cam.position.z < 2.6) {
+            cam.position.z = 1.85;
+          }
+        }
+      }
+      wasLightSolved = solved;
       if (drawerLockPlate) drawerLockPlate.setEnabled(!solved);
       if (statusStripMesh) statusStripMesh.material = solved ? statusSolvedMat : statusLockedMat;
 
