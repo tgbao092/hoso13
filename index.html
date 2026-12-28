@@ -157,6 +157,41 @@
         <span id="hud-flashlight-text">Đèn pin: Bật [F]</span>
       </div>
 
+      <div id="hud-unlocked-hint" class="hud-unlocked-hint hidden" role="status" aria-live="polite">
+        <span id="hud-unlocked-hint-text"></span>
+      </div>
+
+      <div id="touch-controls" class="touch-controls hidden" aria-label="Điều khiển cảm ứng">
+        <div class="touch-dpad" role="group" aria-label="Di chuyển">
+          <button id="touch-move-up" class="touch-btn touch-dpad-btn touch-dpad-up" type="button" data-move-dir="forward" aria-label="Tiến">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            <span>Tiến</span>
+          </button>
+          <button id="touch-move-left" class="touch-btn touch-dpad-btn touch-dpad-left" type="button" data-move-dir="left" aria-label="Trái">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+            <span>Trái</span>
+          </button>
+          <button id="touch-move-right" class="touch-btn touch-dpad-btn touch-dpad-right" type="button" data-move-dir="right" aria-label="Phải">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            <span>Phải</span>
+          </button>
+          <button id="touch-move-down" class="touch-btn touch-dpad-btn touch-dpad-down" type="button" data-move-dir="backward" aria-label="Lùi">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+            <span>Lùi</span>
+          </button>
+        </div>
+        <div class="touch-actions" role="group" aria-label="Thao tác nhanh">
+          <button id="touch-btn-interact" class="touch-btn touch-action-btn" type="button" aria-label="Tương tác">
+            <kbd class="touch-keycap" aria-hidden="true">E</kbd>
+            <span>Tương tác</span>
+          </button>
+          <button id="touch-btn-flashlight" class="touch-btn touch-action-btn" type="button" aria-pressed="true" aria-label="Bật hoặc tắt đèn pin">
+            <kbd class="touch-keycap" aria-hidden="true">F</kbd>
+            <span>Đèn pin</span>
+          </button>
+        </div>
+      </div>
+
       <div id="pause-overlay" class="pause-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
         <div class="pause-card">
           <p class="pause-kicker">HỒ SƠ 13 • TẬP 1</p>
