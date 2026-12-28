@@ -158,6 +158,13 @@ function loadInitialSettings() {
 }
 
 export function initFoyerApp(canvas) {
+  if (typeof document !== 'undefined') {
+    const paperUrl = new URL(
+      `${import.meta.env.BASE_URL}3d/auditorium/aud_program_paper.webp`,
+      document.baseURI
+    ).href;
+    document.documentElement.style.setProperty('--paper-bg-url', `url("${paperUrl}")`);
+  }
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false });
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.051, 0.043, 0.039, 1);
@@ -668,7 +675,7 @@ export function initFoyerApp(canvas) {
   updateFlashlightHud(flashlight.isEnabled());
 
   const canUnlockAuditoriumDoor = () =>
-    Boolean(state.flags.talked_to_khoa || state.flags.unlocked_backstage || debugBypassDoorLock);
+    Boolean(isDoorUnlocked('door_foyer_to_aud', state) || debugBypassDoorLock);
 
   const syncAuditoriumDoorPrompt = () => {
     const door = foyerRoom?.auditoriumDoor;
@@ -969,8 +976,15 @@ export function initFoyerApp(canvas) {
     syncPauseState();
   }
 
+  const canOpenTimelinePuzzle = () =>
+    Boolean(state.flags.solved_tape || state.flags.found_train_ticket || state.flags.solved_timeline);
+
   function openTimelineModal() {
     if (isRoomTransitioning) return;
+    if (!canOpenTimelinePuzzle()) {
+      showToast('Chưa đủ đầu mối để dựng dòng thời gian. Hãy tiếp tục điều tra thêm.');
+      return;
+    }
     puzzleModalShell?.classList.remove('is-ending');
     puzzleModalOpen = true;
     activeDockModal = null;
@@ -2164,7 +2178,7 @@ export function initFoyerApp(canvas) {
                 ? 'backstage'
                 : state.scene === 'office' && isSceneUnlocked(state, 'office')
                   ? 'office'
-                  : state.scene === 'auditorium'
+                  : state.scene === 'auditorium' && isSceneUnlocked(state, 'auditorium')
                     ? 'auditorium'
                     : 'foyer';
       const spawnId =
@@ -2678,18 +2692,20 @@ export function initFoyerApp(canvas) {
       });
       actions.appendChild(compareBtn);
     }
-    const tlBtn = document.createElement('button');
-    tlBtn.className = 'btn btn-primary';
-    tlBtn.type = 'button';
-    tlBtn.textContent = state.flags.solved_timeline
-      ? 'Xem lại Câu đố 4 — Dòng thời gian'
-      : 'Mở Câu đố 4 — Dòng thời gian';
-    tlBtn.addEventListener('click', () => {
-      audio.playUiClick();
-      closeModal({ resumeLock: false });
-      openTimelineModal();
-    });
-    actions.appendChild(tlBtn);
+    if (canOpenTimelinePuzzle()) {
+      const tlBtn = document.createElement('button');
+      tlBtn.className = 'btn btn-primary';
+      tlBtn.type = 'button';
+      tlBtn.textContent = state.flags.solved_timeline
+        ? 'Xem lại Câu đố 4 — Dòng thời gian'
+        : 'Mở Câu đố 4 — Dòng thời gian';
+      tlBtn.addEventListener('click', () => {
+        audio.playUiClick();
+        closeModal({ resumeLock: false });
+        openTimelineModal();
+      });
+      actions.appendChild(tlBtn);
+    }
     if (canOpenDeductionBoard(state)) {
       const dedBtn = document.createElement('button');
       dedBtn.className = 'btn btn-accent';
@@ -2705,7 +2721,7 @@ export function initFoyerApp(canvas) {
       });
       actions.appendChild(dedBtn);
     }
-    body.appendChild(actions);
+    if (actions.childElementCount > 0) body.appendChild(actions);
 
     openModal('Sổ tay điều tra', body, { dockTab: 'notebook' });
   }
@@ -2948,7 +2964,7 @@ export function initFoyerApp(canvas) {
     scene.render();
   });
 
-  if (typeof window !== 'undefined') {
+  if (import.meta.env.DEV && typeof window !== 'undefined') {
     window.__hoso13Debug = {
       openAuditoriumDoor: (immediate = false) => {
         debugBypassDoorLock = true;
@@ -3042,7 +3058,7 @@ export function initFoyerApp(canvas) {
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    if (typeof window !== 'undefined' && window.__hoso13Debug) {
+    if (import.meta.env.DEV && typeof window !== 'undefined' && window.__hoso13Debug) {
       delete window.__hoso13Debug;
     }
     if (toastTimer) window.clearTimeout(toastTimer);

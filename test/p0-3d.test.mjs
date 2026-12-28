@@ -107,7 +107,7 @@ test('3d foyer spawnPoints match floorplan and door lock conditions fail closed'
 
   const s = createInitialState();
   assert.equal(isDoorUnlocked('door_ext_to_foyer', s), true);
-  assert.equal(isDoorUnlocked('door_foyer_to_aud', s), true);
+  assert.equal(isDoorUnlocked('door_foyer_to_aud', s), false);
   assert.equal(isDoorUnlocked('door_foyer_to_office', s), false);
   assert.equal(isDoorUnlocked('door_aud_to_bs', s), false);
   assert.equal(isDoorUnlocked('door_aud_to_booth', s), false);
@@ -118,6 +118,7 @@ test('3d foyer spawnPoints match floorplan and door lock conditions fail closed'
 
   // Auditorium -> backstage requires Khoa + first echo (or unlocked_backstage)
   s.flags.talked_to_khoa = true;
+  assert.equal(isDoorUnlocked('door_foyer_to_aud', s), true);
   assert.equal(isDoorUnlocked('door_aud_to_bs', s), false);
   s.flags.heard_first_echo = true;
   assert.equal(isDoorUnlocked('door_aud_to_bs', s), true);

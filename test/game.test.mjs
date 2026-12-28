@@ -148,12 +148,13 @@ test('full chapter progression, no-softlock unlocks, and save/load roundtrip', (
   const s = createInitialState();
   assert.equal(getCurrentChapter(s), 1);
   assert.equal(isSceneUnlocked(s, 'foyer'), true);
-  assert.equal(isSceneUnlocked(s, 'auditorium'), true);
+  assert.equal(isSceneUnlocked(s, 'auditorium'), false);
   assert.equal(isSceneUnlocked(s, 'backstage'), false);
   assert.equal(isSceneUnlocked(s, 'room13'), false);
 
   // Ch1 -> Ch2
   s.flags.talked_to_khoa = true;
+  assert.equal(isSceneUnlocked(s, 'auditorium'), true);
   s.flags.inspected_clock = true;
   s.flags.heard_first_echo = true;
   s.flags.unlocked_backstage = true;

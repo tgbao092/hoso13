@@ -719,8 +719,8 @@ export function createRoom13(scene, options = {}) {
     chalkMat.disableDepthWrite = true;
     chalkMat.backFaceCulling = false;
 
-    const exitFrameMat = makeMaterial('r13_exit_frame_mat', '#0e1c26');
-    const exitVoidMat = makeMaterial('r13_exit_void_mat', '#07121b', '#0d2638', [0, 0, 0]);
+    const exitFrameMat = makeMaterial('r13_exit_frame_mat', '#22394a', '#08121a');
+    const exitVoidMat = makeMaterial('r13_exit_void_mat', '#04090f', '#040c14', [0, 0, 0]);
     const exitThresholdMat = makeMaterial('r13_exit_threshold_mat', '#8ecae6', '#3a7c99', [0, 0, 0]);
     const makeSoftGlowMaterial = (name, tex) => {
       textures.push(tex);
@@ -1103,7 +1103,7 @@ export function createRoom13(scene, options = {}) {
       const frame = makeBox(
         `${id}_frame`,
         { x: 0.06, y: cfg.height + 0.08, z: cfg.width + 0.16 },
-        { x: cfg.x, y: cfg.y, z: cfg.z },
+        { x: cfg.x, y: (cfg.height + 0.08) / 2, z: cfg.z },
         exitFrameMat,
         { parent: normalExitRoot, inkEdges: 0.75 }
       );
@@ -1112,9 +1112,9 @@ export function createRoom13(scene, options = {}) {
       const voidDoor = makeBox(
         id,
         { x: 0.04, y: cfg.height, z: cfg.width },
-        { x: cfg.x - 0.01, y: cfg.y, z: cfg.z },
+        { x: cfg.x + 0.02, y: cfg.height / 2, z: cfg.z },
         exitVoidMat,
-        { parent: normalExitRoot }
+        { parent: normalExitRoot, inkEdges: 0.65 }
       );
       tagInteractable(voidDoor, id, label, 'Quay lại Phòng hóa trang');
 

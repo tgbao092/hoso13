@@ -39,7 +39,7 @@ export const SPAWN_POINTS = {
 export const DOORS = [
   { doorId: 'door_ext_to_foyer', fromRoom: 'exterior', toRoom: 'foyer', targetSpawnId: 'foyer_from_exterior', facingYaw: 0, lockedCondition: 'none' },
   { doorId: 'door_foyer_to_ext', fromRoom: 'foyer', toRoom: 'exterior', targetSpawnId: 'ext_from_foyer', facingYaw: 180, lockedCondition: 'none' },
-  { doorId: 'door_foyer_to_aud', fromRoom: 'foyer', toRoom: 'auditorium', targetSpawnId: 'aud_from_foyer', facingYaw: 0, lockedCondition: 'none' },
+  { doorId: 'door_foyer_to_aud', fromRoom: 'foyer', toRoom: 'auditorium', targetSpawnId: 'aud_from_foyer', facingYaw: 0, lockedCondition: 'talked_to_khoa' },
   { doorId: 'door_aud_to_foyer', fromRoom: 'auditorium', toRoom: 'foyer', targetSpawnId: 'foyer_from_auditorium', facingYaw: 180, lockedCondition: 'none' },
   { doorId: 'door_foyer_to_office', fromRoom: 'foyer', toRoom: 'office', targetSpawnId: 'office_from_foyer', facingYaw: 0, lockedCondition: 'unlocked_backstage' },
   { doorId: 'door_office_to_foyer', fromRoom: 'office', toRoom: 'foyer', targetSpawnId: 'foyer_from_office', facingYaw: 180, lockedCondition: 'none' },
@@ -74,6 +74,8 @@ export function isDoorUnlocked(doorOrId, state) {
   switch (door.lockedCondition) {
     case 'none':
       return true;
+    case 'talked_to_khoa':
+      return Boolean(f?.talked_to_khoa || f?.unlocked_backstage);
     case 'unlocked_backstage':
       return Boolean(f?.unlocked_backstage);
     case 'talked_to_khoa_and_heard_first_echo':

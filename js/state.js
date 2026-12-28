@@ -132,8 +132,9 @@ export function isSceneUnlocked(state, sceneId) {
   switch (sceneId) {
     case 'exterior':
     case 'foyer':
-    case 'auditorium':
       return true;
+    case 'auditorium':
+      return Boolean(f.talked_to_khoa || f.unlocked_backstage);
     case 'backstage':
     case 'office':
     case 'dressing':
@@ -148,6 +149,9 @@ export function isSceneUnlocked(state, sceneId) {
 
 export function getSceneLockHint(state, sceneId) {
   if (isSceneUnlocked(state, sceneId)) return '';
+  if (sceneId === 'auditorium') {
+    return 'Hãy nói chuyện với Khoa ở Sảnh để mở cửa Khán phòng.';
+  }
   if (sceneId === 'room13') {
     const missing = getHiddenDoorMissingSteps(state);
     return `Cần: ${missing.join('; ')}.`;

@@ -5,6 +5,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
+import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
@@ -36,7 +37,7 @@ export const OFFICE_CONFIG = {
   deskLamp: { x: -0.78, y: 1.14, z: 3.18 },
   ceilingLight: { x: -0.45, y: 3.02, z: 2.35 },
   hoa: { x: 0.05, y: 0.0, z: 3.62 },
-  van: { x: 1.88, y: 0.0, z: 2.55 },
+  van: { x: 2.12, y: 0.0, z: 2.9 },
 };
 
 const OFFICE_FOG = Color3.FromHexString('#0F0B09');
@@ -692,8 +693,9 @@ export function createOfficeRoom(scene, options = {}) {
     materials.push(contactShadowMat);
 
     const makeContactShadow = (name, width, depth, pos, parent) => {
-      const s = CreateBox(name, { width, height: 0.002, depth }, scene);
+      const s = CreatePlane(name, { width, height: depth }, scene);
       s.position.set(pos.x, pos.y, pos.z);
+      s.rotation.x = Math.PI / 2;
       s.material = contactShadowMat;
       s.isPickable = false;
       s.checkCollisions = false;
@@ -1277,6 +1279,15 @@ export function createOfficeRoom(scene, options = {}) {
       }
     };
 
+    const makeHitboxMat = (name) => {
+      const mat = makeMaterial(name, '#1b1411', null, [0, 0, 0]);
+      mat.disableDepthWrite = true;
+      mat.metadata = { skipEmissiveBoost: true };
+      return mat;
+    };
+    const hoaHitboxMat = makeHitboxMat('office_hoa_hitbox_mat');
+    const vanHitboxMat = makeHitboxMat('office_van_hitbox_mat');
+
     const hoaMeta = {
       interactId: 'of_hoa',
       label: 'Bà Hòa',
@@ -1291,19 +1302,21 @@ export function createOfficeRoom(scene, options = {}) {
 
     makeHiddenBox(
       'of_hoa_collider',
-      { x: 0.54, y: 1.32, z: 0.48 },
-      { x: 0, y: 0.66, z: 0.06 },
+      { x: 0.54, y: 1.38, z: 0.48 },
+      { x: 0, y: 0.69, z: 0.06 },
       hoaRoot,
       { checkCollisions: true, isPickable: false, metadata: { isCollider: true } }
     );
-    makeHiddenBox(
-      'of_hoa',
-      { x: 0.56, y: 1.32, z: 0.52 },
-      { x: 0, y: 0.66, z: 0.06 },
-      hoaRoot,
-      { checkCollisions: false, isPickable: true, metadata: hoaMeta }
-    );
-    makeContactShadow('of_hoa_shadow', 0.46, 0.34, { x: -0.09, y: 0.014, z: -0.1 }, hoaRoot);
+    const hoaHitbox = CreateBox('of_hoa', { width: 0.56, height: 1.38, depth: 0.52 }, scene);
+    hoaHitbox.position.set(0, 0.69, 0.06);
+    hoaHitbox.material = hoaHitboxMat;
+    hoaHitbox.checkCollisions = false;
+    hoaHitbox.isVisible = true;
+    hoaHitbox.visibility = 0.01;
+    hoaHitbox.isPickable = true;
+    hoaHitbox.metadata = hoaMeta;
+    track(hoaHitbox, hoaRoot);
+    makeContactShadow('of_hoa_shadow', 0.46, 0.34, { x: -0.09, y: 0.0155, z: -0.1 }, hoaRoot);
     interactables.push({ id: 'of_hoa', label: 'Bà Hòa' });
 
     const vanMeta = {
@@ -1315,8 +1328,8 @@ export function createOfficeRoom(scene, options = {}) {
     const vanRoot = new TransformNode('of_van_root', scene);
     vanRoot.parent = root;
     vanRoot.position.set(OFFICE_CONFIG.van.x, OFFICE_CONFIG.van.y, OFFICE_CONFIG.van.z);
-    // Mặt gốc hướng -Z; xoay +0.38*PI để hướng Tây-Tây Nam về phía of_phone và bàn giám đốc.
-    vanRoot.rotation.y = Math.PI * 0.38;
+    // Mặt gốc hướng -Z; xoay +0.40*PI để hướng Tây-Tây Nam về phía of_phone và bàn giám đốc.
+    vanRoot.rotation.y = Math.PI * 0.4;
     childNodes.push(vanRoot);
 
     const vanCollider = makeHiddenBox(
@@ -1326,13 +1339,15 @@ export function createOfficeRoom(scene, options = {}) {
       vanRoot,
       { checkCollisions: false, isPickable: false, metadata: { isCollider: true } }
     );
-    const vanHitbox = makeHiddenBox(
-      'of_van',
-      { x: 0.54, y: 1.64, z: 0.44 },
-      { x: 0, y: 0.82, z: 0 },
-      vanRoot,
-      { checkCollisions: false, isPickable: false, metadata: vanMeta }
-    );
+    const vanHitbox = CreateBox('of_van', { width: 0.54, height: 1.64, depth: 0.44 }, scene);
+    vanHitbox.position.set(0, 0.82, 0);
+    vanHitbox.material = vanHitboxMat;
+    vanHitbox.checkCollisions = false;
+    vanHitbox.isVisible = vanArrivedState;
+    vanHitbox.visibility = 0.01;
+    vanHitbox.isPickable = vanArrivedState;
+    vanHitbox.metadata = vanMeta;
+    track(vanHitbox, vanRoot);
     makeContactShadow('of_van_shadow', 0.56, 0.42, { x: 0, y: 0.004, z: 0 }, vanRoot);
     interactables.push({ id: 'of_van', label: 'Bà Vân' });
 
@@ -1348,7 +1363,9 @@ export function createOfficeRoom(scene, options = {}) {
       vanArrivedState = Boolean(arrived);
       clearVanColliderObserver();
       vanRoot.setEnabled(vanArrivedState);
-      vanHitbox.isPickable = vanArrivedState;
+      const useVanHitbox = !vanGlb;
+      vanHitbox.isVisible = vanArrivedState && useVanHitbox;
+      vanHitbox.isPickable = vanArrivedState && useVanHitbox;
       if (vanGlb && !vanGlb.root.isDisposed?.()) {
         vanGlb.root.setEnabled(vanArrivedState);
       }
@@ -1363,7 +1380,7 @@ export function createOfficeRoom(scene, options = {}) {
         vanCollider.checkCollisions = true;
         return;
       }
-      // Chờ người chơi bước ra ngoài vùng (1.88, 2.55) trước khi bật va chạm của bà Vân.
+      // Chờ người chơi bước ra ngoài vùng (2.12, 2.90) trước khi bật va chạm của bà Vân.
       vanCollider.checkCollisions = false;
       vanClearObserver = scene.onBeforeRenderObservable.add(() => {
         if (disposed) {
@@ -1378,8 +1395,8 @@ export function createOfficeRoom(scene, options = {}) {
     };
     setVanArrived(vanArrivedState, { playerPosition: options.playerPosition || null });
 
-    const HOA_TARGET_HEIGHT = 1.28;
-    const HOA_FEET_Y = 0.014; // Sát mặt thảm đỏ office_rug (y = 0.012), đỉnh đầu ~1.294 m (trong khoảng 1.20–1.30 m).
+    const HOA_TARGET_HEIGHT = 1.36;
+    const HOA_FEET_Y = 0.016; // Sát mặt thảm đỏ office_rug (y = 0.012), trên bóng chân (y = 0.0155), đỉnh đầu ~1.376 m.
     const VAN_TARGET_HEIGHT = 1.62;
 
     const loadCharacterGlb = async (url, rootName, onReady) => {
@@ -1412,18 +1429,20 @@ export function createOfficeRoom(scene, options = {}) {
       }
       const scale = HOA_TARGET_HEIGHT / bounds.height;
       loaded.root.scaling.setAll(scale);
-      loaded.root.position.set(-0.055, HOA_FEET_Y - bounds.min.y * scale, -0.02);
+      loaded.root.position.set(-0.055, HOA_FEET_Y - bounds.min.y * scale, -0.025);
       loaded.root.rotation.y = 0;
       loaded.root.parent = hoaRoot;
       hoaGlb = loaded;
       tuneGlbPbrMaterials(loaded, 'of_hoa');
-      // Gắn metadata lên mesh hiển thị để interaction.js (lọc mesh.isVisible) bắt được tia raycast.
+      // Gắn metadata lên mesh hiển thị rồi ẩn hitbox dự phòng.
       for (const m of loaded.meshes) {
         if ((m.getTotalVertices?.() ?? 0) <= 0) continue;
         m.isPickable = true;
         m.checkCollisions = false;
         m.metadata = hoaMeta;
       }
+      hoaHitbox.isVisible = false;
+      hoaHitbox.isPickable = false;
     });
 
     void loadCharacterGlb('./3d/office/van_standing.glb', 'of_van_model', (loaded) => {
@@ -1447,6 +1466,8 @@ export function createOfficeRoom(scene, options = {}) {
         m.metadata = vanMeta;
         vanGlbMeshes.push(m);
       }
+      vanHitbox.isVisible = false;
+      vanHitbox.isPickable = false;
       loaded.root.setEnabled(vanArrivedState);
     });
   } catch (err) {
