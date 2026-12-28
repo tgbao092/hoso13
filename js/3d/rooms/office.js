@@ -5,6 +5,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
+import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
@@ -36,7 +37,7 @@ export const OFFICE_CONFIG = {
   deskLamp: { x: -0.78, y: 1.14, z: 3.18 },
   ceilingLight: { x: -0.45, y: 3.02, z: 2.35 },
   hoa: { x: 0.05, y: 0.0, z: 3.62 },
-  van: { x: 1.88, y: 0.0, z: 2.55 },
+  van: { x: 2.12, y: 0.0, z: 2.9 },
 };
 
 const OFFICE_FOG = Color3.FromHexString('#0F0B09');
@@ -353,6 +354,11 @@ export function createOfficeRoom(scene, options = {}) {
   const prevClearColor = scene.clearColor ? scene.clearColor.clone() : null;
 
   let vanClearObserver = null;
+  let hoaGlb = null;
+  let vanGlb = null;
+  const vanGlbMeshes = [];
+  let vanArrivedState = Boolean(options.vanArrived);
+
   const clearVanColliderObserver = () => {
     if (vanClearObserver) {
       scene.onBeforeRenderObservable.remove(vanClearObserver);
@@ -360,10 +366,28 @@ export function createOfficeRoom(scene, options = {}) {
     }
   };
 
+  const disposeGlb = (glb) => {
+    if (!glb) return;
+    for (const mat of glb.container?.materials || []) {
+      if (mat && mat.emissiveTexture && mat.emissiveTexture === mat.albedoTexture) {
+        mat.emissiveTexture = null;
+      }
+    }
+    if (glb.root && !glb.root.isDisposed?.()) {
+      glb.root.parent = null;
+    }
+    glb.dispose();
+  };
+
   const dispose = () => {
     if (disposed) return;
     disposed = true;
     clearVanColliderObserver();
+    disposeGlb(hoaGlb);
+    hoaGlb = null;
+    disposeGlb(vanGlb);
+    vanGlb = null;
+    vanGlbMeshes.length = 0;
     scene.fogMode = prevFogMode;
     scene.fogDensity = prevFogDensity;
     if (prevFogColor) scene.fogColor = prevFogColor;
@@ -635,18 +659,48 @@ export function createOfficeRoom(scene, options = {}) {
     const phoneBodyMat = makeMaterial('office_phone_body_mat', '#1d1f24', null, [0.08, 0.08, 0.08]);
     const phoneDialMat = makeMaterial('office_phone_dial_mat', '#d8cfb8', '#1e1a12', [0, 0, 0]);
 
-    const hoaCoatMat = makeMaterial('office_hoa_coat_mat', '#5e1f27', '#0e0507', [0, 0, 0]);
-    const hoaSkinMat = makeMaterial('office_hoa_skin_mat', '#685040', null, [0, 0, 0]);
-    const hoaHairMat = makeMaterial('office_hoa_hair_mat', '#6d6966', null, [0, 0, 0]);
-    const hoaCollarMat = makeMaterial('office_hoa_collar_mat', '#5c5040', null, [0, 0, 0]);
-    const hoaGlassesMat = makeMaterial('office_hoa_glasses_mat', '#6b5330', null, [0.04, 0.03, 0.015]);
-    const vanCoatMat = makeMaterial('office_van_coat_mat', '#3a2f39', '#09070a', [0, 0, 0]);
-    const vanSkinMat = makeMaterial('office_van_skin_mat', '#725846', null, [0, 0, 0]);
-    const vanHairMat = makeMaterial('office_van_hair_mat', '#1e1b20', null, [0, 0, 0]);
-    const vanCollarMat = makeMaterial('office_van_collar_mat', '#5c5040', null, [0, 0, 0]);
-    for (const mat of [hoaSkinMat, hoaHairMat, hoaCollarMat, hoaGlassesMat, vanSkinMat, vanCollarMat]) {
-      mat.metadata = { skipEmissiveBoost: true };
+    const chairSeatWoodMat = makeMaterial('office_hoa_chair_seat_mat', '#6f4c34', null, [0.012, 0.01, 0.007]);
+    chairSeatWoodMat.diffuseTexture = deskWoodDiffTex;
+    chairSeatWoodMat.bumpTexture = deskWoodNormTex;
+    chairSeatWoodMat.bumpTexture.level = 0.08;
+
+    const chairFrameWoodMat = makeMaterial('office_hoa_chair_frame_mat', '#523624', null, [0.012, 0.01, 0.007]);
+    chairFrameWoodMat.diffuseTexture = woodTex;
+
+    const contactShadowTex = new DynamicTexture('office_contact_shadow_tex', { width: 128, height: 128 }, scene, true);
+    contactShadowTex.hasAlpha = true;
+    {
+      const ctx = contactShadowTex.getContext();
+      ctx.clearRect(0, 0, 128, 128);
+      const grad = ctx.createRadialGradient(64, 64, 8, 64, 64, 62);
+      grad.addColorStop(0, 'rgba(10, 7, 5, 0.62)');
+      grad.addColorStop(0.55, 'rgba(10, 7, 5, 0.28)');
+      grad.addColorStop(1, 'rgba(10, 7, 5, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 128);
+      contactShadowTex.update(true);
     }
+    textures.push(contactShadowTex);
+
+    const contactShadowMat = new StandardMaterial('office_contact_shadow_mat', scene);
+    contactShadowMat.diffuseColor = Color3.White();
+    contactShadowMat.specularColor = Color3.Black();
+    contactShadowMat.diffuseTexture = contactShadowTex;
+    contactShadowMat.useAlphaFromDiffuseTexture = true;
+    contactShadowMat.disableDepthWrite = true;
+    contactShadowMat.maxSimultaneousLights = 4;
+    contactShadowMat.metadata = { skipEmissiveBoost: true };
+    materials.push(contactShadowMat);
+
+    const makeContactShadow = (name, width, depth, pos, parent) => {
+      const s = CreatePlane(name, { width, height: depth }, scene);
+      s.position.set(pos.x, pos.y, pos.z);
+      s.rotation.x = Math.PI / 2;
+      s.material = contactShadowMat;
+      s.isPickable = false;
+      s.checkCollisions = false;
+      return track(s, parent);
+    };
 
     // Mỗi tường nằm gọn trong 1 ô UV [0, 1] để giữ wrap MIRROR/MIRROR mà không lộ nếp gấp đối xứng giữa phòng.
     const wallUV = (size, spanW, uOffset = 0) =>
@@ -900,7 +954,80 @@ export function createOfficeRoom(scene, options = {}) {
         inkEdges: 0.65,
       });
     };
-    addChair('office_exec_chair', 0.05, 3.82, 0.0, 0.62, false);
+    // Ghế gỗ cổ riêng cho bà Hòa ngồi sau bàn giám đốc (seatTopY = 0.435 m, KHÔNG dựng of_van_chair).
+    {
+      const chRoot = new TransformNode('of_hoa_chair', scene);
+      chRoot.parent = root;
+      chRoot.position.set(0.05, 0, 3.86);
+      chRoot.rotation.y = 0;
+      childNodes.push(chRoot);
+
+      const addChairWoodBox = (name, size, pos, mat, tileW = 1.2, tileH = 0.8) =>
+        makeBox(name, size, pos, mat, {
+          parent: chRoot,
+          wrap: true,
+          faceUV: makeWorldBoxUVs(size, tileW, tileH, { vMin: 0, vMax: 1 }),
+          inkEdges: 0.65,
+        });
+
+      const seatSize = { x: 0.54, y: 0.05, z: 0.31 };
+      addChairWoodBox('of_hoa_chair_seat', seatSize, { x: 0, y: 0.41, z: -0.035 }, chairSeatWoodMat, 0.8, 0.5);
+
+      for (const [lx, lz] of [
+        [-0.23, -0.155],
+        [0.23, -0.155],
+        [-0.23, 0.09],
+        [0.23, 0.09],
+      ]) {
+        addChairWoodBox(
+          `of_hoa_chair_leg_${lx > 0 ? 'r' : 'l'}_${lz > 0 ? 'b' : 'f'}`,
+          { x: 0.048, y: 0.385, z: 0.048 },
+          { x: lx, y: 0.1925, z: lz },
+          chairFrameWoodMat,
+          0.4,
+          0.6
+        );
+      }
+
+      // Yếm ghế 4 phía + thanh giằng thấp hai bên/phía sau (để trống phía trước cho chân)
+      addChairWoodBox('of_hoa_chair_apron_f', { x: 0.46, y: 0.05, z: 0.032 }, { x: 0, y: 0.36, z: -0.155 }, chairFrameWoodMat, 0.8, 0.4);
+      addChairWoodBox('of_hoa_chair_apron_b', { x: 0.46, y: 0.05, z: 0.032 }, { x: 0, y: 0.36, z: 0.09 }, chairFrameWoodMat, 0.8, 0.4);
+      addChairWoodBox('of_hoa_chair_apron_l', { x: 0.032, y: 0.05, z: 0.21 }, { x: -0.23, y: 0.36, z: -0.0325 }, chairFrameWoodMat, 0.8, 0.4);
+      addChairWoodBox('of_hoa_chair_apron_r', { x: 0.032, y: 0.05, z: 0.21 }, { x: 0.23, y: 0.36, z: -0.0325 }, chairFrameWoodMat, 0.8, 0.4);
+      addChairWoodBox('of_hoa_chair_stretcher_l', { x: 0.028, y: 0.032, z: 0.21 }, { x: -0.23, y: 0.14, z: -0.0325 }, chairFrameWoodMat, 0.6, 0.3);
+      addChairWoodBox('of_hoa_chair_stretcher_r', { x: 0.028, y: 0.032, z: 0.21 }, { x: 0.23, y: 0.14, z: -0.0325 }, chairFrameWoodMat, 0.6, 0.3);
+      addChairWoodBox('of_hoa_chair_stretcher_b', { x: 0.43, y: 0.032, z: 0.028 }, { x: 0, y: 0.14, z: 0.09 }, chairFrameWoodMat, 0.6, 0.3);
+
+      // Lưng ghế gỗ cổ (trụ dọc, đỉnh chạm đơn giản, thanh dưới, 3 nan dọc sát lưng bà Hòa)
+      addChairWoodBox('of_hoa_chair_stile_l', { x: 0.048, y: 0.635, z: 0.044 }, { x: -0.23, y: 0.7525, z: 0.095 }, chairFrameWoodMat, 0.4, 0.8);
+      addChairWoodBox('of_hoa_chair_stile_r', { x: 0.048, y: 0.635, z: 0.044 }, { x: 0.23, y: 0.7525, z: 0.095 }, chairFrameWoodMat, 0.4, 0.8);
+      addChairWoodBox('of_hoa_chair_crest', { x: 0.54, y: 0.09, z: 0.048 }, { x: 0, y: 1.04, z: 0.095 }, chairFrameWoodMat, 0.8, 0.4);
+      addChairWoodBox('of_hoa_chair_back_rail_low', { x: 0.46, y: 0.045, z: 0.036 }, { x: 0, y: 0.53, z: 0.095 }, chairFrameWoodMat, 0.8, 0.3);
+      for (const sx of [-0.12, 0, 0.12]) {
+        addChairWoodBox(
+          `of_hoa_chair_slat_${sx === 0 ? 'c' : sx < 0 ? 'l' : 'r'}`,
+          { x: 0.055, y: 0.45, z: 0.024 },
+          { x: sx, y: 0.775, z: 0.095 },
+          chairFrameWoodMat,
+          0.3,
+          0.6
+        );
+      }
+
+      makeContactShadow('of_hoa_chair_shadow', 0.68, 0.44, { x: 0, y: 0.014, z: -0.03 }, chRoot);
+
+      const chairCollider = CreateBox(
+        'of_hoa_chair_collider',
+        { width: 0.58, height: 1.08, depth: 0.36 },
+        scene
+      );
+      chairCollider.position.set(0, 0.54, -0.03);
+      chairCollider.checkCollisions = true;
+      chairCollider.isVisible = false;
+      chairCollider.isPickable = false;
+      chairCollider.metadata = { isCollider: true };
+      track(chairCollider, chRoot);
+    }
     addChair('office_guest_chair', 1.9, 1.85, -2.15, 0.46, true);
 
     // --- Vật chứng 1: ev_old_plan (bản vẽ kỹ thuật 2009 DynamicTexture trên mặt bàn) ---
@@ -1094,80 +1221,135 @@ export function createOfficeRoom(scene, options = {}) {
       interactables.push({ id, label });
     }
 
-    // Hàm dựng hình khối người greybox gọn (bà Hòa / bà Vân) — giữ nguyên hình thể & màu dịu R1–R4.
-    const buildFigure = (
-      id,
-      label,
-      promptText,
-      pos,
-      yaw,
-      coatMat,
-      skinMat,
-      hairMat,
-      collarMat,
-      { spectacles = false, bun = false, glassesMat = null } = {}
-    ) => {
-      const figRoot = new TransformNode(`${id}_root`, scene);
-      figRoot.parent = root;
-      figRoot.position.set(pos.x, pos.y, pos.z);
-      figRoot.rotation.y = yaw;
-      childNodes.push(figRoot);
-      const figMeshes = [];
-
-      const addPart = (mesh) => {
-        tagInteractable(mesh, id, label, promptText);
-        figMeshes.push(mesh);
-        return mesh;
-      };
-
-      const collider = makeBox(`${id}_collider`, { x: 0.52, y: 1.66, z: 0.42 }, { x: 0, y: 0.83, z: 0 }, coatMat, {
-        parent: figRoot,
-        checkCollisions: true,
-      });
-      collider.isVisible = false;
-      collider.metadata = { isCollider: true };
-
-      addPart(makeBox(`${id}_skirt`, { x: 0.42, y: 0.68, z: 0.28 }, { x: 0, y: 0.34, z: 0 }, coatMat, { parent: figRoot, inkEdges: 0.65 }));
-      addPart(makeBox(`${id}_torso`, { x: 0.44, y: 0.6, z: 0.24 }, { x: 0, y: 0.98, z: 0 }, coatMat, { parent: figRoot, inkEdges: 0.65 }));
-      addPart(makeBox(`${id}_collar`, { x: 0.22, y: 0.08, z: 0.22 }, { x: 0, y: 1.29, z: 0 }, collarMat, { parent: figRoot }));
-
-      const head = CreateCylinder(`${id}_head`, { diameter: 0.24, height: 0.28, tessellation: 14 }, scene);
-      head.position.set(0, 1.46, 0);
-      head.material = skinMat;
-      head.checkCollisions = false;
-      addPart(track(head, figRoot));
-
-      const hair = CreateCylinder(`${id}_hair`, { diameter: 0.265, height: 0.14, tessellation: 14 }, scene);
-      hair.position.set(0, 1.56, -0.02);
-      hair.material = hairMat;
-      hair.checkCollisions = false;
-      addPart(track(hair, figRoot));
-
-      if (bun) {
-        const bunMesh = CreateCylinder(`${id}_bun`, { diameter: 0.13, height: 0.09, tessellation: 12 }, scene);
-        bunMesh.position.set(0, 1.62, -0.1);
-        bunMesh.rotation.x = Math.PI / 2;
-        bunMesh.material = hairMat;
-        bunMesh.checkCollisions = false;
-        addPart(track(bunMesh, figRoot));
-      }
-      if (spectacles) {
-        addPart(
-          makeBox(`${id}_glasses`, { x: 0.18, y: 0.026, z: 0.03 }, { x: 0, y: 1.47, z: 0.12 }, glassesMat || brassMat, {
-            parent: figRoot,
-          })
-        );
-      }
-
-      interactables.push({ id, label });
-      return { figRoot, collider, figMeshes };
+    // --- Nhân vật 3D GLB (bà Hòa ngồi trên of_hoa_chair, bà Vân đứng cạnh of_phone) ---
+    // Hướng mặt đã kiểm trong dữ liệu đỉnh & ảnh gốc: cả 2 GLB quay mặt về -Z ở rotation.y = 0 (Babylon __root__ giữ trục Z).
+    const makeHiddenBox = (name, size, pos, parent, { checkCollisions = false, isPickable = false, metadata = null } = {}) => {
+      const box = CreateBox(name, { width: size.x, height: size.y, depth: size.z }, scene);
+      box.position.set(pos.x, pos.y, pos.z);
+      box.checkCollisions = checkCollisions;
+      box.isVisible = false;
+      box.isPickable = isPickable;
+      if (metadata) box.metadata = metadata;
+      return track(box, parent);
     };
 
-    buildFigure('of_hoa', 'Bà Hòa', 'Nói chuyện với bà Hòa', OFFICE_CONFIG.hoa, Math.PI, hoaCoatMat, hoaSkinMat, hoaHairMat, hoaCollarMat, {
-      spectacles: true,
-      bun: true,
-      glassesMat: hoaGlassesMat,
-    });
+    const measureLoadedBounds = (loaded) => {
+      loaded.root.computeWorldMatrix?.(true);
+      const min = new Vector3(Infinity, Infinity, Infinity);
+      const max = new Vector3(-Infinity, -Infinity, -Infinity);
+      let found = false;
+      for (const m of loaded.meshes) {
+        if ((m.getTotalVertices?.() ?? 0) <= 0) continue;
+        m.computeWorldMatrix?.(true);
+        const bb = m.getBoundingInfo?.()?.boundingBox;
+        if (!bb) continue;
+        found = true;
+        min.minimizeInPlace(bb.minimumWorld);
+        max.maximizeInPlace(bb.maximumWorld);
+      }
+      if (!found) return null;
+      return { min, max, height: max.y - min.y };
+    };
+
+    const tuneGlbPbrMaterials = (loaded, prefix) => {
+      const seen = new Set([
+        ...(loaded.container?.materials || []),
+        ...loaded.meshes.map((m) => m.material).filter(Boolean),
+      ]);
+      let idx = 0;
+      for (const mat of seen) {
+        const isPbr = 'metallic' in mat || mat.getClassName?.().includes('PBR');
+        if (!isPbr) continue;
+        mat.name = `${prefix}_pbr_${idx++}`;
+        mat.maxSimultaneousLights = 4;
+        mat.metallic = 0;
+        mat.roughness = Math.max(
+          typeof mat.roughness === 'number' && Number.isFinite(mat.roughness) ? mat.roughness : 0.85,
+          0.85
+        );
+        if ('environmentIntensity' in mat) mat.environmentIntensity = 0;
+        if ('directIntensity' in mat) mat.directIntensity = 0.92;
+        if ('specularIntensity' in mat) mat.specularIntensity = 0.08;
+        if (mat.albedoTexture && 'emissiveTexture' in mat && 'emissiveColor' in mat) {
+          mat.emissiveTexture = mat.albedoTexture;
+          mat.emissiveColor = new Color3(0.08, 0.075, 0.07);
+        }
+        mat.disableLighting = false;
+        mat.metadata = { ...(mat.metadata || {}), skipEmissiveBoost: true };
+      }
+    };
+
+    const makeHitboxMat = (name) => {
+      const mat = makeMaterial(name, '#1b1411', null, [0, 0, 0]);
+      mat.disableDepthWrite = true;
+      mat.metadata = { skipEmissiveBoost: true };
+      return mat;
+    };
+    const hoaHitboxMat = makeHitboxMat('office_hoa_hitbox_mat');
+    const vanHitboxMat = makeHitboxMat('office_van_hitbox_mat');
+
+    const hoaMeta = {
+      interactId: 'of_hoa',
+      label: 'Bà Hòa',
+      promptText: 'Nói chuyện với bà Hòa',
+      skipEmissiveBoost: true,
+    };
+    const hoaRoot = new TransformNode('of_hoa_root', scene);
+    hoaRoot.parent = root;
+    hoaRoot.position.set(OFFICE_CONFIG.hoa.x, OFFICE_CONFIG.hoa.y, OFFICE_CONFIG.hoa.z);
+    hoaRoot.rotation.y = 0;
+    childNodes.push(hoaRoot);
+
+    makeHiddenBox(
+      'of_hoa_collider',
+      { x: 0.54, y: 1.38, z: 0.48 },
+      { x: 0, y: 0.69, z: 0.06 },
+      hoaRoot,
+      { checkCollisions: true, isPickable: false, metadata: { isCollider: true } }
+    );
+    const hoaHitbox = CreateBox('of_hoa', { width: 0.56, height: 1.38, depth: 0.52 }, scene);
+    hoaHitbox.position.set(0, 0.69, 0.06);
+    hoaHitbox.material = hoaHitboxMat;
+    hoaHitbox.checkCollisions = false;
+    hoaHitbox.isVisible = true;
+    hoaHitbox.visibility = 0.01;
+    hoaHitbox.isPickable = true;
+    hoaHitbox.metadata = hoaMeta;
+    track(hoaHitbox, hoaRoot);
+    makeContactShadow('of_hoa_shadow', 0.46, 0.34, { x: -0.09, y: 0.0155, z: -0.1 }, hoaRoot);
+    interactables.push({ id: 'of_hoa', label: 'Bà Hòa' });
+
+    const vanMeta = {
+      interactId: 'of_van',
+      label: 'Bà Vân',
+      promptText: 'Nói chuyện với bà Vân',
+      skipEmissiveBoost: true,
+    };
+    const vanRoot = new TransformNode('of_van_root', scene);
+    vanRoot.parent = root;
+    vanRoot.position.set(OFFICE_CONFIG.van.x, OFFICE_CONFIG.van.y, OFFICE_CONFIG.van.z);
+    // Mặt gốc hướng -Z; xoay +0.40*PI để hướng Tây-Tây Nam về phía of_phone và bàn giám đốc.
+    vanRoot.rotation.y = Math.PI * 0.4;
+    childNodes.push(vanRoot);
+
+    const vanCollider = makeHiddenBox(
+      'of_van_collider',
+      { x: 0.52, y: 1.66, z: 0.42 },
+      { x: 0, y: 0.83, z: 0 },
+      vanRoot,
+      { checkCollisions: false, isPickable: false, metadata: { isCollider: true } }
+    );
+    const vanHitbox = CreateBox('of_van', { width: 0.54, height: 1.64, depth: 0.44 }, scene);
+    vanHitbox.position.set(0, 0.82, 0);
+    vanHitbox.material = vanHitboxMat;
+    vanHitbox.checkCollisions = false;
+    vanHitbox.isVisible = vanArrivedState;
+    vanHitbox.visibility = 0.01;
+    vanHitbox.isPickable = vanArrivedState;
+    vanHitbox.metadata = vanMeta;
+    track(vanHitbox, vanRoot);
+    makeContactShadow('of_van_shadow', 0.56, 0.42, { x: 0, y: 0.004, z: 0 }, vanRoot);
+    interactables.push({ id: 'of_van', label: 'Bà Vân' });
 
     const VAN_CLEAR_RADIUS = 0.75; // > nửa đường chéo collider (0.334m) + bán kính người chơi (0.32m)
     const isPlayerOverlappingVan = (playerPosition = null) => {
@@ -1176,37 +1358,118 @@ export function createOfficeRoom(scene, options = {}) {
       return Math.hypot(pos.x - OFFICE_CONFIG.van.x, pos.z - OFFICE_CONFIG.van.z) < VAN_CLEAR_RADIUS;
     };
 
-    const van = buildFigure('of_van', 'Bà Vân', 'Nói chuyện với bà Vân', OFFICE_CONFIG.van, -Math.PI * 0.62, vanCoatMat, vanSkinMat, vanHairMat, vanCollarMat);
     setVanArrived = (arrived, { playerPosition = null } = {}) => {
       if (disposed) return;
-      const show = Boolean(arrived);
+      vanArrivedState = Boolean(arrived);
       clearVanColliderObserver();
-      van.figRoot.setEnabled(show);
-      for (const m of van.figMeshes) {
-        m.isPickable = show;
+      vanRoot.setEnabled(vanArrivedState);
+      const useVanHitbox = !vanGlb;
+      vanHitbox.isVisible = vanArrivedState && useVanHitbox;
+      vanHitbox.isPickable = vanArrivedState && useVanHitbox;
+      if (vanGlb && !vanGlb.root.isDisposed?.()) {
+        vanGlb.root.setEnabled(vanArrivedState);
       }
-      if (!show) {
-        van.collider.checkCollisions = false;
+      for (const m of vanGlbMeshes) {
+        if (!m.isDisposed?.()) m.isPickable = vanArrivedState;
+      }
+      if (!vanArrivedState) {
+        vanCollider.checkCollisions = false;
         return;
       }
       if (!isPlayerOverlappingVan(playerPosition)) {
-        van.collider.checkCollisions = true;
+        vanCollider.checkCollisions = true;
         return;
       }
-      // Chờ người chơi bước ra ngoài vùng (1.88, 2.55) trước khi bật va chạm của bà Vân.
-      van.collider.checkCollisions = false;
+      // Chờ người chơi bước ra ngoài vùng (2.12, 2.90) trước khi bật va chạm của bà Vân.
+      vanCollider.checkCollisions = false;
       vanClearObserver = scene.onBeforeRenderObservable.add(() => {
         if (disposed) {
           clearVanColliderObserver();
           return;
         }
         if (!isPlayerOverlappingVan()) {
-          van.collider.checkCollisions = true;
+          vanCollider.checkCollisions = true;
           clearVanColliderObserver();
         }
       });
     };
-    setVanArrived(Boolean(options.vanArrived), { playerPosition: options.playerPosition || null });
+    setVanArrived(vanArrivedState, { playerPosition: options.playerPosition || null });
+
+    const HOA_TARGET_HEIGHT = 1.36;
+    const HOA_FEET_Y = 0.016; // Sát mặt thảm đỏ office_rug (y = 0.012), trên bóng chân (y = 0.0155), đỉnh đầu ~1.376 m.
+    const VAN_TARGET_HEIGHT = 1.62;
+
+    const loadCharacterGlb = async (url, rootName, onReady) => {
+      try {
+        const { loadStyledGlb } = await import('../gltf-loader.js');
+        if (disposed || scene.isDisposed) return;
+
+        const loaded = await loadStyledGlb(scene, url, {
+          maxLights: 4,
+          roughness: 0.9,
+          metallic: 0.0,
+          rootName,
+        });
+        if (disposed || scene.isDisposed) {
+          disposeGlb(loaded);
+          return;
+        }
+        onReady(loaded);
+      } catch (err) {
+        if (disposed || scene.isDisposed) return;
+        console.warn(`[office] Failed to load ${url}:`, err);
+      }
+    };
+
+    void loadCharacterGlb('./3d/office/hoa_seated.glb', 'of_hoa_model', (loaded) => {
+      const bounds = measureLoadedBounds(loaded);
+      if (!bounds || !(bounds.height > 0.01)) {
+        disposeGlb(loaded);
+        return;
+      }
+      const scale = HOA_TARGET_HEIGHT / bounds.height;
+      loaded.root.scaling.setAll(scale);
+      loaded.root.position.set(-0.055, HOA_FEET_Y - bounds.min.y * scale, -0.025);
+      loaded.root.rotation.y = 0;
+      loaded.root.parent = hoaRoot;
+      hoaGlb = loaded;
+      tuneGlbPbrMaterials(loaded, 'of_hoa');
+      // Gắn metadata lên mesh hiển thị rồi ẩn hitbox dự phòng.
+      for (const m of loaded.meshes) {
+        if ((m.getTotalVertices?.() ?? 0) <= 0) continue;
+        m.isPickable = true;
+        m.checkCollisions = false;
+        m.metadata = hoaMeta;
+      }
+      hoaHitbox.isVisible = false;
+      hoaHitbox.isPickable = false;
+    });
+
+    void loadCharacterGlb('./3d/office/van_standing.glb', 'of_van_model', (loaded) => {
+      const bounds = measureLoadedBounds(loaded);
+      if (!bounds || !(bounds.height > 0.01)) {
+        disposeGlb(loaded);
+        return;
+      }
+      const scale = VAN_TARGET_HEIGHT / bounds.height;
+      loaded.root.scaling.setAll(scale);
+      loaded.root.position.set(0, -bounds.min.y * scale, 0);
+      loaded.root.rotation.y = 0;
+      loaded.root.parent = vanRoot;
+      vanGlb = loaded;
+      tuneGlbPbrMaterials(loaded, 'of_van');
+      vanGlbMeshes.length = 0;
+      for (const m of loaded.meshes) {
+        if ((m.getTotalVertices?.() ?? 0) <= 0) continue;
+        m.isPickable = vanArrivedState;
+        m.checkCollisions = false;
+        m.metadata = vanMeta;
+        vanGlbMeshes.push(m);
+      }
+      vanHitbox.isVisible = false;
+      vanHitbox.isPickable = false;
+      loaded.root.setEnabled(vanArrivedState);
+    });
   } catch (err) {
     dispose();
     throw err;

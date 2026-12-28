@@ -124,93 +124,109 @@ function createEchoVeilTexture(scene, name) {
 
 // Vé tàu canon js/data.js (ev_train_ticket): Vọng Lâm -> Bạch Liễu, 14/11/2013, Chuyến cuối, Ghế 13, tên bị cào xước + 13 vạch.
 function drawTrainTicket(ctx, w, h) {
-  ctx.strokeStyle = '#2b1e14';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(10, 10, w - 20, h - 20);
-  ctx.lineWidth = 2.5;
-  ctx.strokeRect(20, 20, w - 40, h - 40);
+  // Nền giấy ngà tăng tương phản để chữ đọc rõ dưới ánh đèn lạnh Phòng 13
+  ctx.fillStyle = 'rgba(248, 240, 220, 0.72)';
+  ctx.fillRect(16, 16, w - 32, h - 32);
+
+  ctx.strokeStyle = '#1f150d';
+  ctx.lineWidth = 12;
+  ctx.strokeRect(12, 12, w - 24, h - 24);
+  ctx.lineWidth = 3.5;
+  ctx.strokeRect(28, 28, w - 56, h - 56);
 
   // Dải tiêu đề đỏ sẫm
-  ctx.fillStyle = '#7a1f28';
-  ctx.fillRect(22, 22, w - 44, 52);
-  ctx.fillStyle = '#f6ebd2';
+  ctx.fillStyle = '#6f1821';
+  ctx.fillRect(30, 30, 728, 92);
+  ctx.fillStyle = '#fbf2dc';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `bold 24px ${FONT_VN}`;
-  ctx.fillText('VÉ TÀU HỎA • CHUYẾN CUỐI', w / 2 - 20, 49);
+  ctx.font = `bold 40px ${FONT_VN}`;
+  ctx.fillText('VÉ TÀU HỎA • CHUYẾN CUỐI', 394, 78);
 
   // Đường răng cưa xé cuống vé bên phải
   ctx.save();
-  ctx.setLineDash([8, 6]);
-  ctx.strokeStyle = '#4d3720';
-  ctx.lineWidth = 3;
+  ctx.setLineDash([14, 10]);
+  ctx.strokeStyle = '#3b2615';
+  ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.moveTo(392, 22);
-  ctx.lineTo(392, h - 22);
+  ctx.moveTo(762, 30);
+  ctx.lineTo(762, h - 30);
   ctx.stroke();
   ctx.restore();
 
-  // Tuyến & ngày giờ
+  // Tuyến đường nổi bật cỡ lớn
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#1b120d';
-  ctx.font = `bold 29px ${FONT_VN}`;
-  ctx.fillText('Vọng Lâm → Bạch Liễu', 34, 108);
+  ctx.fillStyle = '#120b07';
+  ctx.font = `bold 60px ${FONT_VN}`;
+  ctx.fillText('Vọng Lâm → Bạch Liễu', 52, 200);
 
-  ctx.fillStyle = '#2f1f14';
-  ctx.font = `bold 22px ${FONT_VN}`;
-  ctx.fillText('14/11/2013', 34, 150);
-  ctx.fillStyle = '#7a1f28';
-  ctx.fillText('•  Ghế 13', 180, 150);
+  // Ngày giờ & Ghế 13
+  ctx.fillStyle = '#1e130c';
+  ctx.font = `bold 46px ${FONT_VN}`;
+  ctx.fillText('14/11/2013', 52, 284);
+  ctx.fillStyle = '#7a1520';
+  ctx.font = `bold 48px ${FONT_VN}`;
+  ctx.fillText('•  Ghế 13', 330, 284);
 
-  // Tên hành khách bị cào xước
-  ctx.fillStyle = '#2b1e14';
-  ctx.font = `18px ${FONT_VN}`;
-  ctx.fillText('Hành khách:', 34, 192);
-  ctx.fillStyle = 'rgba(28, 19, 14, 0.72)';
-  ctx.fillRect(142, 180, 222, 24);
-  ctx.strokeStyle = '#f0e2c2';
-  ctx.lineWidth = 2.5;
-  for (let s = 0; s < 5; s++) {
+  // Tên hành khách bị cào xước mạnh
+  ctx.fillStyle = '#1e140d';
+  ctx.font = `bold 32px ${FONT_VN}`;
+  ctx.fillText('Hành khách:', 52, 376);
+  ctx.fillStyle = 'rgba(20, 12, 8, 0.84)';
+  ctx.fillRect(256, 350, 466, 52);
+  ctx.strokeStyle = '#f3e7cb';
+  ctx.lineWidth = 5;
+  for (let s = 0; s < 6; s++) {
     ctx.beginPath();
-    ctx.moveTo(146 + s * 4, 183 + s * 4);
-    ctx.lineTo(358 - s * 3, 200 - s * 3);
+    ctx.moveTo(266 + s * 10, 358 + s * 6);
+    ctx.lineTo(712 - s * 8, 392 - s * 5);
     ctx.stroke();
   }
-  ctx.strokeStyle = '#1a110b';
-  ctx.lineWidth = 3;
-  for (let s = 0; s < 4; s++) {
+  ctx.strokeStyle = '#120b07';
+  ctx.lineWidth = 6;
+  for (let s = 0; s < 5; s++) {
     ctx.beginPath();
-    ctx.moveTo(148 + s * 10, 201 - s * 2);
-    ctx.lineTo(346 + s * 3, 181 + s * 2);
+    ctx.moveTo(270 + s * 16, 398 - s * 5);
+    ctx.lineTo(696 + s * 4, 354 + s * 4);
     ctx.stroke();
   }
 
   // 13 nét gạch song song khắc thủ công góc trái dưới
-  ctx.fillStyle = 'rgba(26, 18, 13, 0.14)';
-  ctx.fillRect(34, 218, 228, 34);
-  ctx.strokeStyle = '#1e140e';
-  ctx.lineWidth = 3.2;
+  ctx.fillStyle = 'rgba(28, 18, 12, 0.14)';
+  ctx.fillRect(52, 434, 468, 76);
+  ctx.strokeStyle = 'rgba(248, 240, 220, 0.65)';
+  ctx.lineWidth = 3;
   ctx.lineCap = 'round';
   for (let i = 0; i < 13; i++) {
-    const x = 48 + i * 16;
-    const tall = i % 5 === 4;
+    const x = 80 + i * 33;
     ctx.beginPath();
-    ctx.moveTo(x, 246);
-    ctx.lineTo(x + (tall ? 5 : 0), tall ? 222 : 227);
+    ctx.moveTo(x + 3, 496);
+    ctx.lineTo(x + 7, 448);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#1a110b';
+  ctx.lineWidth = 6.5;
+  for (let i = 0; i < 13; i++) {
+    const x = 78 + i * 33;
+    ctx.beginPath();
+    ctx.moveTo(x, 496);
+    ctx.lineTo(x + 4, 448);
     ctx.stroke();
   }
 
-  // Cuống phải
+  // Cuống phải: GHẾ 13 nổi bật
+  ctx.fillStyle = 'rgba(111, 24, 33, 0.08)';
+  ctx.fillRect(768, 30, w - 798, h - 60);
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#3b2819';
-  ctx.font = `bold 18px ${FONT_VN}`;
-  ctx.fillText('GHẾ', 442, 118);
-  ctx.fillStyle = '#7a1f28';
-  ctx.font = `bold 52px ${FONT_VN}`;
-  ctx.fillText('13', 442, 166);
-  ctx.fillStyle = '#3b2819';
-  ctx.font = `bold 16px ${FONT_VN}`;
-  ctx.fillText('14/11/13', 442, 226);
+  ctx.fillStyle = '#332114';
+  ctx.font = `bold 32px ${FONT_VN}`;
+  ctx.fillText('GHẾ', 882, 168);
+  ctx.fillStyle = '#7a1520';
+  ctx.font = `bold 124px ${FONT_VN}`;
+  ctx.fillText('13', 882, 286);
+  ctx.fillStyle = '#2b1c11';
+  ctx.font = `bold 26px ${FONT_VN}`;
+  ctx.fillText('14/11/2013', 882, 422);
 }
 
 // Nhãn cassette canon js/data.js (ev_phuc_tape): "PHÚC • 2013" (KHÔNG lộ Đoạn A/B/C).
@@ -679,7 +695,7 @@ export function createRoom13(scene, options = {}) {
     const tapeLabelMat = makeMaterial('r13_tape_label_mat', '#ece2cb', '#262016', [0, 0, 0]);
     const tapeReelMat = makeMaterial('r13_tape_reel_mat', '#2c3d4a', '#0a1218', [0.06, 0.08, 0.1]);
 
-    const ticketPaperMat = makeMaterial('r13_ticket_paper_mat', '#efe4cc', '#2b2318', [0, 0, 0]);
+    const ticketPaperMat = makeMaterial('r13_ticket_paper_mat', '#efe4cc', '#362d20', [0, 0, 0]);
 
     const chalkTex = createNoiseSurfaceTexture(
       scene,
@@ -703,8 +719,8 @@ export function createRoom13(scene, options = {}) {
     chalkMat.disableDepthWrite = true;
     chalkMat.backFaceCulling = false;
 
-    const exitFrameMat = makeMaterial('r13_exit_frame_mat', '#0e1c26');
-    const exitVoidMat = makeMaterial('r13_exit_void_mat', '#07121b', '#0d2638', [0, 0, 0]);
+    const exitFrameMat = makeMaterial('r13_exit_frame_mat', '#22394a', '#08121a');
+    const exitVoidMat = makeMaterial('r13_exit_void_mat', '#04090f', '#040c14', [0, 0, 0]);
     const exitThresholdMat = makeMaterial('r13_exit_threshold_mat', '#8ecae6', '#3a7c99', [0, 0, 0]);
     const makeSoftGlowMaterial = (name, tex) => {
       textures.push(tex);
@@ -1025,8 +1041,9 @@ export function createRoom13(scene, options = {}) {
         scene,
         'r13_ticket_tex',
         {
-          width: 512,
-          height: 280,
+          width: 1024,
+          height: 560,
+          tint: 'rgba(246, 236, 212, 0.42)',
           isDisposed: () => disposed,
           draw: drawTrainTicket,
         },
@@ -1086,7 +1103,7 @@ export function createRoom13(scene, options = {}) {
       const frame = makeBox(
         `${id}_frame`,
         { x: 0.06, y: cfg.height + 0.08, z: cfg.width + 0.16 },
-        { x: cfg.x, y: cfg.y, z: cfg.z },
+        { x: cfg.x, y: (cfg.height + 0.08) / 2, z: cfg.z },
         exitFrameMat,
         { parent: normalExitRoot, inkEdges: 0.75 }
       );
@@ -1095,9 +1112,9 @@ export function createRoom13(scene, options = {}) {
       const voidDoor = makeBox(
         id,
         { x: 0.04, y: cfg.height, z: cfg.width },
-        { x: cfg.x - 0.01, y: cfg.y, z: cfg.z },
+        { x: cfg.x + 0.02, y: cfg.height / 2, z: cfg.z },
         exitVoidMat,
-        { parent: normalExitRoot }
+        { parent: normalExitRoot, inkEdges: 0.65 }
       );
       tagInteractable(voidDoor, id, label, 'Quay lại Phòng hóa trang');
 

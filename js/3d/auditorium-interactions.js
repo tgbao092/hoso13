@@ -35,6 +35,8 @@ export function createAuditoriumInteractions({
   scheduleTimeout = (fn, ms) => window.setTimeout(fn, ms),
 }) {
   let echoRestoreTimer = null;
+  let stageEchoCardTimer = null;
+  let disposed = false;
 
   const createNoiseBuffer = (ctx, durationSec) => {
     const length = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
@@ -48,6 +50,7 @@ export function createAuditoriumInteractions({
 
   // 3 tiếng gõ vang rộng không định hướng + hợp âm nền lạnh (KHÔNG dùng StereoPanner/PannerNode)
   const playStageEcho = () => {
+    disposed = false;
     audio?.unlock?.();
     audio?.muteAmbientForEcho?.(true);
     audio?.emitSubtitle?.('[tiếng vọng không rõ nguồn]', ECHO_SUBTITLE_TEXT, 'echo', 3200);
@@ -121,6 +124,7 @@ export function createAuditoriumInteractions({
     if (echoRestoreTimer) window.clearTimeout(echoRestoreTimer);
     echoRestoreTimer = scheduleTimeout(() => {
       echoRestoreTimer = null;
+      if (disposed) return;
       audio?.muteAmbientForEcho?.(false);
     }, 2500);
   };
@@ -295,6 +299,7 @@ export function createAuditoriumInteractions({
   };
 
   const handleInteract = (target) => {
+    disposed = false;
     const id = target?.id;
     const state = getState?.();
     if (!id || !state) return;
@@ -321,7 +326,12 @@ export function createAuditoriumInteractions({
         );
         if (isFirst) {
           if (canCompare) {
-            scheduleTimeout(() => openStageEchoCard(true), 2050);
+            if (stageEchoCardTimer) window.clearTimeout(stageEchoCardTimer);
+            stageEchoCardTimer = scheduleTimeout(() => {
+              stageEchoCardTimer = null;
+              if (disposed || !getActiveRoom?.()) return;
+              openStageEchoCard(true);
+            }, 2050);
           }
         } else {
           openStageEchoCard(canCompare);
@@ -360,6 +370,10 @@ export function createAuditoriumInteractions({
       }
 
       case 'door_aud_to_foyer': {
+        if (stageEchoCardTimer) {
+          window.clearTimeout(stageEchoCardTimer);
+          stageEchoCardTimer = null;
+        }
         audio?.playUiClick?.();
         navigateToRoom?.('foyer', 'foyer_from_auditorium');
         return;
@@ -401,9 +415,15 @@ export function createAuditoriumInteractions({
   };
 
   const dispose = () => {
+    disposed = true;
     if (echoRestoreTimer) {
       window.clearTimeout(echoRestoreTimer);
       echoRestoreTimer = null;
+      audio?.muteAmbientForEcho?.(false);
+    }
+    if (stageEchoCardTimer) {
+      window.clearTimeout(stageEchoCardTimer);
+      stageEchoCardTimer = null;
     }
   };
 
