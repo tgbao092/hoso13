@@ -10,6 +10,134 @@ function el(tag, className, text) {
   return node;
 }
 
+// Thẻ cuống vé tàu cổ phóng to dùng chung khi nhặt r13_ticket và khi xem ev_train_ticket trong mục Vật chứng.
+export function createTrainTicketCardNode({
+  audio = null,
+  closeLabel = 'Tiếp tục quan sát',
+  onClose = null,
+  backAction = null,
+} = {}) {
+  const ev = EVIDENCE_BY_ID.ev_train_ticket;
+  if (!ev) return null;
+
+  const body = el('div', 'foyer-evidence-card u1-ticket-modal');
+  body.appendChild(el('p', 'foyer-meta', ev.location));
+
+  const ticket = el('div', 'vintage-ticket');
+  ticket.setAttribute('role', 'img');
+  ticket.setAttribute(
+    'aria-label',
+    'Vé tàu cổ Vọng Lâm đến Bạch Liễu, ngày 14/11/2013, Chuyến cuối, Ghế 13, tên hành khách bị cào mất, góc vé khắc 13 nét gạch song song'
+  );
+
+  const main = el('div', 'vintage-ticket-main');
+  const ribbon = el('div', 'vintage-ticket-ribbon');
+  ribbon.append(
+    el('span', null, 'ĐƯỜNG SẮT VỌNG LÂM'),
+    el('span', 'vintage-ticket-ribbon-tag', 'CHUYẾN CUỐI')
+  );
+  main.appendChild(ribbon);
+
+  const route = el('div', 'vintage-ticket-route');
+  route.appendChild(el('span', null, 'Vọng Lâm'));
+  const arrowWrap = el('span', 'vintage-ticket-arrow');
+  arrowWrap.setAttribute('aria-hidden', 'true');
+  arrowWrap.innerHTML =
+    '<svg viewBox="0 0 36 16" width="32" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="8" x2="31" y2="8"/><polyline points="24 2 32 8 24 14"/></svg>';
+  route.appendChild(arrowWrap);
+  route.appendChild(el('span', null, 'Bạch Liễu'));
+  main.appendChild(route);
+
+  const metaGrid = el('div', 'vintage-ticket-meta-grid');
+  const makeField = (label, value, accent = false) => {
+    const f = el('div', accent ? 'vintage-ticket-field is-accent' : 'vintage-ticket-field');
+    f.append(el('small', null, label), el('strong', null, value));
+    return f;
+  };
+  metaGrid.append(
+    makeField('NGÀY ĐI', '14/11/2013'),
+    makeField('CHUYẾN', 'Chuyến cuối'),
+    makeField('GHẾ', 'Ghế 13', true)
+  );
+  main.appendChild(metaGrid);
+
+  const passenger = el('div', 'vintage-ticket-passenger');
+  const pHead = el('div', 'vintage-ticket-field-row');
+  pHead.append(
+    el('small', null, 'HÀNH KHÁCH'),
+    el('em', 'vintage-ticket-scratched-note', '(tên hành khách bị cào mất)')
+  );
+  const scratchSvg = el('div', 'vintage-ticket-scratch-svg');
+  scratchSvg.setAttribute('aria-hidden', 'true');
+  scratchSvg.innerHTML = `<svg viewBox="0 0 280 32" width="100%" height="30" preserveAspectRatio="none">
+    <rect x="0" y="3" width="280" height="26" rx="2" fill="rgba(26, 17, 12, 0.86)"/>
+    <path d="M6 10L270 19M14 23L262 8M4 16L276 13M38 6L228 27M92 26L250 6" stroke="#f0e3c6" stroke-width="2.1" stroke-linecap="round" opacity="0.88"/>
+    <path d="M18 8L244 25M24 24L272 15M80 7L196 26" stroke="#120b07" stroke-width="2.6" stroke-linecap="round" opacity="0.9"/>
+  </svg>`;
+  passenger.append(pHead, scratchSvg);
+  main.appendChild(passenger);
+
+  const tally = el('div', 'vintage-ticket-tally');
+  tally.appendChild(el('small', null, 'GÓC VÉ KHẮC THỦ CÔNG (13 NÉT GẠCH SONG SONG)'));
+  const tallyBars = Array.from({ length: 13 }, (_, i) => {
+    const x = 14 + i * 16;
+    return `<line x1="${x + 1.2}" y1="28" x2="${x + 3.2}" y2="6" stroke="rgba(248, 240, 220, 0.72)" stroke-width="2.2" stroke-linecap="round"/>` +
+      `<line x1="${x}" y1="28" x2="${x + 2}" y2="6" stroke="#1c120b" stroke-width="2.8" stroke-linecap="round"/>`;
+  }).join('');
+  const tallyWrap = el('div', 'vintage-ticket-tally-svg');
+  tallyWrap.setAttribute('aria-hidden', 'true');
+  tallyWrap.innerHTML = `<svg viewBox="0 0 220 34" width="220" height="32">
+    <rect x="1" y="1" width="218" height="32" rx="3" fill="rgba(30, 19, 12, 0.12)" stroke="rgba(43, 30, 20, 0.36)" stroke-width="1"/>
+    ${tallyBars}
+  </svg>`;
+  tally.appendChild(tallyWrap);
+  main.appendChild(tally);
+
+  const stub = el('div', 'vintage-ticket-stub');
+  stub.append(
+    el('span', 'vintage-ticket-stub-kicker', 'CUỐNG VÉ'),
+    el('span', 'vintage-ticket-stub-label', 'GHẾ'),
+    el('strong', 'vintage-ticket-stub-seat', '13'),
+    el('span', 'vintage-ticket-stub-route', 'VL → BL'),
+    el('span', 'vintage-ticket-stub-date', '14/11/2013')
+  );
+  const stamp = el('div', 'vintage-ticket-stub-stamp');
+  stamp.setAttribute('aria-hidden', 'true');
+  stamp.innerHTML = `<svg viewBox="0 0 92 92" width="60" height="60">
+    <circle cx="46" cy="46" r="41" fill="none" stroke="#7a1f28" stroke-width="2.4" stroke-dasharray="4 2"/>
+    <circle cx="46" cy="46" r="34" fill="none" stroke="#7a1f28" stroke-width="1.2"/>
+    <text x="46" y="37" text-anchor="middle" font-size="8.6" font-weight="700" fill="#7a1f28" font-family="sans-serif">VỌNG LÂM</text>
+    <text x="46" y="51" text-anchor="middle" font-size="10.2" font-weight="700" fill="#7a1f28" font-family="monospace">14·11·13</text>
+    <text x="46" y="63" text-anchor="middle" font-size="6.8" font-weight="700" fill="#7a1f28" font-family="sans-serif">CHUYẾN CUỐI</text>
+  </svg>`;
+  stub.appendChild(stamp);
+
+  ticket.append(main, stub);
+  body.appendChild(ticket);
+  body.appendChild(el('p', 'foyer-body-text ticket-canon-text', ev.text));
+
+  const actions = el('div', 'foyer-modal-actions');
+  if (backAction) {
+    const backBtn = el('button', `btn ${backAction.cls || 'btn-ghost'}`, backAction.label);
+    backBtn.type = 'button';
+    backBtn.addEventListener('click', () => {
+      audio?.playUiClick?.();
+      backAction.onClick?.();
+    });
+    actions.appendChild(backBtn);
+  }
+  const closeBtn = el('button', 'btn btn-primary', closeLabel);
+  closeBtn.type = 'button';
+  closeBtn.addEventListener('click', () => {
+    audio?.playUiClick?.();
+    onClose?.();
+  });
+  actions.appendChild(closeBtn);
+  body.appendChild(actions);
+
+  return { ev, body };
+}
+
 export function createRoom13Interactions({
   getState,
   getSettings,
@@ -439,7 +567,12 @@ export function createRoom13Interactions({
             showToast?.('Đã lưu vật chứng: Vé tàu.');
           }
         }
-        openEvidenceCard('ev_train_ticket');
+        const card = createTrainTicketCardNode({
+          audio,
+          closeLabel: 'Tiếp tục quan sát',
+          onClose: () => closeModal?.({ resumeLock: true }),
+        });
+        if (card) openModal?.(card.ev.name, card.body);
         return;
       }
 

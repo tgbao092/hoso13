@@ -222,19 +222,23 @@
       <div class="bottom-overlay">
         <div id="scene-exits" class="scene-exits" aria-label="Lối đi nhanh"></div>
         <nav class="bottom-dock" aria-label="Công cụ điều tra">
-          <button id="dock-notebook" class="dock-btn" type="button">
+          <button id="dock-notebook" class="dock-btn" type="button" title="Sổ tay [J]" aria-keyshortcuts="j">
+            <kbd class="dock-hotkey" aria-hidden="true">J</kbd>
             <span>Sổ tay</span>
             <small id="dock-notes-count">0</small>
           </button>
-          <button id="dock-evidence" class="dock-btn" type="button">
+          <button id="dock-evidence" class="dock-btn" type="button" title="Vật chứng [I]" aria-keyshortcuts="i">
+            <kbd class="dock-hotkey" aria-hidden="true">I</kbd>
             <span>Vật chứng</span>
             <small id="dock-evidence-count">0/18</small>
           </button>
-          <button id="dock-map" class="dock-btn" type="button">
+          <button id="dock-map" class="dock-btn" type="button" title="Bản đồ [M]" aria-keyshortcuts="m">
+            <kbd class="dock-hotkey" aria-hidden="true">M</kbd>
             <span>Bản đồ</span>
             <small id="dock-scenes-count">3/8</small>
           </button>
-          <button id="dock-deduction" class="dock-btn hidden" type="button">
+          <button id="dock-deduction" class="dock-btn hidden" type="button" title="Bảng suy luận [B]" aria-keyshortcuts="b">
+            <kbd class="dock-hotkey" aria-hidden="true">B</kbd>
             <span>Bảng suy luận</span>
             <small id="dock-deduction-status">Sẵn sàng</small>
           </button>
