@@ -513,6 +513,7 @@ export function createDressingRoom(scene, options = {}) {
   let eastLight = null;
   let wallPlug = null;
   let mirrorDoor = null;
+  let setOfficeDoorPlug = () => {};
   let syncState = () => {};
 
   try {
@@ -786,10 +787,9 @@ export function createDressingRoom(scene, options = {}) {
     exitBsLeafMat.diffuseTexture = doorPanelTex;
     const exitBsBrassMat = makeMaterial('dr_exit_bs_brass_mat', '#ad8849', null, [0.16, 0.13, 0.07]);
 
-    const exitOfficeFrameMat = makeMaterial('dr_exit_office_frame_mat', '#181210');
-    const exitOfficeLeafMat = makeMaterial('dr_exit_office_leaf_mat', '#a6685a', null, [0.01, 0.008, 0.006]);
-    exitOfficeLeafMat.diffuseTexture = doorPanelTex;
-    const exitOfficeBrassMat = makeMaterial('dr_exit_office_brass_mat', '#ad8849', null, [0.16, 0.13, 0.07]);
+    const exitOfficePlugLeafMat = makeMaterial('dr_office_door_plug_leaf_mat', '#a6685a', null, [0.01, 0.008, 0.006]);
+    exitOfficePlugLeafMat.diffuseTexture = doorPanelTex;
+    const exitOfficePlugBrassMat = makeMaterial('dr_office_door_plug_brass_mat', '#ad8849', null, [0.16, 0.13, 0.07]);
 
     const photoFrameMat = makeMaterial('dr_photo_frame_mat', '#6e4e38', null, [0.01, 0.008, 0.006]);
     photoFrameMat.diffuseTexture = audWoodTex;
@@ -928,11 +928,50 @@ export function createDressingRoom(scene, options = {}) {
         faceUV: wallUV(weSize, 0.57),
       });
     }
-    makeBox('dr_wall_south', snSize, { x: snCx, y: cy, z: zMin - t / 2 }, wallMat, {
-      checkCollisions: true,
-      wrap: true,
-      faceUV: wallUV(snSize, 0.29),
-    });
+    // Khoét tường Nam khớp lỗ cửa Văn phòng x ∈ [0.80, 1.70], y ∈ [0, 2.10]
+    {
+      const southDepth = 0.1;
+      const southZ = zMin - southDepth / 2;
+      const offCfg = DRESSING_CONFIG.doors.office;
+      const offX0 = offCfg.x - offCfg.width / 2;
+      const offX1 = offCfg.x + offCfg.width / 2;
+      const southXStart = xMin - t;
+      const southXEnd = seamlessRoom13 ? xMax + eastDepth : xMax + t;
+      const southSegmentUV = (segX0, segX1, segY0, segY1) =>
+        makeWorldBoxUVs(
+          { x: segX1 - segX0, y: segY1 - segY0, z: southDepth },
+          2.8,
+          height - wh,
+          {
+            vMin: (segY0 - wh) / (height - wh),
+            vMax: (segY1 - wh) / (height - wh),
+            uOffset: 0.29 + (segX0 - southXStart) / 2.8,
+          }
+        );
+
+      makeBox(
+        'dr_wall_south_west',
+        { x: offX0 - southXStart, y: height, z: southDepth },
+        { x: (southXStart + offX0) / 2, y: cy, z: southZ },
+        wallMat,
+        { checkCollisions: true, wrap: true, faceUV: southSegmentUV(southXStart, offX0, yMin, yMax) }
+      );
+      makeBox(
+        'dr_wall_south_east',
+        { x: southXEnd - offX1, y: height, z: southDepth },
+        { x: (offX1 + southXEnd) / 2, y: cy, z: southZ },
+        wallMat,
+        { checkCollisions: true, wrap: true, faceUV: southSegmentUV(offX1, southXEnd, yMin, yMax) }
+      );
+      const offLintelH = yMax - offCfg.height;
+      makeBox(
+        'dr_wall_south_lintel',
+        { x: offCfg.width, y: offLintelH, z: southDepth },
+        { x: offCfg.x, y: offCfg.height + offLintelH / 2, z: southZ },
+        wallMat,
+        { checkCollisions: true, wrap: true, faceUV: southSegmentUV(offX0, offX1, offCfg.height, yMax) }
+      );
+    }
     makeBox('dr_wall_north', snSize, { x: snCx, y: cy, z: zMax + t / 2 }, wallMat, {
       checkCollisions: true,
       wrap: true,
@@ -1283,7 +1322,7 @@ export function createDressingRoom(scene, options = {}) {
       interactables.push({ id, label });
     }
 
-    // --- Dựng 2 cửa thoát 2 chiều (dùng vật liệu tách riêng) ---
+    // --- Dựng cửa Tây về Hậu trường & khung rỗng + plug tương tác cho cửa Nam về Văn phòng ---
     buildDoor(makeBox, interactables, {
       id: 'door_dressing_to_bs',
       label: 'Cửa về Hậu trường',
@@ -1293,15 +1332,51 @@ export function createDressingRoom(scene, options = {}) {
       wall: 'west',
       handleOffset: 0.32,
     });
-    buildDoor(makeBox, interactables, {
-      id: 'door_dressing_to_office',
-      label: 'Cửa Văn phòng giám đốc',
-      promptText: 'Sang Văn phòng giám đốc',
-      cfg: DRESSING_CONFIG.doors.office,
-      mats: { frame: exitOfficeFrameMat, leaf: exitOfficeLeafMat, brass: exitOfficeBrassMat },
-      wall: 'south',
-      handleOffset: 0.32,
-    });
+    {
+      const id = 'door_dressing_to_office';
+      const label = 'Cửa Văn phòng giám đốc';
+      const promptText = 'Mở cửa Văn phòng giám đốc';
+      const cfg = DRESSING_CONFIG.doors.office;
+
+      makeBox(`${id}_trim_l`, { x: 0.09, y: cfg.height + 0.1, z: 0.05 }, { x: cfg.x - cfg.width / 2 - 0.045, y: (cfg.height + 0.1) / 2, z: zMin + 0.025 }, trimMat, { isPickable: false, checkCollisions: false, inkEdges: 0.75 });
+      makeBox(`${id}_trim_r`, { x: 0.09, y: cfg.height + 0.1, z: 0.05 }, { x: cfg.x + cfg.width / 2 + 0.045, y: (cfg.height + 0.1) / 2, z: zMin + 0.025 }, trimMat, { isPickable: false, checkCollisions: false, inkEdges: 0.75 });
+      makeBox(`${id}_trim_t`, { x: cfg.width + 0.18, y: 0.1, z: 0.06 }, { x: cfg.x, y: cfg.height + 0.05, z: zMin + 0.03 }, trimMat, { isPickable: false, checkCollisions: false, inkEdges: 0.75 });
+
+      const plugRoot = new TransformNode('dr_office_door_plug_root', scene);
+      plugRoot.parent = root;
+      childNodes.push(plugRoot);
+
+      const plugLeaf = makeBox(
+        'dr_office_door_plug_leaf',
+        { x: cfg.width, y: cfg.height, z: 0.1 },
+        { x: cfg.x, y: cfg.height / 2, z: -1.75 },
+        exitOfficePlugLeafMat,
+        { parent: plugRoot, wrap: true, checkCollisions: true, isPickable: true, inkEdges: 0.7 }
+      );
+      tagInteractable(plugLeaf, id, label, promptText);
+
+      const plugHandle = makeBox(
+        'dr_office_door_plug_handle',
+        { x: 0.05, y: 0.05, z: 0.05 },
+        { x: cfg.x - 0.32, y: 1.0, z: -1.675 },
+        exitOfficePlugBrassMat,
+        { parent: plugRoot, isPickable: true }
+      );
+      tagInteractable(plugHandle, id, label, promptText);
+
+      const plugMeshes = [plugLeaf, plugHandle];
+      setOfficeDoorPlug = (enabled) => {
+        const on = Boolean(enabled);
+        plugRoot.setEnabled(on);
+        for (const m of plugMeshes) {
+          m.setEnabled(on);
+          m.isPickable = on;
+          m.checkCollisions = on && m === plugLeaf;
+        }
+      };
+      setOfficeDoorPlug(true);
+      interactables.push({ id, label });
+    }
 
     let blueprintSolvedCached = Boolean(options.blueprintSolved);
     let canOpenHiddenDoorCached = Boolean(options.canOpenHiddenDoor);
@@ -1409,6 +1484,7 @@ export function createDressingRoom(scene, options = {}) {
       eastLight,
     },
     mirrorDoor,
+    setOfficeDoorPlug,
     setRoom13WallPlug: (plugged) => wallPlug?.setPlugged(plugged),
     isRoom13WallPlugged: () => Boolean(wallPlug?.isPlugged()),
     syncState,

@@ -203,10 +203,13 @@ export function createKhoaEntity(scene, options = {}) {
   };
 
   const facePlayerSmooth = (playerPos, dt) => {
-    const dx = playerPos.x - khoaRoot.position.x;
-    const dz = playerPos.z - khoaRoot.position.z;
+    khoaRoot.computeWorldMatrix?.(true);
+    const kw = khoaRoot.getAbsolutePosition?.() || khoaRoot.position;
+    const dx = playerPos.x - kw.x;
+    const dz = playerPos.z - kw.z;
     if (Math.hypot(dx, dz) > 0.001) {
-      applyYaw(lerpAngle(currentYaw, Math.atan2(dx, dz), Math.min(1, dt * TURN_BLEND_RATE)));
+      const parentYaw = khoaRoot.parent?.rotation?.y || 0;
+      applyYaw(lerpAngle(currentYaw, Math.atan2(dx, dz) - parentYaw, Math.min(1, dt * TURN_BLEND_RATE)));
     }
   };
 
@@ -282,10 +285,13 @@ export function createKhoaEntity(scene, options = {}) {
 
   const faceTarget = (target) => {
     if (!target) return;
-    const dx = (target.x ?? khoaRoot.position.x) - khoaRoot.position.x;
-    const dz = (target.z ?? khoaRoot.position.z) - khoaRoot.position.z;
+    khoaRoot.computeWorldMatrix?.(true);
+    const kw = khoaRoot.getAbsolutePosition?.() || khoaRoot.position;
+    const dx = (target.x ?? kw.x) - kw.x;
+    const dz = (target.z ?? kw.z) - kw.z;
     if (Math.hypot(dx, dz) > 0.001) {
-      applyYaw(Math.atan2(dx, dz));
+      const parentYaw = khoaRoot.parent?.rotation?.y || 0;
+      applyYaw(Math.atan2(dx, dz) - parentYaw);
     }
   };
 
@@ -298,8 +304,10 @@ export function createKhoaEntity(scene, options = {}) {
     const khoaTalking = manualTalking;
     const anyModalOpen = anyOverlayOpen;
     const playerPos = resolvePlayerPosition();
+    khoaRoot.computeWorldMatrix?.(true);
+    const kw = khoaRoot.getAbsolutePosition?.() || khoaRoot.position;
     const playerDist = playerPos
-      ? Math.hypot(playerPos.x - khoaRoot.position.x, playerPos.z - khoaRoot.position.z)
+      ? Math.hypot(playerPos.x - kw.x, playerPos.z - kw.z)
       : Infinity;
 
     let desiredState = 'idle';
@@ -356,7 +364,9 @@ export function createKhoaEntity(scene, options = {}) {
 
     lastX = khoaRoot.position.x;
     lastZ = khoaRoot.position.z;
-    bubbleAnchor.set(khoaRoot.position.x, khoaRoot.position.y + anchorYOffset, khoaRoot.position.z);
+    khoaRoot.computeWorldMatrix?.(true);
+    const kwAnchor = khoaRoot.getAbsolutePosition?.() || khoaRoot.position;
+    bubbleAnchor.set(kwAnchor.x, kwAnchor.y + anchorYOffset, kwAnchor.z);
 
     if (loadedGlb) {
       playState(desiredState, { moveSpeed: effectiveMoveSpeed });

@@ -64,6 +64,7 @@ export function createFoyerInteractions({
   openModal,
   closeModal,
   navigateToRoom = null,
+  getClockSoundPos = null,
   scheduleTimeout = (fn, ms) => window.setTimeout(fn, ms),
 }) {
   let khoaModalActive = false;
@@ -246,7 +247,7 @@ export function createFoyerInteractions({
 
       case 'foyer_clock': {
         const isFirst = !state.flags.inspected_clock;
-        audio?.playClockChime?.();
+        audio?.playClockChime?.(getClockSoundPos?.());
         addEvidence(state, 'ev_clock');
         state.flags.inspected_clock = true;
         addNote(state, 'note_clock', 'Đồng hồ sảnh dừng đúng 00:13. Lớp bụi phủ kín viền kính, không có dấu tháo kim hay chỉnh gần đây.', 'Thời gian', 'confirmed');

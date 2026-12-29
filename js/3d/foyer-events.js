@@ -1,8 +1,11 @@
 // 3 sự kiện kinh dị bám canon ở Sảnh (mỗi sự kiện 1 lần, cooldown tối thiểu 15s, không jumpscare, không Phúc).
+import { CEILING_LAMP_SOUND_POS, KNOCK_SOURCE_POS, OFFICE_DOOR_SOUND_POS } from './audio-3d.js';
+import { roomLocalToWorld, worldToRoomLocal } from './seamless-world.js';
+
 export const EVENT_COOLDOWN_SEC = 15;
 
-const BASE_DOOR_ANGLE = 0.14;
-const CREAK_DOOR_ANGLE = 0.28;
+const BASE_DOOR_ANGLE = 0.06;
+const CREAK_DOOR_ANGLE = 0.14;
 const AMBIENT_MIN_INTENSITY = 0.16;
 const LAMP_EMISSIVE_BASE = { r: 0.95, g: 0.78, b: 0.42 };
 
@@ -18,16 +21,16 @@ function syncPropBounds(prop) {
   prop?.collider?.refreshBoundingInfo?.(true);
 }
 
-export function createFoyerEvents({ foyer, player, audio, getSettings = () => ({}) }) {
+export function createFoyerEvents({ foyer, player, audio, getSettings = () => ({}), initialFired = null }) {
   let activeEvent = null;
   let cooldownRemaining = 0;
   let elapsedActiveSec = 0;
   let knockTimer = 4.5;
 
   const fired = {
-    ceilingOutage: false,
-    officeDoorCreak: false,
-    propShift: false,
+    ceilingOutage: Boolean(initialFired?.ceilingOutage),
+    officeDoorCreak: Boolean(initialFired?.officeDoorCreak),
+    propShift: Boolean(initialFired?.propShift),
   };
 
   let propSeenSec = 0;
@@ -74,8 +77,8 @@ export function createFoyerEvents({ foyer, player, audio, getSettings = () => ({
     propLookAwaySec = 0;
 
     applyLampFactor(1);
-    if (foyer?.officeDoorHinge) {
-      foyer.officeDoorHinge.rotation.y = BASE_DOOR_ANGLE;
+    if (!foyer?.officeDoor?.isOpen?.()) {
+      foyer?.officeDoor?.setAjarAngle?.(BASE_DOOR_ANGLE);
     }
     if (foyer?.movableProp?.node) {
       const { basePos, baseRotY } = foyer.movableProp;
@@ -103,7 +106,7 @@ export function createFoyerEvents({ foyer, player, audio, getSettings = () => ({
       } else if (activeEvent.t < total) {
         if (!activeEvent.relayOnPlayed) {
           activeEvent.relayOnPlayed = true;
-          audio?.playLampRelay?.(true);
+          audio?.playLampRelay?.(true, roomLocalToWorld(foyer, CEILING_LAMP_SOUND_POS));
         }
         factor = (activeEvent.t - (fadeDown + hold)) / fadeUp;
       } else {
@@ -117,12 +120,16 @@ export function createFoyerEvents({ foyer, player, audio, getSettings = () => ({
     }
 
     if (activeEvent.name === 'officeDoorCreak') {
+      if (foyer?.officeDoor?.isOpen?.()) {
+        activeEvent = null;
+        cooldownRemaining = EVENT_COOLDOWN_SEC;
+        return;
+      }
       const progress = Math.min(1, activeEvent.t / activeEvent.duration);
       const eased = smoothstep(progress);
-      if (foyer?.officeDoorHinge) {
-        foyer.officeDoorHinge.rotation.y =
-          BASE_DOOR_ANGLE + (CREAK_DOOR_ANGLE - BASE_DOOR_ANGLE) * eased;
-      }
+      foyer?.officeDoor?.setAjarAngle?.(
+        BASE_DOOR_ANGLE + (CREAK_DOOR_ANGLE - BASE_DOOR_ANGLE) * eased
+      );
       if (progress >= 1) {
         activeEvent = null;
         cooldownRemaining = EVENT_COOLDOWN_SEC;
@@ -130,13 +137,13 @@ export function createFoyerEvents({ foyer, player, audio, getSettings = () => ({
     }
   };
 
-  const trackPropSight = (dt, orientation) => {
+  const trackPropSight = (dt, orientation, localPos) => {
     const prop = foyer?.movableProp;
     if (!prop || fired.propShift) return;
 
-    const dx = prop.basePos.x - orientation.position.x;
-    const dy = prop.lookHeight - orientation.position.y;
-    const dz = prop.basePos.z - orientation.position.z;
+    const dx = prop.basePos.x - localPos.x;
+    const dy = prop.lookHeight - localPos.y;
+    const dz = prop.basePos.z - localPos.z;
     const dist = Math.hypot(dx, dy, dz);
     if (dist <= 0.001) return;
 
@@ -163,8 +170,9 @@ export function createFoyerEvents({ foyer, player, audio, getSettings = () => ({
     if (!isActive || !orientation) return;
     const stepDt = Math.max(0, Math.min(dt, 0.1));
     elapsedActiveSec += stepDt;
+    const localPos = worldToRoomLocal(foyer, orientation.position);
 
-    trackPropSight(stepDt, orientation);
+    trackPropSight(stepDt, orientation, localPos);
 
     if (activeEvent) {
       stepActiveEvent(stepDt);
@@ -175,7 +183,7 @@ export function createFoyerEvents({ foyer, player, audio, getSettings = () => ({
 
     knockTimer -= stepDt;
     if (knockTimer <= 0) {
-      audio?.playThreeKnocks?.();
+      audio?.playThreeKnocks?.(roomLocalToWorld(foyer, KNOCK_SOURCE_POS));
       knockTimer = 26;
     }
 
@@ -185,7 +193,7 @@ export function createFoyerEvents({ foyer, player, audio, getSettings = () => ({
     if (!fired.propShift && hasSeenProp && propLookAwaySec >= 1.5) {
       const prop = foyer?.movableProp;
       const shiftDist = prop?.shiftedPos
-        ? Math.hypot(prop.shiftedPos.x - orientation.position.x, prop.shiftedPos.z - orientation.position.z)
+        ? Math.hypot(prop.shiftedPos.x - localPos.x, prop.shiftedPos.z - localPos.z)
         : Infinity;
       if (shiftDist >= 0.75) {
         fired.propShift = true;
@@ -200,7 +208,7 @@ export function createFoyerEvents({ foyer, player, audio, getSettings = () => ({
     }
 
     // Sự kiện (a): đèn trần tắt tạm thời ~3s rồi bật lại (fade êm khi bật reducedFlash)
-    if (!fired.ceilingOutage && elapsedActiveSec >= 6.0 && orientation.position.z >= 3.2) {
+    if (!fired.ceilingOutage && elapsedActiveSec >= 6.0 && localPos.z >= 3.2) {
       fired.ceilingOutage = true;
       const reducedFlash = Boolean(getSettings()?.reducedFlash);
       const fadeDown = reducedFlash ? 0.45 : 0.16;
@@ -216,21 +224,22 @@ export function createFoyerEvents({ foyer, player, audio, getSettings = () => ({
         echoPlayed: false,
         relayOnPlayed: false,
       };
-      audio?.playLampRelay?.(false);
+      audio?.playLampRelay?.(false, roomLocalToWorld(foyer, CEILING_LAMP_SOUND_POS));
       return;
     }
 
-    // Sự kiện (b): cửa Văn phòng kẽo kẹt hé thêm chút (vẫn giữ khóa logic theo flags.unlocked_backstage)
+    // Sự kiện (b): cửa Văn phòng kẽo kẹt hé thêm chút (chỉ khi cửa đang đóng)
     const lookingTowardOffice = orientation.flatForward.z > 0.1 || orientation.flatForward.x > 0.2;
     if (
       !fired.officeDoorCreak &&
-      orientation.position.x >= 1.2 &&
-      orientation.position.z >= 3.2 &&
+      !foyer?.officeDoor?.isOpen?.() &&
+      localPos.x >= 1.2 &&
+      localPos.z >= 3.2 &&
       lookingTowardOffice
     ) {
       fired.officeDoorCreak = true;
       activeEvent = { name: 'officeDoorCreak', t: 0, duration: 1.35 };
-      audio?.playDoorCreak?.();
+      audio?.playDoorCreak?.(roomLocalToWorld(foyer, OFFICE_DOOR_SOUND_POS));
       player?.triggerShake?.(0.0025, 0.25);
     }
   };

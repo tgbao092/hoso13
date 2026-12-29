@@ -403,6 +403,9 @@ export function createRoom13(scene, options = {}) {
   let normalExitRoot = null;
   let echoSeamRoot = null;
   let beat3SealWall = null;
+  let westUnmountedCollider = null;
+  let westUnmountedPlug = null;
+  let dressingMounted = Boolean(options.dressingMounted ?? false);
   let phucSilhouetteRoot = null;
   let deskLight = null;
   let portalLight = null;
@@ -411,6 +414,23 @@ export function createRoom13(scene, options = {}) {
   let currentReducedFlash = Boolean(options.reducedFlash);
   const tapeMeshes = [];
   const deckMeshes = [];
+
+  const syncWestBarrier = () => {
+    const blocked = !dressingMounted;
+    if (westUnmountedCollider) {
+      westUnmountedCollider.setEnabled(blocked);
+      westUnmountedCollider.checkCollisions = blocked;
+    }
+    if (westUnmountedPlug) {
+      westUnmountedPlug.setEnabled(blocked && currentBeat < 3);
+    }
+  };
+
+  const setDressingMounted = (mounted) => {
+    if (disposed) return;
+    dressingMounted = Boolean(mounted);
+    syncWestBarrier();
+  };
 
   const setBeat = (beat = 1, { reducedFlash = false } = {}) => {
     if (disposed) return;
@@ -421,6 +441,7 @@ export function createRoom13(scene, options = {}) {
     beat3SealWall?.setEnabled(b >= 3);
     echoSeamRoot?.setEnabled(b >= 3);
     phucSilhouetteRoot?.setEnabled(b === 2);
+    syncWestBarrier();
 
     if (externalLighting || !deskLight || !portalLight) return;
     if (b === 1) {
@@ -750,6 +771,27 @@ export function createRoom13(scene, options = {}) {
         { checkCollisions: false, wrap: true, faceUV: westSegmentUV(-doorHalfW, doorHalfW, yMin, doorH) }
       );
       beat3SealWall.setEnabled(false);
+
+      // Ràng buộc 1: khi !dressingMounted, giữ collider chặn phía Tây ở MỌI Nhịp 1, 2 và 3.
+      westUnmountedCollider = makeBox(
+        'r13_west_unmounted_collider',
+        { x: 0.16, y: doorH, z: doorW + 0.04 },
+        { x: xMin - 0.08, y: doorH / 2, z: 0 },
+        trimMat,
+        { checkCollisions: true, isPickable: false }
+      );
+      westUnmountedCollider.isVisible = false;
+      westUnmountedCollider.metadata = { isCollider: true };
+
+      const westPlugMat = makeMaterial('r13_west_plug_mat', '#04090f', '#040c14', [0, 0, 0]);
+      westUnmountedPlug = makeBox(
+        'r13_west_unmounted_plug',
+        { x: 0.04, y: doorH, z: doorW },
+        { x: westX, y: doorH / 2, z: 0 },
+        westPlugMat,
+        { checkCollisions: false, isPickable: false }
+      );
+      syncWestBarrier();
     } else {
       makeBox('r13_wall_west', weSize, { x: xMin - t / 2, y: cy, z: cz }, wallMat, {
         checkCollisions: true,
@@ -1176,6 +1218,8 @@ export function createRoom13(scene, options = {}) {
       portalLight,
     },
     getBeatState: () => ({ beat: currentBeat, reducedFlash: currentReducedFlash }),
+    setDressingMounted,
+    isDressingMounted: () => dressingMounted,
     setBeat,
     syncState,
     dispose,
