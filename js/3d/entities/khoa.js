@@ -171,10 +171,8 @@ export function createKhoaEntity(scene, options = {}) {
   let disposed = false;
   let loadedGlb = null;
   let currentYaw = normalizeAngle(MODEL_YAW_OFFSET + yaw);
-  let manualState = null;
   let manualTalking = false;
   let manualMoveSpeed = 0;
-  let moveTarget = null;
   let currentAnimState = 'idle';
   let activeAnimGroup = null;
   const animGroups = { idle: null, walk: null, talk: null };
@@ -252,29 +250,18 @@ export function createKhoaEntity(scene, options = {}) {
     nextGroup.start(true, speedRatio, nextGroup.from, nextGroup.to, false);
   };
 
-  const setState = (state, opts = {}) => {
-    if (state === null || state === undefined || state === 'auto') {
-      manualState = null;
-      return;
-    }
-    const key = String(state).toLowerCase();
-    manualState = key;
-    if (opts.moveSpeed !== undefined) manualMoveSpeed = Math.max(0, opts.moveSpeed);
-    playState(key, { moveSpeed: manualMoveSpeed });
-  };
-
   const setTalking = (talking) => {
     const next = Boolean(talking);
     const wasTalking = manualTalking;
     manualTalking = next;
     if (next) {
-      if (loadedGlb && !manualState) playState('talk');
+      if (loadedGlb) playState('talk');
     } else if (wasTalking) {
       if (patrolWaypoints) {
         patrolMode = 'idle';
         patrolIdleTimer = pickPatrolIdle();
       }
-      if (loadedGlb && !manualState) playState('idle');
+      if (loadedGlb) playState('idle');
     }
   };
 
@@ -282,7 +269,7 @@ export function createKhoaEntity(scene, options = {}) {
     patrolPaused = Boolean(paused);
     if (patrolPaused) {
       manualTalking = false;
-      if (loadedGlb && !manualState) playState('idle');
+      if (loadedGlb) playState('idle');
     }
   };
 
@@ -291,20 +278,6 @@ export function createKhoaEntity(scene, options = {}) {
     if (currentAnimState === 'walk' && animGroups.walk) {
       animGroups.walk.speedRatio = Math.max(0.2, manualMoveSpeed / WALK_BASE_SPEED);
     }
-  };
-
-  const moveTo = (target, { speed = WALK_BASE_SPEED, onArrive = null } = {}) => {
-    if (!target) return;
-    moveTarget = {
-      x: target.x ?? khoaRoot.position.x,
-      z: target.z ?? khoaRoot.position.z,
-      speed: Math.max(0.1, Number(speed) || WALK_BASE_SPEED),
-      onArrive,
-    };
-  };
-
-  const stopMove = () => {
-    moveTarget = null;
   };
 
   const faceTarget = (target) => {
@@ -329,31 +302,10 @@ export function createKhoaEntity(scene, options = {}) {
       ? Math.hypot(playerPos.x - khoaRoot.position.x, playerPos.z - khoaRoot.position.z)
       : Infinity;
 
-    let desiredState = manualState || 'idle';
+    let desiredState = 'idle';
     let effectiveMoveSpeed = manualMoveSpeed;
 
-    if (moveTarget) {
-      const dx = moveTarget.x - khoaRoot.position.x;
-      const dz = moveTarget.z - khoaRoot.position.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist <= 0.03) {
-        khoaRoot.position.x = moveTarget.x;
-        khoaRoot.position.z = moveTarget.z;
-        const doneCb = moveTarget.onArrive;
-        moveTarget = null;
-        doneCb?.();
-      } else {
-        const step = Math.min(dist, moveTarget.speed * dt);
-        khoaRoot.position.x += (dx / dist) * step;
-        khoaRoot.position.z += (dz / dist) * step;
-        const targetYaw = Math.atan2(dx, dz);
-        applyYaw(lerpAngle(currentYaw, targetYaw, Math.min(1, dt * TURN_BLEND_RATE)));
-        if (!manualState) {
-          desiredState = 'walk';
-          effectiveMoveSpeed = moveTarget.speed;
-        }
-      }
-    } else if (loadedGlb && patrolWaypoints && !manualState) {
+    if (loadedGlb && patrolWaypoints) {
       // Chỉ tự đi tuần sau khi khoa.glb tải xong (fallback billboard đứng yên)
       if (patrolPaused) {
         desiredState = 'idle';
@@ -395,11 +347,9 @@ export function createKhoaEntity(scene, options = {}) {
       if (passiveSpeed > PASSIVE_WALK_THRESHOLD) {
         const targetYaw = Math.atan2(dx, dz);
         applyYaw(lerpAngle(currentYaw, targetYaw, Math.min(1, dt * TURN_BLEND_RATE)));
-        if (!manualState) {
-          desiredState = 'walk';
-          effectiveMoveSpeed = passiveSpeed;
-        }
-      } else if (!manualState) {
+        desiredState = 'walk';
+        effectiveMoveSpeed = passiveSpeed;
+      } else {
         desiredState = khoaTalking ? 'talk' : 'idle';
       }
     }
@@ -484,7 +434,7 @@ export function createKhoaEntity(scene, options = {}) {
       khoaPlane.isVisible = false;
       khoaPlane.isPickable = false;
 
-      const initialState = manualState || (manualTalking ? 'talk' : 'idle');
+      const initialState = manualTalking ? 'talk' : 'idle';
       playState(initialState, { moveSpeed: manualMoveSpeed });
 
       return { loaded: true, meshes: loaded.meshes, animationGroups: loaded.animationGroups };
@@ -510,7 +460,6 @@ export function createKhoaEntity(scene, options = {}) {
     if (disposed) return;
     disposed = true;
     manualTalking = false;
-    moveTarget = null;
     patrolWaypoints = null;
     patrolIdleTimer = 0;
     overlayObserver?.disconnect();
@@ -548,16 +497,12 @@ export function createKhoaEntity(scene, options = {}) {
     bubbleAnchor,
     getBubbleAnchor,
     ready,
-    setState,
     getState: () => currentAnimState,
     setTalking,
     setPatrolPaused,
     isPatrolPaused: () => patrolPaused,
     setMoveSpeed,
-    moveTo,
-    stopMove,
     faceTarget,
-    setYaw: applyYaw,
     dispose,
   };
   activeKhoaEntity = api;

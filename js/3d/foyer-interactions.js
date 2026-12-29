@@ -1,6 +1,6 @@
 // Nối hội thoại & tương tác thật ở Sảnh từ js/data.js và js/state.js (không sửa 2 file gốc).
-import { CHARACTERS, DIALOGUES, EVIDENCE, EVIDENCE_BY_ID, INTRO_TEXT, SCENES } from '../data.js';
-import { NOTE_CERTAINTY_LABELS, addEvidence, addNote, addTestimony, canConfrontKhoa, getSceneLockHint, upsertNote } from '../state.js';
+import { CHARACTERS, DIALOGUES, EVIDENCE_BY_ID, INTRO_TEXT, SCENES } from '../data.js';
+import { addEvidence, addNote, addTestimony, canConfrontKhoa, getSceneLockHint, upsertNote } from '../state.js';
 import { isDoorUnlocked } from './doors.js';
 import { setActiveKhoaTalking } from './entities/khoa.js';
 
@@ -336,66 +336,5 @@ export function createFoyerInteractions({
     }
   };
 
-  const renderSimpleListModal = (type) => {
-    const state = getState();
-    if (!state) return;
-
-    const body = el('div', 'foyer-list-modal');
-    if (type === 'evidence') {
-      body.appendChild(
-        el('p', 'foyer-meta', `Đã thu thập ${state.evidence.length}/${EVIDENCE.length} vật chứng`)
-      );
-      if (state.evidence.length === 0) {
-        body.appendChild(el('p', 'foyer-body-text', 'Chưa thu thập vật chứng nào ở Sảnh.'));
-      } else {
-        const list = el('ul', 'foyer-list');
-        for (const id of state.evidence) {
-          const ev = EVIDENCE_BY_ID[id];
-          if (!ev) continue;
-          const li = el('li', 'foyer-list-item');
-          li.appendChild(el('strong', null, ev.name));
-          li.appendChild(el('p', null, ev.text));
-          list.appendChild(li);
-        }
-        body.appendChild(list);
-      }
-      openModal('Vật chứng', body);
-      return;
-    }
-
-    if (type === 'notebook') {
-      body.appendChild(el('p', 'foyer-meta', `${state.notes.length} ghi chú trong hồ sơ`));
-      if (state.notes.length === 0) {
-        body.appendChild(
-          el('p', 'foyer-body-text', 'Hãy nói chuyện với Khoa và kiểm tra đồng hồ, bảng thông báo hoặc sơ đồ.')
-        );
-      } else {
-        const list = el('ul', 'foyer-list');
-        for (const note of state.notes) {
-          const li = el('li', 'foyer-list-item');
-          const certainty = NOTE_CERTAINTY_LABELS[note.certainty] || 'Ghi chú';
-          li.appendChild(el('strong', null, `${note.tag} • ${certainty}`));
-          li.appendChild(el('p', null, note.text));
-          list.appendChild(li);
-        }
-        body.appendChild(list);
-      }
-      openModal('Sổ tay điều tra', body);
-      return;
-    }
-
-    if (type === 'map') {
-      body.appendChild(el('p', 'foyer-meta', 'Phạm vi Chặng 1 — Greybox Sảnh'));
-      body.appendChild(
-        el(
-          'p',
-          'foyer-body-text',
-          'Hiện tại chỉ khu vực Sảnh đã được dựng 3D. Các cửa sang Ngoài phố, Khán phòng và Văn phòng sẽ mở khi dựng các chặng tiếp theo.'
-        )
-      );
-      openModal('Bản đồ', body);
-    }
-  };
-
-  return { handleInteract, renderSimpleListModal };
+  return { handleInteract };
 }
