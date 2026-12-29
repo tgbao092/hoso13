@@ -2,6 +2,7 @@
 // Hệ tọa độ tay trái Babylon.js (+X Đông, +Y lên, +Z Bắc).
 import { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
@@ -16,6 +17,7 @@ import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 // Bắt buộc để Babylon 9 gắn enableEdgesRendering lên AbstractMesh (không kéo barrel @babylonjs/core)
 import '@babylonjs/core/Rendering/edgesRenderer';
+import { loadTex as loadSharedTex } from '../texture-utils.js';
 
 export const AUDITORIUM_CONFIG = {
   bounds: {
@@ -325,16 +327,8 @@ export function createAuditoriumRoom(scene, options = {}) {
     lights.push(aislePoint);
   }
 
-  // --- Textures nét mực từ public/3d/auditorium/ (+ tái dùng cửa Sảnh) ---
-  const loadTex = (url, { wrapU = Texture.WRAP_ADDRESSMODE, wrapV = Texture.WRAP_ADDRESSMODE, uScale = 1, vScale = 1 } = {}) => {
-    const tex = new Texture(url, scene);
-    tex.wrapU = wrapU;
-    tex.wrapV = wrapV;
-    tex.uScale = uScale;
-    tex.vScale = vScale;
-    textures.push(tex);
-    return tex;
-  };
+  // --- Textures nét mực từ public/3d/auditorium/ (cache dùng chung qua texture-utils) ---
+  const loadTex = (url, opts = {}) => loadSharedTex(scene, url, opts, textures);
 
   const plasterTex = loadTex('./3d/auditorium/aud_plaster_upper.webp', {
     wrapU: Texture.WRAP_ADDRESSMODE,
@@ -399,14 +393,6 @@ export function createAuditoriumRoom(scene, options = {}) {
     wrapV: Texture.MIRROR_ADDRESSMODE,
     uScale: 3.0,
     vScale: 3.5,
-  });
-  const foyerDoorDiff = loadTex('./3d/foyer/aud_door_padded.webp', {
-    wrapU: Texture.CLAMP_ADDRESSMODE,
-    wrapV: Texture.CLAMP_ADDRESSMODE,
-  });
-  const foyerDoorNorm = loadTex('./3d/foyer/aud_door_padded_normal.webp', {
-    wrapU: Texture.CLAMP_ADDRESSMODE,
-    wrapV: Texture.CLAMP_ADDRESSMODE,
   });
 
   // --- Vật liệu mờ ---
@@ -727,7 +713,10 @@ export function createAuditoriumRoom(scene, options = {}) {
     const id = 'aud_curtain';
     const label = 'Rèm trái & Dây loa';
     const promptText = 'Kiểm tra rèm trái & dây loa';
-    const leftCurtainMat = cloneMaterial(curtainMat, 'aud_curtain_left_mat');
+    const leftCurtainMat = makeMaterial('aud_curtain_left_mat', [0.92, 0.84, 0.84], [0.025, 0.005, 0.008]);
+    leftCurtainMat.diffuseTexture = curtainDiff;
+    leftCurtainMat.bumpTexture = curtainNorm;
+    leftCurtainMat.bumpTexture.level = 0.28;
     const leftTieBandMat = cloneMaterial(tieBandMat, 'aud_curtain_left_tie_mat');
 
     const leftTop = makeBox('aud_curtain_left_top', { x: 1.15, y: 2.35, z: 0.14 }, { x: -3.35, y: 3.7, z: 8.35 }, leftCurtainMat, {
@@ -770,23 +759,51 @@ export function createAuditoriumRoom(scene, options = {}) {
     interactables.push({ id, label });
   }
 
-  // --- 5 hàng ghế nhung đỏ (Z = 5.9, 5.0, 4.1, 3.2, 2.3) + đúng 2 collider hộp gọn ---
+  // --- 5 hàng ghế nhung đỏ (Z = 5.9, 5.0, 4.1, 3.2, 2.3) gộp thành 2 mesh + đúng 2 collider hộp gọn ---
   const { rowZs, leftXs, rightXs } = AUDITORIUM_CONFIG.seats;
+  // Build seat parts unparented so MergeMeshes does not double-bake root offset (z = 7.2).
+  const seatWoodParts = [];
+  const seatVelvetParts = [];
+  const makeSeatPart = (name, size, pos, material, list) => {
+    const mesh = CreateBox(name, { width: size.x, height: size.y, depth: size.z }, scene);
+    mesh.position.set(pos.x, pos.y, pos.z);
+    mesh.material = material;
+    mesh.checkCollisions = false;
+    mesh.isPickable = false;
+    list.push(mesh);
+    return mesh;
+  };
   for (let r = 0; r < rowZs.length; r++) {
     const rz = rowZs[r];
     for (const sx of [...leftXs, ...rightXs]) {
       const seatTag = `${r}_${sx < 0 ? 'l' : 'r'}_${Math.abs(Math.round(sx * 10))}`;
       // Chân & khung gỗ tối
-      makeBox(`aud_seat_leg_${seatTag}`, { x: 0.46, y: 0.4, z: 0.38 }, { x: sx, y: 0.2, z: rz }, darkWoodMat);
+      makeSeatPart(`aud_seat_leg_${seatTag}`, { x: 0.46, y: 0.4, z: 0.38 }, { x: sx, y: 0.2, z: rz }, darkWoodMat, seatWoodParts);
       // Đệm ghế nhung đỏ
-      makeBox(`aud_seat_pad_${seatTag}`, { x: 0.48, y: 0.09, z: 0.44 }, { x: sx, y: 0.43, z: rz + 0.02 }, seatVelvetMat);
+      makeSeatPart(`aud_seat_pad_${seatTag}`, { x: 0.48, y: 0.09, z: 0.44 }, { x: sx, y: 0.43, z: rz + 0.02 }, seatVelvetMat, seatVelvetParts);
       // Tựa lưng hơi ngả về Nam
-      const back = makeBox(`aud_seat_back_${seatTag}`, { x: 0.48, y: 0.56, z: 0.09 }, { x: sx, y: 0.72, z: rz - 0.19 }, seatVelvetMat);
+      const back = makeSeatPart(`aud_seat_back_${seatTag}`, { x: 0.48, y: 0.56, z: 0.09 }, { x: sx, y: 0.72, z: rz - 0.19 }, seatVelvetMat, seatVelvetParts);
       back.rotation.x = -0.09;
       // Tay vịn hai bên
-      makeBox(`aud_seat_arm_l_${seatTag}`, { x: 0.055, y: 0.22, z: 0.44 }, { x: sx - 0.26, y: 0.56, z: rz }, darkWoodMat);
-      makeBox(`aud_seat_arm_r_${seatTag}`, { x: 0.055, y: 0.22, z: 0.44 }, { x: sx + 0.26, y: 0.56, z: rz }, darkWoodMat);
+      makeSeatPart(`aud_seat_arm_l_${seatTag}`, { x: 0.055, y: 0.22, z: 0.44 }, { x: sx - 0.26, y: 0.56, z: rz }, darkWoodMat, seatWoodParts);
+      makeSeatPart(`aud_seat_arm_r_${seatTag}`, { x: 0.055, y: 0.22, z: 0.44 }, { x: sx + 0.26, y: 0.56, z: rz }, darkWoodMat, seatWoodParts);
     }
+  }
+  const mergedWoodSeats = Mesh.MergeMeshes(seatWoodParts, true, true);
+  if (mergedWoodSeats) {
+    mergedWoodSeats.name = 'aud_seats_wood_merged';
+    mergedWoodSeats.material = darkWoodMat;
+    mergedWoodSeats.checkCollisions = false;
+    mergedWoodSeats.isPickable = false;
+    track(mergedWoodSeats);
+  }
+  const mergedVelvetSeats = Mesh.MergeMeshes(seatVelvetParts, true, true);
+  if (mergedVelvetSeats) {
+    mergedVelvetSeats.name = 'aud_seats_velvet_merged';
+    mergedVelvetSeats.material = seatVelvetMat;
+    mergedVelvetSeats.checkCollisions = false;
+    mergedVelvetSeats.isPickable = false;
+    track(mergedVelvetSeats);
   }
 
   // Đúng 2 collider hộp vô hình bao cụm ghế trái & phải (không kẹt giữa các hàng)
@@ -878,6 +895,14 @@ export function createAuditoriumRoom(scene, options = {}) {
         inkEdges: 0.72,
       });
     } else {
+      const foyerDoorDiff = loadTex('./3d/foyer/aud_door_padded.webp', {
+        wrapU: Texture.CLAMP_ADDRESSMODE,
+        wrapV: Texture.CLAMP_ADDRESSMODE,
+      });
+      const foyerDoorNorm = loadTex('./3d/foyer/aud_door_padded_normal.webp', {
+        wrapU: Texture.CLAMP_ADDRESSMODE,
+        wrapV: Texture.CLAMP_ADDRESSMODE,
+      });
       const matFrame = cloneMaterial(darkWoodMat, `${id}_frame_mat`);
       const matHandle = cloneMaterial(brassMat, `${id}_brass_mat`);
       const matLeafArt = makeMaterial(`${id}_art_mat`, [0.92, 0.9, 0.86]);
