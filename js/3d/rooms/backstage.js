@@ -1,19 +1,14 @@
 // Hậu trường 3D (tái dùng texture foyer/auditorium + DynamicTexture, 0 file ảnh mới).
 // Hệ tọa độ tay trái Babylon.js (+X Đông, +Y lên, +Z Bắc).
-import { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { CreateTube } from '@babylonjs/core/Meshes/Builders/tubeBuilder';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-// Bắt buộc để Babylon 9 gắn enableEdgesRendering lên AbstractMesh.
-import '@babylonjs/core/Rendering/edgesRenderer';
 import {
   boxFaceUV,
   createNoiseSurfaceTexture,
@@ -21,6 +16,15 @@ import {
   loadTex,
   makeWorldBoxUVs,
 } from '../texture-utils.js';
+import {
+  addPendant,
+  addRoomCrown,
+  buildDoor,
+  createDoorPanelTexture,
+  createRoomTracker,
+  createWainscotBuilder,
+  saveRoomAtmosphere,
+} from '../room-utils.js';
 
 export const BACKSTAGE_CONFIG = {
   bounds: {
@@ -49,42 +53,7 @@ export const BACKSTAGE_CONFIG = {
 
 const BACKSTAGE_FOG = Color3.FromHexString('#0C0B0A');
 const BACKSTAGE_CLEAR = new Color4(0.047, 0.043, 0.039, 1);
-const INK_HEX = '#14100d';
-const INK_EDGE_COLOR = Color4.FromHexString('#14100DFF');
 const FONT_VN = '"Segoe UI", Arial, sans-serif';
-
-function drawWoodDoorFallback(ctx, w, h) {
-  const g = ctx.createLinearGradient(0, 0, w, 0);
-  g.addColorStop(0, '#442b1c');
-  g.addColorStop(0.5, '#593824');
-  g.addColorStop(1, '#3b2518');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, w, h);
-}
-
-function drawDoorPanels(ctx, w, h) {
-  ctx.strokeStyle = INK_HEX;
-  ctx.lineWidth = 10;
-  ctx.strokeRect(8, 8, w - 16, h - 16);
-
-  const panels = [
-    { x: 64, y: 74, pw: w - 128, ph: 396 },
-    { x: 64, y: 540, pw: w - 128, ph: 404 },
-  ];
-  for (const p of panels) {
-    ctx.fillStyle = 'rgba(20, 12, 8, 0.24)';
-    ctx.fillRect(p.x, p.y, p.pw, p.ph);
-    ctx.strokeStyle = INK_HEX;
-    ctx.lineWidth = 7;
-    ctx.strokeRect(p.x, p.y, p.pw, p.ph);
-    ctx.strokeStyle = 'rgba(218, 178, 128, 0.24)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(p.x + 18, p.y + 18, p.pw - 36, p.ph - 36);
-    ctx.strokeStyle = 'rgba(20, 12, 8, 0.58)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(p.x + 24, p.y + 24, p.pw - 48, p.ph - 48);
-  }
-}
 
 function drawSteelMesh(ctx, w, h) {
   ctx.strokeStyle = 'rgba(72, 78, 88, 0.55)';
@@ -267,35 +236,25 @@ function drawKeyLog(ctx, w, h) {
 
 export function createBackstageRoom(scene, options = {}) {
   const root = new TransformNode('room_backstage', scene);
-  const childNodes = [];
-  const meshes = [];
-  const textures = [];
-  const materials = [];
-  const lights = [];
-  const interactables = [];
+  const {
+    childNodes,
+    textures,
+    lights,
+    interactables,
+    track,
+    makeMaterial,
+    tagInteractable,
+    makeBox,
+    disposeResources,
+  } = createRoomTracker(scene, root);
+  const atmosphere = saveRoomAtmosphere(scene);
   let disposed = false;
-
-  const prevFogMode = scene.fogMode;
-  const prevFogDensity = scene.fogDensity;
-  const prevFogColor = scene.fogColor ? scene.fogColor.clone() : null;
-  const prevClearColor = scene.clearColor ? scene.clearColor.clone() : null;
 
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    scene.fogMode = prevFogMode;
-    scene.fogDensity = prevFogDensity;
-    if (prevFogColor) scene.fogColor = prevFogColor;
-    if (prevClearColor) scene.clearColor = prevClearColor;
-    for (const m of meshes) {
-      m.disableEdgesRendering?.();
-      m.dispose(false, false);
-    }
-    for (const tex of textures) tex.dispose();
-    for (const mat of materials) mat.dispose();
-    for (const light of lights) light.dispose();
-    for (const node of childNodes) node.dispose();
-    root.dispose();
+    atmosphere.restore();
+    disposeResources();
   };
 
   let ambient = null;
@@ -304,67 +263,7 @@ export function createBackstageRoom(scene, options = {}) {
   let syncState = () => {};
 
   try {
-    scene.fogMode = Scene.FOGMODE_EXP2;
-    scene.fogDensity = 0.028;
-    scene.fogColor = BACKSTAGE_FOG.clone();
-    scene.clearColor = BACKSTAGE_CLEAR.clone();
-
-    const track = (mesh, parent = root) => {
-      mesh.parent = parent;
-      meshes.push(mesh);
-      return mesh;
-    };
-
-    const makeMaterial = (name, hex, emissiveHex = null, specularRgb = [0.008, 0.008, 0.008]) => {
-      const mat = new StandardMaterial(name, scene);
-      mat.diffuseColor = Color3.FromHexString(hex);
-      if (emissiveHex) mat.emissiveColor = Color3.FromHexString(emissiveHex);
-      mat.specularColor = new Color3(...specularRgb);
-      mat.maxSimultaneousLights = 4;
-      materials.push(mat);
-      return mat;
-    };
-
-    const applyInkEdges = (mesh, width = 0.72, epsilon = 0.95) => {
-      mesh.enableEdgesRendering(epsilon);
-      mesh.edgesWidth = width;
-      mesh.edgesColor = INK_EDGE_COLOR;
-      return mesh;
-    };
-
-    const tagInteractable = (mesh, interactId, label, promptText = null) => {
-      mesh.isPickable = true;
-      mesh.metadata = promptText ? { interactId, label, promptText } : { interactId, label };
-      return mesh;
-    };
-
-    const makeBox = (
-      name,
-      size,
-      pos,
-      material,
-      {
-        checkCollisions = false,
-        isPickable = false,
-        parent = root,
-        wrap = false,
-        faceUV = undefined,
-        topBaseAt = undefined,
-        inkEdges = 0,
-      } = {}
-    ) => {
-      const mesh = CreateBox(
-        name,
-        { width: size.x, height: size.y, depth: size.z, wrap, faceUV, topBaseAt },
-        scene
-      );
-      mesh.position.set(pos.x, pos.y, pos.z);
-      mesh.material = material;
-      mesh.checkCollisions = checkCollisions;
-      mesh.isPickable = isPickable;
-      if (inkEdges > 0) applyInkEdges(mesh, inkEdges);
-      return track(mesh, parent);
-    };
+    atmosphere.apply({ fogDensity: 0.028, fogColor: BACKSTAGE_FOG, clearColor: BACKSTAGE_CLEAR });
 
     // Đúng 3 đèn phòng (+ player_flashlight = 4 đèn toàn scene, giữ <= 4).
     ambient = new HemisphericLight('bs_ambient', new Vector3(0.1, 1, -0.15), scene);
@@ -505,18 +404,10 @@ export function createBackstageRoom(scene, options = {}) {
       },
       textures
     );
-    const doorPanelTex = createPaperTexture(
+    const doorPanelTex = createDoorPanelTexture(
       scene,
       'bs_door_panel_tex',
-      {
-        width: 512,
-        height: 1024,
-        baseUrl: './3d/auditorium/aud_wood_wainscot.webp',
-        tint: 'rgba(28, 17, 10, 0.08)',
-        isDisposed: () => disposed,
-        drawFallback: drawWoodDoorFallback,
-        draw: drawDoorPanels,
-      },
+      { isDisposed: () => disposed },
       textures
     );
     const propDustDecalTex = createNoiseSurfaceTexture(
@@ -694,19 +585,14 @@ export function createBackstageRoom(scene, options = {}) {
     });
 
     // Lam chân tường ngắt gọn tại 3 cửa + khung kho hậu trường
-    const addWainscot = (name, x, z, len, axis) => {
-      if (len <= 0.05) return;
-      const isX = axis === 'x';
-      const panelSize = { x: isX ? len : 0.03, y: wh, z: isX ? 0.03 : len };
-      makeBox(`${name}_panel`, panelSize, { x, y: wh / 2, z }, wainscotMat, {
-        wrap: true,
-        faceUV: makeWorldBoxUVs(panelSize, 2.0, wh, { vMin: 0, vMax: 1 }),
-      });
-      makeBox(`${name}_cap`, { x: isX ? len : 0.055, y: 0.05, z: isX ? 0.055 : len }, { x, y: wh, z }, trimMat, {
-        inkEdges: 0.65,
-      });
-      makeBox(`${name}_base`, { x: isX ? len : 0.04, y: 0.12, z: isX ? 0.04 : len }, { x, y: 0.06, z }, trimMat);
-    };
+    const { addWainscot } = createWainscotBuilder(makeBox, {
+      height: wh,
+      panelMat: wainscotMat,
+      trimMat,
+      tileW: 2.0,
+      capHeight: 0.05,
+      baseHeight: 0.12,
+    });
     addWainscot('bs_ws_south_l', (-3.8 - 0.62) / 2, zMin + 0.015, 3.18, 'x');
     addWainscot('bs_ws_south_r', (0.62 + 3.8) / 2, zMin + 0.015, 3.18, 'x');
     addWainscot('bs_ws_west_s', xMin + 0.015, 1.83 / 2, 1.83, 'z');
@@ -717,35 +603,21 @@ export function createBackstageRoom(scene, options = {}) {
     addWainscot('bs_ws_north_r', (2.69 + 3.8) / 2, zMax - 0.015, 1.11, 'x');
 
     // Phào trần & 2 dầm thép treo dàn đèn áp trần (y = 3.68)
-    makeBox('bs_crown_w', { x: 0.08, y: 0.14, z: depth }, { x: xMin + 0.04, y: yMax - 0.07, z: cz }, trimMat, { inkEdges: 0.65 });
-    makeBox('bs_crown_e', { x: 0.08, y: 0.14, z: depth }, { x: xMax - 0.04, y: yMax - 0.07, z: cz }, trimMat, { inkEdges: 0.65 });
-    makeBox('bs_crown_s', { x: width, y: 0.14, z: 0.08 }, { x: cx, y: yMax - 0.07, z: zMin + 0.04 }, trimMat, { inkEdges: 0.65 });
-    makeBox('bs_crown_n', { x: width, y: 0.14, z: 0.08 }, { x: cx, y: yMax - 0.07, z: zMax - 0.04 }, trimMat, { inkEdges: 0.65 });
+    addRoomCrown(makeBox, 'bs', BACKSTAGE_CONFIG.bounds, trimMat, { depth: 0.08, height: 0.14, inkEdges: 0.65 });
     makeBox('bs_beam_1', { x: width, y: 0.18, z: 0.2 }, { x: cx, y: 3.68, z: 1.9 }, beamMat, { wrap: true, inkEdges: 0.72 });
     makeBox('bs_beam_2', { x: width, y: 0.18, z: 0.2 }, { x: cx, y: 3.68, z: 4.1 }, beamMat, { wrap: true, inkEdges: 0.72 });
 
     // 2 chao đèn treo trần tương ứng 2 PointLight
-    const addPendant = (name, pos) => {
-      const stem = CreateCylinder(`${name}_stem`, { diameter: 0.04, height: Math.max(0.12, yMax - pos.y), tessellation: 10 }, scene);
-      stem.position.set(pos.x, (yMax + pos.y) / 2, pos.z);
-      stem.material = lampStemMat;
-      stem.checkCollisions = false;
-      stem.isPickable = false;
-      track(stem);
-
-      const shade = CreateCylinder(
-        `${name}_shade`,
-        { diameterTop: 0.14, diameterBottom: 0.36, height: 0.11, tessellation: 12 },
-        scene
-      );
-      shade.position.set(pos.x, pos.y + 0.02, pos.z);
-      shade.material = lampShadeMat;
-      shade.checkCollisions = false;
-      shade.isPickable = false;
-      track(shade);
+    const bsPendantOpts = {
+      stemMat: lampStemMat,
+      shadeMat: lampShadeMat,
+      stemDiameter: 0.04,
+      shadeTop: 0.14,
+      shadeBottom: 0.36,
+      shadeHeight: 0.11,
     };
-    addPendant('bs_pendant_work', BACKSTAGE_CONFIG.workLight);
-    addPendant('bs_pendant_storage', BACKSTAGE_CONFIG.storageLight);
+    addPendant(scene, track, 'bs_pendant_work', BACKSTAGE_CONFIG.workLight, yMax, bsPendantOpts);
+    addPendant(scene, track, 'bs_pendant_storage', BACKSTAGE_CONFIG.storageLight, yMax, bsPendantOpts);
 
     // --- Nội thất phụ: kệ đạo cụ vách Tây & cụm thùng/phông góc Đông-Nam ---
     {
@@ -1074,62 +946,36 @@ export function createBackstageRoom(scene, options = {}) {
       interactables.push({ id, label });
     }
 
-    // --- Helper dựng 3 cửa chuyển cảnh (vật liệu tách riêng tránh loang highlight) ---
+    // --- Dựng 3 cửa chuyển cảnh (vật liệu tách riêng tránh loang highlight) ---
+    buildDoor(makeBox, interactables, {
+      id: 'door_bs_to_aud',
+      label: 'Cửa về Khán phòng',
+      promptText: 'Quay lại Khán phòng',
+      cfg: BACKSTAGE_CONFIG.doors.auditorium,
+      mats: { frame: doorAudFrameMat, leaf: doorAudMat, brass: doorAudBrassMat },
+      wall: 'south',
+      handleOffset: 0.36,
+    });
     const doorMeshesById = {
-      door_bs_to_booth: [],
-      door_bs_to_dressing: [],
+      door_bs_to_booth: buildDoor(makeBox, interactables, {
+        id: 'door_bs_to_booth',
+        label: 'Cửa Phòng điều khiển',
+        promptText: 'Cửa Phòng điều khiển (Đang khóa)',
+        cfg: BACKSTAGE_CONFIG.doors.booth,
+        mats: { frame: doorBoothFrameMat, leaf: doorBoothMat, brass: doorBoothBrassMat },
+        wall: 'west',
+        handleOffset: -0.32,
+      }),
+      door_bs_to_dressing: buildDoor(makeBox, interactables, {
+        id: 'door_bs_to_dressing',
+        label: 'Cửa Phòng hóa trang',
+        promptText: 'Cửa Phòng hóa trang (Đang khóa)',
+        cfg: BACKSTAGE_CONFIG.doors.dressing,
+        mats: { frame: doorDressingFrameMat, leaf: doorDressingMat, brass: doorDressingBrassMat },
+        wall: 'east',
+        handleOffset: -0.32,
+      }),
     };
-
-    const buildDoor = (id, label, promptText, cfg, mats, axis) => {
-      const isSouth = axis === 'south';
-      const frameSize = isSouth
-        ? { x: cfg.width + 0.18, y: cfg.height + 0.1, z: 0.08 }
-        : { x: 0.08, y: cfg.height + 0.1, z: cfg.width + 0.18 };
-      const leafSize = isSouth
-        ? { x: cfg.width, y: cfg.height, z: 0.05 }
-        : { x: 0.05, y: cfg.height, z: cfg.width };
-      const inwardSign = axis === 'west' ? 1 : axis === 'east' ? -1 : 1;
-      const leafPos = isSouth
-        ? { x: cfg.x, y: cfg.y, z: cfg.z + 0.03 }
-        : { x: cfg.x + inwardSign * 0.03, y: cfg.y, z: cfg.z };
-      const handlePos = isSouth
-        ? { x: cfg.x + 0.36, y: 1.0, z: cfg.z + 0.075 }
-        : { x: cfg.x + inwardSign * 0.075, y: 1.0, z: cfg.z - 0.32 };
-
-      const parts = [
-        makeBox(`${id}_frame`, frameSize, { x: cfg.x, y: (cfg.height + 0.1) / 2, z: cfg.z }, mats.frame, { inkEdges: 0.75 }),
-        makeBox(id, leafSize, leafPos, mats.leaf, { wrap: true, inkEdges: 0.7 }),
-        makeBox(`${id}_handle`, { x: 0.05, y: 0.05, z: 0.05 }, handlePos, mats.brass),
-      ];
-      for (const part of parts) tagInteractable(part, id, label, promptText);
-      if (doorMeshesById[id]) doorMeshesById[id].push(...parts);
-      interactables.push({ id, label });
-    };
-
-    buildDoor(
-      'door_bs_to_aud',
-      'Cửa về Khán phòng',
-      'Quay lại Khán phòng',
-      BACKSTAGE_CONFIG.doors.auditorium,
-      { frame: doorAudFrameMat, leaf: doorAudMat, brass: doorAudBrassMat },
-      'south'
-    );
-    buildDoor(
-      'door_bs_to_booth',
-      'Cửa Phòng điều khiển',
-      'Cửa Phòng điều khiển (Đang khóa)',
-      BACKSTAGE_CONFIG.doors.booth,
-      { frame: doorBoothFrameMat, leaf: doorBoothMat, brass: doorBoothBrassMat },
-      'west'
-    );
-    buildDoor(
-      'door_bs_to_dressing',
-      'Cửa Phòng hóa trang',
-      'Cửa Phòng hóa trang (Đang khóa)',
-      BACKSTAGE_CONFIG.doors.dressing,
-      { frame: doorDressingFrameMat, leaf: doorDressingMat, brass: doorDressingBrassMat },
-      'east'
-    );
 
     syncState = ({ storageUnlocked = false, boothUnlocked = false, dressingUnlocked = false } = {}) => {
       const storagePrompt = storageUnlocked ? 'Kiểm tra Kho hậu trường' : 'Kho hậu trường (Đang khóa)';
