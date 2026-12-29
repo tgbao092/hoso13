@@ -1,8 +1,8 @@
 // 3 sự kiện kinh dị bám canon ở Sảnh (mỗi sự kiện 1 lần, cooldown tối thiểu 15s, không jumpscare, không Phúc).
 export const EVENT_COOLDOWN_SEC = 15;
 
-const BASE_DOOR_ANGLE = -0.14;
-const CREAK_DOOR_ANGLE = -0.28;
+const BASE_DOOR_ANGLE = 0.14;
+const CREAK_DOOR_ANGLE = 0.28;
 const AMBIENT_MIN_INTENSITY = 0.16;
 const LAMP_EMISSIVE_BASE = { r: 0.95, g: 0.78, b: 0.42 };
 
@@ -10,6 +10,12 @@ const smoothstep = (t) => t * t * (3 - 2 * t);
 
 function dot3(a, b) {
   return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+function syncPropBounds(prop) {
+  prop?.node?.computeWorldMatrix?.(true);
+  prop?.collider?.computeWorldMatrix?.(true);
+  prop?.collider?.refreshBoundingInfo?.(true);
 }
 
 export function createFoyerEvents({ foyer, player, audio, getSettings = () => ({}) }) {
@@ -75,6 +81,7 @@ export function createFoyerEvents({ foyer, player, audio, getSettings = () => ({
       const { basePos, baseRotY } = foyer.movableProp;
       foyer.movableProp.node.position.set(basePos.x, basePos.y, basePos.z);
       foyer.movableProp.node.rotation.y = baseRotY;
+      syncPropBounds(foyer.movableProp);
     }
   };
 
@@ -176,14 +183,20 @@ export function createFoyerEvents({ foyer, player, audio, getSettings = () => ({
 
     // Sự kiện (c): đạo cụ phụ (ghế gỗ chờ) đổi vị trí nhẹ khi người chơi đã nhìn rồi quay lưng > 1.5s
     if (!fired.propShift && hasSeenProp && propLookAwaySec >= 1.5) {
-      fired.propShift = true;
-      cooldownRemaining = EVENT_COOLDOWN_SEC;
       const prop = foyer?.movableProp;
-      if (prop?.node) {
-        prop.node.position.set(prop.shiftedPos.x, prop.shiftedPos.y, prop.shiftedPos.z);
-        prop.node.rotation.y = prop.shiftedRotY;
+      const shiftDist = prop?.shiftedPos
+        ? Math.hypot(prop.shiftedPos.x - orientation.position.x, prop.shiftedPos.z - orientation.position.z)
+        : Infinity;
+      if (shiftDist >= 0.75) {
+        fired.propShift = true;
+        cooldownRemaining = EVENT_COOLDOWN_SEC;
+        if (prop?.node) {
+          prop.node.position.set(prop.shiftedPos.x, prop.shiftedPos.y, prop.shiftedPos.z);
+          prop.node.rotation.y = prop.shiftedRotY;
+          syncPropBounds(prop);
+        }
+        return;
       }
-      return;
     }
 
     // Sự kiện (a): đèn trần tắt tạm thời ~3s rồi bật lại (fade êm khi bật reducedFlash)

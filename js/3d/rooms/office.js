@@ -1,21 +1,26 @@
 // Văn phòng giám đốc 3D (tông ấm / gỗ / giấy lưu trữ; tái dùng texture foyer & auditorium + DynamicTexture).
 // Hệ tọa độ tay trái Babylon.js (+X Đông, +Y lên, +Z Bắc).
-import { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
-import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
-// Bắt buộc để Babylon 9 gắn enableEdgesRendering lên AbstractMesh.
-import '@babylonjs/core/Rendering/edgesRenderer';
-import { createPaperTexture, loadTex, makeWorldBoxUVs } from '../texture-utils.js';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { boxFaceUV, createPaperTexture, loadTex, makeWorldBoxUVs } from '../texture-utils.js';
+import {
+  addPendant,
+  addRoomCrown,
+  buildDoor,
+  createDoorPanelTexture,
+  createRoomTracker,
+  createWainscotBuilder,
+  saveRoomAtmosphere,
+} from '../room-utils.js';
 
 export const OFFICE_CONFIG = {
   bounds: {
@@ -43,47 +48,7 @@ export const OFFICE_CONFIG = {
 const OFFICE_FOG = Color3.FromHexString('#0F0B09');
 const OFFICE_CLEAR = new Color4(0.059, 0.043, 0.035, 1);
 const INK_HEX = '#14100d';
-const INK_EDGE_COLOR = Color4.FromHexString('#14100DFF');
 const FONT_VN = '"Segoe UI", Arial, sans-serif';
-
-function topOnlyFaceUV(sideRect = [0.03, 0.03, 0.12, 0.12]) {
-  const side = new Vector4(...sideRect);
-  const full = new Vector4(0, 0, 1, 1);
-  return [side, side, side, side, full, side];
-}
-
-function drawWoodDoorFallback(ctx, w, h) {
-  const g = ctx.createLinearGradient(0, 0, w, 0);
-  g.addColorStop(0, '#442b1c');
-  g.addColorStop(0.5, '#593824');
-  g.addColorStop(1, '#3b2518');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, w, h);
-}
-
-function drawDoorPanels(ctx, w, h) {
-  ctx.strokeStyle = INK_HEX;
-  ctx.lineWidth = 10;
-  ctx.strokeRect(8, 8, w - 16, h - 16);
-
-  const panels = [
-    { x: 64, y: 74, pw: w - 128, ph: 396 },
-    { x: 64, y: 540, pw: w - 128, ph: 404 },
-  ];
-  for (const p of panels) {
-    ctx.fillStyle = 'rgba(20, 12, 8, 0.24)';
-    ctx.fillRect(p.x, p.y, p.pw, p.ph);
-    ctx.strokeStyle = INK_HEX;
-    ctx.lineWidth = 7;
-    ctx.strokeRect(p.x, p.y, p.pw, p.ph);
-    ctx.strokeStyle = 'rgba(218, 178, 128, 0.28)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(p.x + 18, p.y + 18, p.pw - 36, p.ph - 36);
-    ctx.strokeStyle = 'rgba(20, 12, 8, 0.6)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(p.x + 24, p.y + 24, p.pw - 48, p.ph - 48);
-  }
-}
 
 // Bản vẽ kỹ thuật hậu trường 2009 (cùng phong cách giấy ngà nét mực ev_current_plan ở foyer.js, KHÔNG dùng aud_program_paper.webp).
 function drawOldPlanTexture(tex) {
@@ -340,18 +305,19 @@ function drawSealRecord(ctx, w, h) {
 
 export function createOfficeRoom(scene, options = {}) {
   const root = new TransformNode('room_office', scene);
-  const childNodes = [];
-  const meshes = [];
-  const textures = [];
-  const materials = [];
-  const lights = [];
-  const interactables = [];
+  const {
+    childNodes,
+    textures,
+    lights,
+    interactables,
+    track,
+    makeMaterial,
+    tagInteractable,
+    makeBox,
+    disposeResources,
+  } = createRoomTracker(scene, root);
+  const atmosphere = saveRoomAtmosphere(scene);
   let disposed = false;
-
-  const prevFogMode = scene.fogMode;
-  const prevFogDensity = scene.fogDensity;
-  const prevFogColor = scene.fogColor ? scene.fogColor.clone() : null;
-  const prevClearColor = scene.clearColor ? scene.clearColor.clone() : null;
 
   let vanClearObserver = null;
   let hoaGlb = null;
@@ -388,19 +354,8 @@ export function createOfficeRoom(scene, options = {}) {
     disposeGlb(vanGlb);
     vanGlb = null;
     vanGlbMeshes.length = 0;
-    scene.fogMode = prevFogMode;
-    scene.fogDensity = prevFogDensity;
-    if (prevFogColor) scene.fogColor = prevFogColor;
-    if (prevClearColor) scene.clearColor = prevClearColor;
-    for (const m of meshes) {
-      m.disableEdgesRendering?.();
-      m.dispose(false, false);
-    }
-    for (const tex of textures) tex.dispose();
-    for (const mat of materials) mat.dispose();
-    for (const light of lights) light.dispose();
-    for (const node of childNodes) node.dispose();
-    root.dispose();
+    atmosphere.restore();
+    disposeResources();
   };
 
   let ambient = null;
@@ -409,67 +364,7 @@ export function createOfficeRoom(scene, options = {}) {
   let setVanArrived = () => {};
 
   try {
-    scene.fogMode = Scene.FOGMODE_EXP2;
-    scene.fogDensity = 0.028;
-    scene.fogColor = OFFICE_FOG.clone();
-    scene.clearColor = OFFICE_CLEAR.clone();
-
-    const track = (mesh, parent = root) => {
-      mesh.parent = parent;
-      meshes.push(mesh);
-      return mesh;
-    };
-
-    const makeMaterial = (name, hex, emissiveHex = null, specularRgb = [0.008, 0.008, 0.008]) => {
-      const mat = new StandardMaterial(name, scene);
-      mat.diffuseColor = Color3.FromHexString(hex);
-      if (emissiveHex) mat.emissiveColor = Color3.FromHexString(emissiveHex);
-      mat.specularColor = new Color3(...specularRgb);
-      mat.maxSimultaneousLights = 4;
-      materials.push(mat);
-      return mat;
-    };
-
-    const applyInkEdges = (mesh, width = 0.72, epsilon = 0.95) => {
-      mesh.enableEdgesRendering(epsilon);
-      mesh.edgesWidth = width;
-      mesh.edgesColor = INK_EDGE_COLOR;
-      return mesh;
-    };
-
-    const tagInteractable = (mesh, interactId, label, promptText = null) => {
-      mesh.isPickable = true;
-      mesh.metadata = promptText ? { interactId, label, promptText } : { interactId, label };
-      return mesh;
-    };
-
-    const makeBox = (
-      name,
-      size,
-      pos,
-      material,
-      {
-        checkCollisions = false,
-        isPickable = false,
-        parent = root,
-        wrap = false,
-        faceUV = undefined,
-        topBaseAt = undefined,
-        inkEdges = 0,
-      } = {}
-    ) => {
-      const mesh = CreateBox(
-        name,
-        { width: size.x, height: size.y, depth: size.z, wrap, faceUV, topBaseAt },
-        scene
-      );
-      mesh.position.set(pos.x, pos.y, pos.z);
-      mesh.material = material;
-      mesh.checkCollisions = checkCollisions;
-      mesh.isPickable = isPickable;
-      if (inkEdges > 0) applyInkEdges(mesh, inkEdges);
-      return track(mesh, parent);
-    };
+    atmosphere.apply({ fogDensity: 0.028, fogColor: OFFICE_FOG, clearColor: OFFICE_CLEAR });
 
     // Đúng 3 đèn (+ player_flashlight = 4 đèn toàn scene, giữ <= 4).
     ambient = new HemisphericLight('office_ambient', new Vector3(0.1, 1, -0.15), scene);
@@ -577,17 +472,16 @@ export function createOfficeRoom(scene, options = {}) {
       { wrapU: Texture.WRAP_ADDRESSMODE, wrapV: Texture.MIRROR_ADDRESSMODE, uScale: 1.5, vScale: 0.7 },
       textures
     );
-    const doorPanelTex = createPaperTexture(
+    const doorPanelTex = createDoorPanelTexture(
       scene,
       'office_door_panel_tex',
       {
-        width: 512,
-        height: 1024,
-        baseUrl: './3d/auditorium/aud_wood_wainscot.webp',
         tint: 'rgba(28, 17, 10, 0.06)',
         isDisposed: () => disposed,
-        drawFallback: drawWoodDoorFallback,
-        draw: drawDoorPanels,
+        panelOptions: {
+          highlightStyle: 'rgba(218, 178, 128, 0.28)',
+          innerShadowStyle: 'rgba(20, 12, 8, 0.6)',
+        },
       },
       textures
     );
@@ -682,15 +576,12 @@ export function createOfficeRoom(scene, options = {}) {
     }
     textures.push(contactShadowTex);
 
-    const contactShadowMat = new StandardMaterial('office_contact_shadow_mat', scene);
-    contactShadowMat.diffuseColor = Color3.White();
-    contactShadowMat.specularColor = Color3.Black();
+    const contactShadowMat = makeMaterial('office_contact_shadow_mat', '#ffffff', null, [0, 0, 0], 1, {
+      skipEmissiveBoost: true,
+    });
     contactShadowMat.diffuseTexture = contactShadowTex;
     contactShadowMat.useAlphaFromDiffuseTexture = true;
     contactShadowMat.disableDepthWrite = true;
-    contactShadowMat.maxSimultaneousLights = 4;
-    contactShadowMat.metadata = { skipEmissiveBoost: true };
-    materials.push(contactShadowMat);
 
     const makeContactShadow = (name, width, depth, pos, parent) => {
       const s = CreatePlane(name, { width, height: depth }, scene);
@@ -742,18 +633,14 @@ export function createOfficeRoom(scene, options = {}) {
     });
 
     // Lam gỗ chân tường & phào trần
-    const addWainscot = (name, x, z, len, axis) => {
-      const isX = axis === 'x';
-      const panelSize = { x: isX ? len : 0.03, y: wh, z: isX ? 0.03 : len };
-      makeBox(`${name}_panel`, panelSize, { x, y: wh / 2, z }, wainscotMat, {
-        wrap: true,
-        faceUV: makeWorldBoxUVs(panelSize, wh * 2, wh, { vMin: 0, vMax: 1 }),
-      });
-      makeBox(`${name}_cap`, { x: isX ? len : 0.055, y: 0.05, z: isX ? 0.055 : len }, { x, y: wh, z }, trimMat, {
-        inkEdges: 0.65,
-      });
-      makeBox(`${name}_base`, { x: isX ? len : 0.04, y: 0.12, z: isX ? 0.04 : len }, { x, y: 0.06, z }, trimMat);
-    };
+    const { addWainscot } = createWainscotBuilder(makeBox, {
+      height: wh,
+      panelMat: wainscotMat,
+      trimMat,
+      tileW: wh * 2,
+      capHeight: 0.05,
+      baseHeight: 0.12,
+    });
     addWainscot('office_ws_west', xMin + 0.015, cz, depth, 'z');
     addWainscot('office_ws_east', xMax - 0.015, cz, depth, 'z');
     addWainscot('office_ws_south_l', (-2.7 - 0.52) / 2, zMin + 0.015, 2.18, 'x');
@@ -761,10 +648,7 @@ export function createOfficeRoom(scene, options = {}) {
     addWainscot('office_ws_north_l', (-2.7 + 1.13) / 2, zMax - 0.015, 3.83, 'x');
     addWainscot('office_ws_north_r', (2.17 + 2.7) / 2, zMax - 0.015, 0.53, 'x');
 
-    makeBox('office_crown_w', { x: 0.08, y: 0.14, z: depth }, { x: xMin + 0.04, y: yMax - 0.07, z: cz }, trimMat, { inkEdges: 0.7 });
-    makeBox('office_crown_e', { x: 0.08, y: 0.14, z: depth }, { x: xMax - 0.04, y: yMax - 0.07, z: cz }, trimMat, { inkEdges: 0.7 });
-    makeBox('office_crown_s', { x: width, y: 0.14, z: 0.08 }, { x: cx, y: yMax - 0.07, z: zMin + 0.04 }, trimMat, { inkEdges: 0.7 });
-    makeBox('office_crown_n', { x: width, y: 0.14, z: 0.08 }, { x: cx, y: yMax - 0.07, z: zMax - 0.04 }, trimMat, { inkEdges: 0.7 });
+    addRoomCrown(makeBox, 'office', OFFICE_CONFIG.bounds, trimMat, { depth: 0.08, height: 0.14, inkEdges: 0.7 });
 
     // Thảm sàn nhung đỏ trầm dưới khu vực bàn làm việc
     makeBox('office_rug', { x: 3.2, y: 0.012, z: 2.5 }, { x: 0.0, y: 0.006, z: 2.65 }, rugMat, {
@@ -773,23 +657,17 @@ export function createOfficeRoom(scene, options = {}) {
     });
 
     // Đèn trần treo (hình khối trang trí, không va chạm/pickable)
-    const pStem = CreateCylinder('office_pendant_stem', { diameter: 0.04, height: 0.24, tessellation: 10 }, scene);
-    pStem.position.set(OFFICE_CONFIG.ceilingLight.x, yMax - 0.12, OFFICE_CONFIG.ceilingLight.z);
-    pStem.material = lampStemMat;
-    pStem.checkCollisions = false;
-    pStem.isPickable = false;
-    track(pStem);
-
-    const pShade = CreateCylinder(
-      'office_pendant_shade',
-      { diameterTop: 0.16, diameterBottom: 0.4, height: 0.12, tessellation: 14 },
-      scene
-    );
-    pShade.position.set(OFFICE_CONFIG.ceilingLight.x, OFFICE_CONFIG.ceilingLight.y - 0.02, OFFICE_CONFIG.ceilingLight.z);
-    pShade.material = lampShadeMat;
-    pShade.checkCollisions = false;
-    pShade.isPickable = false;
-    track(pShade);
+    addPendant(scene, track, 'office_pendant', OFFICE_CONFIG.ceilingLight, yMax, {
+      stemMat: lampStemMat,
+      shadeMat: lampShadeMat,
+      stemDiameter: 0.04,
+      stemHeight: 0.24,
+      shadeTop: 0.16,
+      shadeBottom: 0.4,
+      shadeHeight: 0.12,
+      shadeTess: 14,
+      shadeYOffset: -0.02,
+    });
 
     // Cửa sổ đóng chớp tối trên vách Đông
     makeBox('office_window_frame', { x: 0.08, y: 1.65, z: 1.25 }, { x: xMax - 0.03, y: 1.85, z: 2.6 }, trimMat, {
@@ -805,71 +683,27 @@ export function createOfficeRoom(scene, options = {}) {
       );
     }
 
-    // --- Cửa 1: door_office_to_foyer (vách Nam) ---
-    {
-      const id = 'door_office_to_foyer';
-      const label = 'Cửa về Sảnh';
-      const promptText = 'Quay về Sảnh';
-      const cfg = OFFICE_CONFIG.doors.foyer;
-
-      tagInteractable(
-        makeBox(`${id}_frame`, { x: cfg.width + 0.18, y: cfg.height + 0.1, z: 0.08 }, { x: cfg.x, y: (cfg.height + 0.1) / 2, z: cfg.z }, doorFoyerFrameMat, {
-          inkEdges: 0.75,
-        }),
-        id,
-        label,
-        promptText
-      );
-      tagInteractable(
-        makeBox(id, { x: cfg.width, y: cfg.height, z: 0.05 }, { x: cfg.x, y: cfg.y, z: cfg.z + 0.03 }, doorFoyerMat, {
-          wrap: true,
-          inkEdges: 0.7,
-        }),
-        id,
-        label,
-        promptText
-      );
-      tagInteractable(
-        makeBox(`${id}_handle`, { x: 0.05, y: 0.05, z: 0.06 }, { x: cfg.x + 0.32, y: 1.0, z: cfg.z + 0.075 }, doorFoyerBrassMat),
-        id,
-        label,
-        promptText
-      );
-      interactables.push({ id, label });
-    }
-
-    // --- Cửa 2: door_office_to_dressing (vách Bắc) ---
-    {
-      const id = 'door_office_to_dressing';
-      const label = 'Cửa sang Phòng hóa trang';
-      const promptText = 'Mở cửa Phòng hóa trang';
-      const cfg = OFFICE_CONFIG.doors.dressing;
-
-      tagInteractable(
-        makeBox(`${id}_frame`, { x: cfg.width + 0.18, y: cfg.height + 0.1, z: 0.08 }, { x: cfg.x, y: (cfg.height + 0.1) / 2, z: cfg.z }, doorDressingFrameMat, {
-          inkEdges: 0.75,
-        }),
-        id,
-        label,
-        promptText
-      );
-      tagInteractable(
-        makeBox(id, { x: cfg.width, y: cfg.height, z: 0.05 }, { x: cfg.x, y: cfg.y, z: cfg.z - 0.03 }, doorDressingMat, {
-          wrap: true,
-          inkEdges: 0.7,
-        }),
-        id,
-        label,
-        promptText
-      );
-      tagInteractable(
-        makeBox(`${id}_handle`, { x: 0.05, y: 0.05, z: 0.06 }, { x: cfg.x - 0.32, y: 1.0, z: cfg.z - 0.075 }, doorDressingBrassMat),
-        id,
-        label,
-        promptText
-      );
-      interactables.push({ id, label });
-    }
+    // --- Cửa 1 & 2: door_office_to_foyer (Nam) & door_office_to_dressing (Bắc) ---
+    buildDoor(makeBox, interactables, {
+      id: 'door_office_to_foyer',
+      label: 'Cửa về Sảnh',
+      promptText: 'Quay về Sảnh',
+      cfg: OFFICE_CONFIG.doors.foyer,
+      mats: { frame: doorFoyerFrameMat, leaf: doorFoyerMat, brass: doorFoyerBrassMat },
+      wall: 'south',
+      handleOffset: 0.32,
+      handleSize: { x: 0.05, y: 0.05, z: 0.06 },
+    });
+    buildDoor(makeBox, interactables, {
+      id: 'door_office_to_dressing',
+      label: 'Cửa sang Phòng hóa trang',
+      promptText: 'Mở cửa Phòng hóa trang',
+      cfg: OFFICE_CONFIG.doors.dressing,
+      mats: { frame: doorDressingFrameMat, leaf: doorDressingMat, brass: doorDressingBrassMat },
+      wall: 'north',
+      handleOffset: -0.32,
+      handleSize: { x: 0.05, y: 0.05, z: 0.06 },
+    });
 
     // --- Bàn làm việc giám đốc ---
     const d = OFFICE_CONFIG.desk;
@@ -1046,7 +880,7 @@ export function createOfficeRoom(scene, options = {}) {
       const sheet = makeBox(id, { x: 0.52, y: 0.016, z: 0.36 }, { x: -0.28, y: d.height + 0.008, z: 2.78 }, planPaperMat, {
         wrap: true,
         topBaseAt: 1,
-        faceUV: topOnlyFaceUV(),
+        faceUV: boxFaceUV(4),
         inkEdges: 0.6,
       });
       sheet.rotation.y = 0.08;
@@ -1120,7 +954,7 @@ export function createOfficeRoom(scene, options = {}) {
       const env = makeBox(id, { x: 0.18, y: 0.022, z: 0.26 }, { x: -2.02, y: 1.172, z: 2.25 }, letterPaperMat, {
         wrap: true,
         topBaseAt: 2,
-        faceUV: topOnlyFaceUV(),
+        faceUV: boxFaceUV(4),
         inkEdges: 0.55,
       });
       env.rotation.y = 0.22;
@@ -1156,7 +990,7 @@ export function createOfficeRoom(scene, options = {}) {
       const folder = makeBox(id, { x: 0.38, y: 0.05, z: 0.28 }, { x: -2.35, y: cab.height + 0.025, z: 3.1 }, sealFolderMat, {
         wrap: true,
         topBaseAt: 2,
-        faceUV: topOnlyFaceUV([0.60, 0.41, 0.88, 0.47]),
+        faceUV: boxFaceUV(4, [0.60, 0.41, 0.88, 0.47]),
         inkEdges: 0.65,
       });
       folder.rotation.y = -0.12;

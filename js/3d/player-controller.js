@@ -22,6 +22,8 @@ export const PLAYER_DEFAULTS = {
 };
 
 const HEAD_CLEARANCE = 0.11; // > camera.minZ (0.08m); đỉnh = 1.65 + 0.11 = 1.76m < khung cửa 2.10m
+const DRAG_THRESHOLD_PX = 6;
+const TOUCH_LOOK_SCALE = 1.35;
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
@@ -69,6 +71,16 @@ export function createPlayerController(scene, canvas, options = {}) {
   let pitch = 0;
   let isActive = false;
   let isLocked = document.pointerLockElement === canvas;
+  let pointerLockUnavailable = typeof canvas?.requestPointerLock !== 'function';
+  let lockRequestPending = false;
+  let activePointerId = null;
+  let activePointerType = null;
+  let pointerStartX = 0;
+  let pointerStartY = 0;
+  let pointerLastX = 0;
+  let pointerLastY = 0;
+  let pointerTotalDist = 0;
+  let pointerMovedBeyondThreshold = false;
   let bobPhase = 0;
   let bobOffset = 0;
   let appliedBob = 0;
@@ -79,6 +91,7 @@ export function createPlayerController(scene, canvas, options = {}) {
   let appliedShakeYaw = 0;
 
   const pressedKeys = new Set();
+  const virtualDirs = new Set();
   const maxPitchRad = (config.maxPitchDeg * Math.PI) / 180;
 
   const applyRotation = () => {
@@ -86,8 +99,47 @@ export function createPlayerController(scene, canvas, options = {}) {
   };
   applyRotation();
 
+  const clearVirtualDirections = () => {
+    virtualDirs.clear();
+  };
+
+  const setVirtualDirection = (dir, active) => {
+    if (!dir) return;
+    if (active) {
+      if (isActive) virtualDirs.add(dir);
+    } else {
+      virtualDirs.delete(dir);
+    }
+  };
+
   const clearKeys = () => {
     pressedKeys.clear();
+    virtualDirs.clear();
+  };
+
+  const cancelDrag = () => {
+    if (activePointerId !== null) {
+      try {
+        if (canvas?.hasPointerCapture?.(activePointerId)) {
+          canvas.releasePointerCapture(activePointerId);
+        }
+      } catch {
+        // Bỏ qua nếu pointer capture đã được trình duyệt giải phóng
+      }
+    }
+    activePointerId = null;
+    activePointerType = null;
+    pointerTotalDist = 0;
+    pointerMovedBeyondThreshold = false;
+    canvas?.classList?.remove('is-dragging-look');
+  };
+
+  const markPointerLockUnavailable = () => {
+    lockRequestPending = false;
+    if (!pointerLockUnavailable) {
+      pointerLockUnavailable = true;
+      options.onPointerLockUnavailable?.();
+    }
   };
 
   const spawnAt = (spawnPoint) => {
@@ -146,8 +198,8 @@ export function createPlayerController(scene, canvas, options = {}) {
 
   const onKeyDown = (event) => {
     const tag = event.target?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-    if (!isActive || !isLocked) return;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target?.isContentEditable) return;
+    if (!isActive) return;
     if (
       event.code === 'ArrowUp' ||
       event.code === 'ArrowDown' ||
@@ -164,6 +216,11 @@ export function createPlayerController(scene, canvas, options = {}) {
     pressedKeys.delete(event.code);
   };
 
+  const onWindowBlur = () => {
+    clearKeys();
+    cancelDrag();
+  };
+
   const onMouseMove = (event) => {
     if (!isActive || !isLocked) return;
     const dx = clamp(event.movementX || 0, -120, 120);
@@ -173,10 +230,91 @@ export function createPlayerController(scene, canvas, options = {}) {
     applyRotation();
   };
 
+  const onPointerDown = (event) => {
+    if (!isActive || isLocked || event.target !== canvas) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    options.onCanvasPointerDown?.(event);
+    if (activePointerId !== null) return;
+    activePointerId = event.pointerId;
+    activePointerType = event.pointerType || 'mouse';
+    pointerStartX = pointerLastX = event.clientX;
+    pointerStartY = pointerLastY = event.clientY;
+    pointerTotalDist = 0;
+    pointerMovedBeyondThreshold = false;
+    try {
+      canvas.setPointerCapture?.(event.pointerId);
+    } catch {
+      // Một số môi trường/event tổng hợp không hỗ trợ pointer capture
+    }
+  };
+
+  const onPointerMove = (event) => {
+    if (activePointerId === null || event.pointerId !== activePointerId) return;
+    if (!isActive || isLocked) {
+      cancelDrag();
+      return;
+    }
+    const dx = event.clientX - pointerLastX;
+    const dy = event.clientY - pointerLastY;
+    pointerLastX = event.clientX;
+    pointerLastY = event.clientY;
+    pointerTotalDist += Math.hypot(dx, dy);
+    const netDist = Math.hypot(event.clientX - pointerStartX, event.clientY - pointerStartY);
+    const scale = activePointerType === 'touch' ? TOUCH_LOOK_SCALE : 1.0;
+
+    if (!pointerMovedBeyondThreshold) {
+      if (pointerTotalDist <= DRAG_THRESHOLD_PX && netDist <= DRAG_THRESHOLD_PX) return;
+      pointerMovedBeyondThreshold = true;
+      canvas?.classList?.add('is-dragging-look');
+      const initDx = clamp(event.clientX - pointerStartX, -120, 120);
+      const initDy = clamp(event.clientY - pointerStartY, -120, 120);
+      yaw += initDx * config.mouseSensitivity * scale;
+      pitch = clamp(pitch + initDy * config.mouseSensitivity * scale, -maxPitchRad, maxPitchRad);
+      applyRotation();
+      return;
+    }
+
+    const clampedDx = clamp(dx, -120, 120);
+    const clampedDy = clamp(dy, -120, 120);
+    yaw += clampedDx * config.mouseSensitivity * scale;
+    pitch = clamp(pitch + clampedDy * config.mouseSensitivity * scale, -maxPitchRad, maxPitchRad);
+    applyRotation();
+  };
+
+  const onPointerUp = (event) => {
+    if (activePointerId === null || event.pointerId !== activePointerId) return;
+    const wasDrag = pointerMovedBeyondThreshold;
+    const pointerType = activePointerType;
+    const finalDist = Math.max(
+      pointerTotalDist,
+      Math.hypot(event.clientX - pointerStartX, event.clientY - pointerStartY)
+    );
+    cancelDrag();
+    if (!wasDrag && finalDist <= DRAG_THRESHOLD_PX && isActive && !isLocked) {
+      options.onCanvasTap?.({ clientX: event.clientX, clientY: event.clientY, pointerType, event });
+    }
+  };
+
+  const onPointerCancel = (event) => {
+    if (activePointerId !== null && event.pointerId === activePointerId) {
+      cancelDrag();
+    }
+  };
+
   const onPointerLockChange = () => {
+    const prevLocked = isLocked;
     isLocked = document.pointerLockElement === canvas;
-    if (!isLocked) clearKeys();
-    options.onLockChange?.(isLocked);
+    if (isLocked) {
+      lockRequestPending = false;
+      cancelDrag();
+    } else if (prevLocked) {
+      clearKeys();
+    }
+    options.onLockChange?.(isLocked, { wasLocked: prevLocked });
+  };
+
+  const onPointerLockError = () => {
+    markPointerLockUnavailable();
   };
 
   // Gắn input vào FreeCameraInputsManager để chạy ngay trước bước giải va chạm của Babylon
@@ -187,16 +325,18 @@ export function createPlayerController(scene, canvas, options = {}) {
     detachControl() {},
     checkInputs() {
       const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05);
-      if (!isActive || !isLocked) {
+      if (!isActive) {
         camera.cameraDirection.setAll(0);
         bobOffset *= Math.max(0, 1 - dt * 12);
         return;
       }
 
-      const fwd = (pressedKeys.has('KeyW') || pressedKeys.has('ArrowUp') ? 1 : 0) -
-        (pressedKeys.has('KeyS') || pressedKeys.has('ArrowDown') ? 1 : 0);
-      const strafe = (pressedKeys.has('KeyD') || pressedKeys.has('ArrowRight') ? 1 : 0) -
-        (pressedKeys.has('KeyA') || pressedKeys.has('ArrowLeft') ? 1 : 0);
+      const fwd =
+        (pressedKeys.has('KeyW') || pressedKeys.has('ArrowUp') || virtualDirs.has('forward') ? 1 : 0) -
+        (pressedKeys.has('KeyS') || pressedKeys.has('ArrowDown') || virtualDirs.has('backward') ? 1 : 0);
+      const strafe =
+        (pressedKeys.has('KeyD') || pressedKeys.has('ArrowRight') || virtualDirs.has('right') ? 1 : 0) -
+        (pressedKeys.has('KeyA') || pressedKeys.has('ArrowLeft') || virtualDirs.has('left') ? 1 : 0);
 
       if (fwd === 0 && strafe === 0) {
         camera.cameraDirection.setAll(0);
@@ -274,19 +414,39 @@ export function createPlayerController(scene, canvas, options = {}) {
 
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', clearKeys);
+  window.addEventListener('blur', onWindowBlur);
+  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerCancel);
   document.addEventListener('mousemove', onMouseMove);
   document.addEventListener('pointerlockchange', onPointerLockChange);
+  document.addEventListener('pointerlockerror', onPointerLockError);
+  canvas?.addEventListener?.('pointerdown', onPointerDown);
 
   const requestLock = () => {
-    if (!canvas?.requestPointerLock) return;
+    if (pointerLockUnavailable || isLocked || lockRequestPending) return false;
+    if (!canvas || typeof canvas.requestPointerLock !== 'function') {
+      markPointerLockUnavailable();
+      return false;
+    }
+    lockRequestPending = true;
     try {
       const result = canvas.requestPointerLock();
       if (result && typeof result.catch === 'function') {
-        result.catch(() => {});
+        result
+          .then(() => {
+            lockRequestPending = false;
+          })
+          .catch(() => {
+            markPointerLockUnavailable();
+          });
+      } else {
+        lockRequestPending = false;
       }
+      return true;
     } catch {
-      // Bỏ qua nếu trình duyệt từ chối khóa chuột
+      markPointerLockUnavailable();
+      return false;
     }
   };
 
@@ -300,6 +460,7 @@ export function createPlayerController(scene, canvas, options = {}) {
     isActive = Boolean(active);
     if (!isActive) {
       clearKeys();
+      cancelDrag();
       exitLock();
     }
   };
@@ -307,11 +468,18 @@ export function createPlayerController(scene, canvas, options = {}) {
   const dispose = () => {
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
-    window.removeEventListener('blur', clearKeys);
+    window.removeEventListener('blur', onWindowBlur);
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerCancel);
     document.removeEventListener('mousemove', onMouseMove);
     document.removeEventListener('pointerlockchange', onPointerLockChange);
+    document.removeEventListener('pointerlockerror', onPointerLockError);
+    canvas?.removeEventListener?.('pointerdown', onPointerDown);
     scene.onBeforeCameraRenderObservable.remove(beforeRenderObserver);
     scene.onAfterCameraRenderObservable.remove(afterRenderObserver);
+    cancelDrag();
+    clearKeys();
     exitLock();
     camera.dispose();
   };
@@ -327,6 +495,9 @@ export function createPlayerController(scene, canvas, options = {}) {
     requestLock,
     exitLock,
     isLocked: () => isLocked,
+    isPointerLockUnavailable: () => pointerLockUnavailable,
+    setVirtualDirection,
+    clearVirtualDirections,
     dispose,
   };
 }

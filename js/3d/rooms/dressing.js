@@ -1,18 +1,13 @@
 // Hành lang Phòng hóa trang 3D (tái dùng texture foyer/auditorium + DynamicTexture, 0 file ảnh mới).
 // Hệ tọa độ tay trái Babylon.js (+X Đông, +Y lên, +Z Bắc).
-import { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-// Bắt buộc để Babylon 9 gắn enableEdgesRendering lên AbstractMesh.
-import '@babylonjs/core/Rendering/edgesRenderer';
+import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import {
   boxFaceUV,
   createNoiseSurfaceTexture,
@@ -20,6 +15,15 @@ import {
   loadTex,
   makeWorldBoxUVs,
 } from '../texture-utils.js';
+import {
+  addPendant,
+  addRoomCrown,
+  buildDoor,
+  createDoorPanelTexture,
+  createRoomTracker,
+  createWainscotBuilder,
+  saveRoomAtmosphere,
+} from '../room-utils.js';
 
 // Dài 12.80 m (trục Tây -> Đông, +X) theo docs/FLOORPLAN_Tap_1.md & ev_current_plan.
 // Rộng 3.40 m và Cao 3.10 m là [GIẢ ĐỊNH].
@@ -43,7 +47,7 @@ export const DRESSING_CONFIG = {
   cubicleDoor: { width: 0.78, height: 2.06, frameWidth: 0.9, frameHeight: 2.14 },
   vanity: { x: 11.15, y: 0.0, z: -1.36, width: 1.75, height: 0.78, depth: 0.58 },
   costumeRack: { x: 1.15, y: 0.0, z: 1.42, width: 1.1, height: 1.78, depth: 0.42 },
-  blueprintWall: { x: 11.45, y: 1.66, z: 1.65, width: 1.28, height: 1.12 },
+  blueprintWall: { x: 11.45, y: 1.66, z: 1.678, width: 1.28, height: 1.12 },
   mirror: { x: 12.71, y: 1.11, z: 0.0, width: 1.06, height: 2.22, openOffsetZ: 1.12 },
   lights: {
     westLight: { x: 3.6, y: 2.86, z: 0.0 },
@@ -53,77 +57,90 @@ export const DRESSING_CONFIG = {
 
 const DRESSING_FOG = Color3.FromHexString('#0D0A0A');
 const DRESSING_CLEAR = new Color4(0.051, 0.039, 0.039, 1);
-const INK_HEX = '#140f0e';
-const INK_EDGE_COLOR = Color4.FromHexString('#140F0EFF');
 const FONT_VN = '"Segoe UI", Arial, sans-serif';
 
-function drawWoodDoorFallback(ctx, w, h) {
-  const g = ctx.createLinearGradient(0, 0, w, 0);
-  g.addColorStop(0, '#442c1e');
-  g.addColorStop(0.5, '#593927');
-  g.addColorStop(1, '#3b2519');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, w, h);
-}
+const PLATE_ATLAS = {
+  width: 512,
+  height: 512,
+  cellW: 128,
+  cellH: 64,
+  cols: 3,
+  originX: 20,
+  originY: 32,
+  stepX: 172,
+  stepY: 128,
+  halo: 8,
+};
 
-function drawDoorPanels(ctx, w, h) {
-  ctx.strokeStyle = INK_HEX;
-  ctx.lineWidth = 10;
-  ctx.strokeRect(8, 8, w - 16, h - 16);
-
-  const panels = [
-    { x: 64, y: 74, pw: w - 128, ph: 396 },
-    { x: 64, y: 540, pw: w - 128, ph: 404 },
-  ];
-  for (const p of panels) {
-    ctx.fillStyle = 'rgba(20, 12, 8, 0.25)';
-    ctx.fillRect(p.x, p.y, p.pw, p.ph);
-    ctx.strokeStyle = INK_HEX;
-    ctx.lineWidth = 7;
-    ctx.strokeRect(p.x, p.y, p.pw, p.ph);
-    ctx.strokeStyle = 'rgba(218, 178, 128, 0.24)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(p.x + 18, p.y + 18, p.pw - 36, p.ph - 36);
-    ctx.strokeStyle = 'rgba(20, 12, 8, 0.56)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(p.x + 24, p.y + 24, p.pw - 48, p.ph - 48);
-  }
-}
-
-function createNumberPlateTexture(scene, num, trackList) {
-  const tex = new DynamicTexture(`dr_plate_tex_${num}`, { width: 128, height: 64 }, scene, true);
+function createNumberPlateAtlasTexture(scene, trackList) {
+  const { width, height, cellW, cellH, cols, originX, originY, stepX, stepY, halo } = PLATE_ATLAS;
+  const tex = new DynamicTexture('dr_plate_atlas_tex', { width, height }, scene, true);
   tex.wrapU = Texture.CLAMP_ADDRESSMODE;
   tex.wrapV = Texture.CLAMP_ADDRESSMODE;
   trackList.push(tex);
   const ctx = tex.getContext();
 
-  const bg = ctx.createLinearGradient(0, 0, 128, 64);
-  bg.addColorStop(0, '#a88446');
-  bg.addColorStop(0.5, '#c7a25c');
-  bg.addColorStop(1, '#856532');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 128, 64);
+  ctx.fillStyle = '#856532';
+  ctx.fillRect(0, 0, width, height);
 
-  ctx.strokeStyle = '#1e150b';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(3, 3, 122, 58);
+  for (let num = 1; num <= 12; num++) {
+    const idx = num - 1;
+    const px = originX + (idx % cols) * stepX;
+    const py = originY + Math.floor(idx / cols) * stepY;
 
-  // Đinh vít hai đầu biển đồng
-  for (const sx of [16, 112]) {
-    ctx.fillStyle = '#332412';
-    ctx.beginPath();
-    ctx.arc(sx, 32, 4, 0, Math.PI * 2);
-    ctx.fill();
+    // Viền đệm màu tối quanh từng ô chống lem khi bilinear/mipmap.
+    ctx.fillStyle = '#1e150b';
+    ctx.fillRect(px - halo, py - halo, cellW + halo * 2, cellH + halo * 2);
+
+    ctx.save();
+    ctx.translate(px, py);
+
+    const bg = ctx.createLinearGradient(0, 0, cellW, cellH);
+    bg.addColorStop(0, '#a88446');
+    bg.addColorStop(0.5, '#c7a25c');
+    bg.addColorStop(1, '#856532');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, cellW, cellH);
+
+    ctx.strokeStyle = '#1e150b';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(3, 3, 122, 58);
+
+    // Đinh vít hai đầu biển đồng
+    for (const sx of [16, 112]) {
+      ctx.fillStyle = '#332412';
+      ctx.beginPath();
+      ctx.arc(sx, 32, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#160f09';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `bold 36px ${FONT_VN}`;
+    ctx.fillText(String(num), 64, 34);
+
+    ctx.restore();
   }
-
-  ctx.fillStyle = '#160f09';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `bold 36px ${FONT_VN}`;
-  ctx.fillText(String(num), 64, 34);
 
   tex.update(true);
   return tex;
+}
+
+function getNumberPlateFaceUV(num) {
+  const { width, height, cellW, cellH, cols, originX, originY, stepX, stepY } = PLATE_ATLAS;
+  const idx = Math.max(0, Math.min(11, num - 1));
+  const px = originX + (idx % cols) * stepX;
+  const py = originY + Math.floor(idx / cols) * stepY;
+  // Thu vào 0.5 px tránh mẫu bilinear chạm mép ô.
+  const cell = new Vector4(
+    (px + 0.5) / width,
+    1 - (py + cellH - 0.5) / height,
+    (px + cellW - 0.5) / width,
+    1 - (py + 0.5) / height
+  );
+  const side = new Vector4(2 / width, 1 - 14 / height, 14 / width, 1 - 2 / height);
+  return [cell, cell, side, side, side, side];
 }
 
 function createVanityGlassTexture(scene, name, trackList) {
@@ -461,35 +478,25 @@ function createCrackedMirrorTexture(scene, name, trackList) {
 
 export function createDressingRoom(scene, options = {}) {
   const root = new TransformNode('room_dressing', scene);
-  const childNodes = [];
-  const meshes = [];
-  const textures = [];
-  const materials = [];
-  const lights = [];
-  const interactables = [];
+  const {
+    childNodes,
+    textures,
+    lights,
+    interactables,
+    track,
+    makeMaterial,
+    tagInteractable,
+    makeBox,
+    disposeResources,
+  } = createRoomTracker(scene, root, { inkEdgeColor: '#140F0EFF' });
+  const atmosphere = saveRoomAtmosphere(scene);
   let disposed = false;
-
-  const prevFogMode = scene.fogMode;
-  const prevFogDensity = scene.fogDensity;
-  const prevFogColor = scene.fogColor ? scene.fogColor.clone() : null;
-  const prevClearColor = scene.clearColor ? scene.clearColor.clone() : null;
 
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    scene.fogMode = prevFogMode;
-    scene.fogDensity = prevFogDensity;
-    if (prevFogColor) scene.fogColor = prevFogColor;
-    if (prevClearColor) scene.clearColor = prevClearColor;
-    for (const m of meshes) {
-      m.disableEdgesRendering?.();
-      m.dispose(false, false);
-    }
-    for (const tex of textures) tex.dispose();
-    for (const mat of materials) mat.dispose();
-    for (const light of lights) light.dispose();
-    for (const node of childNodes) node.dispose();
-    root.dispose();
+    atmosphere.restore();
+    disposeResources();
   };
 
   let ambient = null;
@@ -498,67 +505,7 @@ export function createDressingRoom(scene, options = {}) {
   let syncState = () => {};
 
   try {
-    scene.fogMode = Scene.FOGMODE_EXP2;
-    scene.fogDensity = 0.024;
-    scene.fogColor = DRESSING_FOG.clone();
-    scene.clearColor = DRESSING_CLEAR.clone();
-
-    const track = (mesh, parent = root) => {
-      mesh.parent = parent;
-      meshes.push(mesh);
-      return mesh;
-    };
-
-    const makeMaterial = (name, hex, emissiveHex = null, specularRgb = [0.008, 0.008, 0.008]) => {
-      const mat = new StandardMaterial(name, scene);
-      mat.diffuseColor = Color3.FromHexString(hex);
-      if (emissiveHex) mat.emissiveColor = Color3.FromHexString(emissiveHex);
-      mat.specularColor = new Color3(...specularRgb);
-      mat.maxSimultaneousLights = 4;
-      materials.push(mat);
-      return mat;
-    };
-
-    const applyInkEdges = (mesh, width = 0.72, epsilon = 0.95) => {
-      mesh.enableEdgesRendering(epsilon);
-      mesh.edgesWidth = width;
-      mesh.edgesColor = INK_EDGE_COLOR;
-      return mesh;
-    };
-
-    const tagInteractable = (mesh, interactId, label, promptText = null) => {
-      mesh.isPickable = true;
-      mesh.metadata = promptText ? { interactId, label, promptText } : { interactId, label };
-      return mesh;
-    };
-
-    const makeBox = (
-      name,
-      size,
-      pos,
-      material,
-      {
-        checkCollisions = false,
-        isPickable = false,
-        parent = root,
-        wrap = false,
-        faceUV = undefined,
-        topBaseAt = undefined,
-        inkEdges = 0,
-      } = {}
-    ) => {
-      const mesh = CreateBox(
-        name,
-        { width: size.x, height: size.y, depth: size.z, wrap, faceUV, topBaseAt },
-        scene
-      );
-      mesh.position.set(pos.x, pos.y, pos.z);
-      mesh.material = material;
-      mesh.checkCollisions = checkCollisions;
-      mesh.isPickable = isPickable;
-      if (inkEdges > 0) applyInkEdges(mesh, inkEdges);
-      return track(mesh, parent);
-    };
+    atmosphere.apply({ fogDensity: 0.024, fogColor: DRESSING_FOG, clearColor: DRESSING_CLEAR });
 
     // Đúng 3 đèn phòng (+ player_flashlight = 4 đèn toàn scene, giữ <= 4).
     ambient = new HemisphericLight('dressing_ambient', new Vector3(0.08, 1, -0.1), scene);
@@ -716,17 +663,18 @@ export function createDressingRoom(scene, options = {}) {
       },
       textures
     );
-    const doorPanelTex = createPaperTexture(
+    const doorPanelTex = createDoorPanelTexture(
       scene,
       'dr_door_panel_tex',
       {
-        width: 512,
-        height: 1024,
-        baseUrl: './3d/auditorium/aud_wood_wainscot.webp',
         tint: 'rgba(26, 16, 10, 0.08)',
         isDisposed: () => disposed,
-        drawFallback: drawWoodDoorFallback,
-        draw: drawDoorPanels,
+        fallbackStops: ['#442c1e', '#593927', '#3b2519'],
+        panelOptions: {
+          inkHex: '#140f0e',
+          fillStyle: 'rgba(20, 12, 8, 0.25)',
+          innerShadowStyle: 'rgba(20, 12, 8, 0.56)',
+        },
       },
       textures
     );
@@ -899,39 +847,13 @@ export function createDressingRoom(scene, options = {}) {
       inkEdges: 0.5,
     });
 
-    // Helper vẽ đoạn lam chân tường ngắt gọn tại cửa thoát & 12 ô phòng hóa trang
-    const addWainscotSpan = (name, fixedCoord, from, to, axis) => {
-      const len = to - from;
-      if (len <= 0.05) return;
-      const mid = (from + to) / 2;
-      const isX = axis === 'x';
-      const x = isX ? mid : fixedCoord;
-      const z = isX ? fixedCoord : mid;
-      const panelSize = { x: isX ? len : 0.03, y: wh, z: isX ? 0.03 : len };
-      makeBox(`${name}_panel`, panelSize, { x, y: wh / 2, z }, wainscotMat, {
-        wrap: true,
-        faceUV: makeWorldBoxUVs(panelSize, wh * 2, wh, { vMin: 0, vMax: 1 }),
-      });
-      makeBox(`${name}_cap`, { x: isX ? len : 0.055, y: 0.045, z: isX ? 0.055 : len }, { x, y: wh, z }, trimMat, {
-        inkEdges: 0.65,
-      });
-      makeBox(`${name}_base`, { x: isX ? len : 0.04, y: 0.11, z: isX ? 0.04 : len }, { x, y: 0.055, z }, trimMat);
-    };
-
-    const addSegmentedWainscot = (prefix, fixedCoord, minBound, maxBound, gaps, axis) => {
-      const sorted = [...gaps].sort((a, b) => a[0] - b[0]);
-      let cursor = minBound;
-      let idx = 0;
-      for (const [start, end] of sorted) {
-        if (start > cursor + 0.05) {
-          addWainscotSpan(`${prefix}_${idx++}`, fixedCoord, cursor, start, axis);
-        }
-        cursor = Math.max(cursor, end);
-      }
-      if (maxBound > cursor + 0.05) {
-        addWainscotSpan(`${prefix}_${idx}`, fixedCoord, cursor, maxBound, axis);
-      }
-    };
+    // Lam chân tường ngắt gọn tại cửa thoát & 12 ô phòng hóa trang
+    const { addSegmentedWainscot } = createWainscotBuilder(makeBox, {
+      height: wh,
+      panelMat: wainscotMat,
+      trimMat,
+      tileW: wh * 2,
+    });
 
     const halfCubFrame = DRESSING_CONFIG.cubicleDoor.frameWidth / 2;
     const cubicleGaps = DRESSING_CONFIG.cubicleX.map((x) => [x - halfCubFrame, x + halfCubFrame]);
@@ -951,41 +873,32 @@ export function createDressingRoom(scene, options = {}) {
     addSegmentedWainscot('dr_ws_south', zMin + 0.015, xMin, xMax, [officeGap, ...cubicleGaps], 'x');
 
     // Phào trần & 3 dầm trần nhẹ
-    makeBox('dr_crown_n', { x: width, y: 0.12, z: 0.08 }, { x: cx, y: yMax - 0.06, z: zMax - 0.04 }, trimMat, { inkEdges: 0.6 });
-    makeBox('dr_crown_s', { x: width, y: 0.12, z: 0.08 }, { x: cx, y: yMax - 0.06, z: zMin + 0.04 }, trimMat, { inkEdges: 0.6 });
-    makeBox('dr_crown_w', { x: 0.08, y: 0.12, z: depth }, { x: xMin + 0.04, y: yMax - 0.06, z: cz }, trimMat, { inkEdges: 0.6 });
-    makeBox('dr_crown_e', { x: 0.08, y: 0.12, z: depth }, { x: xMax - 0.04, y: yMax - 0.06, z: cz }, trimMat, { inkEdges: 0.6 });
+    addRoomCrown(makeBox, 'dr', DRESSING_CONFIG.bounds, trimMat, { depth: 0.08, height: 0.12, inkEdges: 0.6 });
     for (const bx of [2.0, 6.0, 10.0]) {
       makeBox(`dr_beam_${bx}`, { x: 0.16, y: 0.14, z: depth }, { x: bx, y: yMax - 0.07, z: cz }, trimMat, { inkEdges: 0.65 });
     }
 
     // 3 chao đèn trần trang trí (2 đầu sáng ứng với 2 PointLight; chao giữa mờ tắt).
-    const addPendant = (name, x, y, z, shadeMat) => {
-      const stem = CreateCylinder(`${name}_stem`, { diameter: 0.035, height: Math.max(0.12, yMax - y), tessellation: 10 }, scene);
-      stem.position.set(x, (yMax + y) / 2, z);
-      stem.material = lampStemMat;
-      stem.checkCollisions = false;
-      stem.isPickable = false;
-      track(stem);
-
-      const shade = CreateCylinder(
-        `${name}_shade`,
-        { diameterTop: 0.12, diameterBottom: 0.34, height: 0.1, tessellation: 12 },
-        scene
-      );
-      shade.position.set(x, y + 0.02, z);
-      shade.material = shadeMat;
-      shade.checkCollisions = false;
-      shade.isPickable = false;
-      track(shade);
-    };
-    addPendant('dr_pendant_west', DRESSING_CONFIG.lights.westLight.x, DRESSING_CONFIG.lights.westLight.y, 0.0, lampShadeOnMat);
-    addPendant('dr_pendant_mid', 7.1, 2.86, 0.0, lampShadeOffMat);
-    addPendant('dr_pendant_east', DRESSING_CONFIG.lights.eastLight.x, DRESSING_CONFIG.lights.eastLight.y, 0.0, lampShadeOnMat);
+    addPendant(scene, track, 'dr_pendant_west', DRESSING_CONFIG.lights.westLight, yMax, {
+      stemMat: lampStemMat,
+      shadeMat: lampShadeOnMat,
+    });
+    addPendant(scene, track, 'dr_pendant_mid', { x: 7.1, y: 2.86, z: 0.0 }, yMax, {
+      stemMat: lampStemMat,
+      shadeMat: lampShadeOffMat,
+    });
+    addPendant(scene, track, 'dr_pendant_east', DRESSING_CONFIG.lights.eastLight, yMax, {
+      stemMat: lampStemMat,
+      shadeMat: lampShadeOnMat,
+    });
 
     // --- Đủ 12 cửa/ô phòng hóa trang (Bắc: 1, 3, 5, 7, 9, 11; Nam: 2, 4, 6, 8, 10, 12) ---
     {
       const cd = DRESSING_CONFIG.cubicleDoor;
+      const plateAtlasTex = createNumberPlateAtlasTexture(scene, textures);
+      const plateMat = makeMaterial('dr_plate_mat', '#f0e2c0', '#1c1408', [0.14, 0.11, 0.06]);
+      plateMat.diffuseTexture = plateAtlasTex;
+
       DRESSING_CONFIG.cubicleX.forEach((x, idx) => {
         const sides = [
           { num: idx * 2 + 1, wallZ: zMax, inward: -1 },
@@ -993,9 +906,6 @@ export function createDressingRoom(scene, options = {}) {
         ];
         for (const side of sides) {
           const prefix = `dr_cubicle_${side.num}`;
-          const plateTex = createNumberPlateTexture(scene, side.num, textures);
-          const plateMat = makeMaterial(`dr_plate_mat_${side.num}`, '#f0e2c0', '#1c1408', [0.14, 0.11, 0.06]);
-          plateMat.diffuseTexture = plateTex;
 
           makeBox(`${prefix}_frame`, { x: cd.frameWidth, y: cd.frameHeight, z: 0.06 }, { x, y: cd.frameHeight / 2, z: side.wallZ + side.inward * 0.03 }, trimMat, {
             inkEdges: 0.65,
@@ -1007,7 +917,7 @@ export function createDressingRoom(scene, options = {}) {
           makeBox(`${prefix}_handle`, { x: 0.04, y: 0.04, z: 0.04 }, { x: x + 0.27, y: 0.98, z: side.wallZ + side.inward * 0.085 }, brassMat);
           makeBox(`${prefix}_plate`, { x: 0.16, y: 0.08, z: 0.015 }, { x, y: 1.62, z: side.wallZ + side.inward * 0.08 }, plateMat, {
             wrap: true,
-            faceUV: boxFaceUV([0, 1]),
+            faceUV: getNumberPlateFaceUV(side.num),
           });
         }
       });
@@ -1069,16 +979,16 @@ export function createDressingRoom(scene, options = {}) {
         faceUV: pedUV,
         inkEdges: 0.65,
       });
-      makeBox('dr_vanity_mirror_frame', { x: 1.46, y: 0.92, z: 0.05 }, { x: van.x, y: topY + 0.5, z: zMin + 0.04 }, woodDarkMat, {
+      makeBox('dr_vanity_mirror_frame', { x: 1.46, y: 0.92, z: 0.05 }, { x: van.x, y: topY + 0.74, z: zMin + 0.026 }, woodDarkMat, {
         wrap: true,
         inkEdges: 0.65,
       });
-      makeBox('dr_vanity_mirror_glass', { x: 1.32, y: 0.78, z: 0.025 }, { x: van.x, y: topY + 0.5, z: zMin + 0.065 }, vanityGlassMat, {
+      makeBox('dr_vanity_mirror_glass', { x: 1.32, y: 0.78, z: 0.025 }, { x: van.x, y: topY + 0.74, z: zMin + 0.052 }, vanityGlassMat, {
         wrap: true,
         faceUV: boxFaceUV(0),
       });
       for (let i = 0; i < 4; i++) {
-        makeBox(`dr_vanity_bulb_${i}`, { x: 0.055, y: 0.055, z: 0.04 }, { x: van.x - 0.54 + i * 0.36, y: topY + 0.94, z: zMin + 0.08 }, lampShadeOffMat);
+        makeBox(`dr_vanity_bulb_${i}`, { x: 0.055, y: 0.055, z: 0.04 }, { x: van.x - 0.54 + i * 0.36, y: topY + 1.225, z: zMin + 0.06 }, lampShadeOffMat);
       }
       const stoolSeat = CreateCylinder('dr_vanity_stool_seat', { diameter: 0.34, height: 0.05, tessellation: 12 }, scene);
       stoolSeat.position.set(van.x - 0.05, 0.44, van.z + 0.16);
@@ -1255,47 +1165,25 @@ export function createDressingRoom(scene, options = {}) {
       interactables.push({ id, label });
     }
 
-    // --- Helper dựng 2 cửa thoát 2 chiều (dùng vật liệu tách riêng) ---
-    const buildExitDoor = (id, label, promptText, cfg, mats, axis) => {
-      const isWest = axis === 'west';
-      const frameSize = isWest
-        ? { x: 0.08, y: cfg.height + 0.1, z: cfg.width + 0.18 }
-        : { x: cfg.width + 0.18, y: cfg.height + 0.1, z: 0.08 };
-      const leafSize = isWest
-        ? { x: 0.05, y: cfg.height, z: cfg.width }
-        : { x: cfg.width, y: cfg.height, z: 0.05 };
-      const leafPos = isWest
-        ? { x: cfg.x + 0.03, y: cfg.y, z: cfg.z }
-        : { x: cfg.x, y: cfg.y, z: cfg.z + 0.03 };
-      const handlePos = isWest
-        ? { x: cfg.x + 0.075, y: 1.0, z: cfg.z + 0.32 }
-        : { x: cfg.x + 0.32, y: 1.0, z: cfg.z + 0.075 };
-
-      const parts = [
-        makeBox(`${id}_frame`, frameSize, { x: cfg.x, y: (cfg.height + 0.1) / 2, z: cfg.z }, mats.frame, { inkEdges: 0.75 }),
-        makeBox(id, leafSize, leafPos, mats.leaf, { wrap: true, inkEdges: 0.7 }),
-        makeBox(`${id}_handle`, { x: 0.05, y: 0.05, z: 0.05 }, handlePos, mats.brass),
-      ];
-      for (const part of parts) tagInteractable(part, id, label, promptText);
-      interactables.push({ id, label });
-    };
-
-    buildExitDoor(
-      'door_dressing_to_bs',
-      'Cửa về Hậu trường',
-      'Quay lại Hậu trường',
-      DRESSING_CONFIG.doors.backstage,
-      { frame: exitBsFrameMat, leaf: exitBsLeafMat, brass: exitBsBrassMat },
-      'west'
-    );
-    buildExitDoor(
-      'door_dressing_to_office',
-      'Cửa Văn phòng giám đốc',
-      'Sang Văn phòng giám đốc',
-      DRESSING_CONFIG.doors.office,
-      { frame: exitOfficeFrameMat, leaf: exitOfficeLeafMat, brass: exitOfficeBrassMat },
-      'south'
-    );
+    // --- Dựng 2 cửa thoát 2 chiều (dùng vật liệu tách riêng) ---
+    buildDoor(makeBox, interactables, {
+      id: 'door_dressing_to_bs',
+      label: 'Cửa về Hậu trường',
+      promptText: 'Quay lại Hậu trường',
+      cfg: DRESSING_CONFIG.doors.backstage,
+      mats: { frame: exitBsFrameMat, leaf: exitBsLeafMat, brass: exitBsBrassMat },
+      wall: 'west',
+      handleOffset: 0.32,
+    });
+    buildDoor(makeBox, interactables, {
+      id: 'door_dressing_to_office',
+      label: 'Cửa Văn phòng giám đốc',
+      promptText: 'Sang Văn phòng giám đốc',
+      cfg: DRESSING_CONFIG.doors.office,
+      mats: { frame: exitOfficeFrameMat, leaf: exitOfficeLeafMat, brass: exitOfficeBrassMat },
+      wall: 'south',
+      handleOffset: 0.32,
+    });
 
     syncState = ({
       foundOldPlan = false,
