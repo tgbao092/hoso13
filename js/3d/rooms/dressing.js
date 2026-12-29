@@ -24,6 +24,7 @@ import {
   createWainscotBuilder,
   saveRoomAtmosphere,
 } from '../room-utils.js';
+import { createWallPlug } from '../seamless-world.js';
 
 // Dài 12.80 m (trục Tây -> Đông, +X) theo docs/FLOORPLAN_Tap_1.md & ev_current_plan.
 // Rộng 3.40 m và Cao 3.10 m là [GIẢ ĐỊNH].
@@ -477,6 +478,9 @@ function createCrackedMirrorTexture(scene, name, trackList) {
 }
 
 export function createDressingRoom(scene, options = {}) {
+  const externalLighting = Boolean(options.externalLighting);
+  const seamlessRoom13 = Boolean(options.seamlessRoom13);
+  const reducedMotion = Boolean(options.reducedMotion);
   const root = new TransformNode('room_dressing', scene);
   const {
     childNodes,
@@ -491,60 +495,69 @@ export function createDressingRoom(scene, options = {}) {
   } = createRoomTracker(scene, root, { inkEdgeColor: '#140F0EFF' });
   const atmosphere = saveRoomAtmosphere(scene);
   let disposed = false;
+  let mirrorAnimObserver = null;
 
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    atmosphere.restore();
+    if (mirrorAnimObserver) {
+      scene.onBeforeRenderObservable.remove(mirrorAnimObserver);
+      mirrorAnimObserver = null;
+    }
+    if (!externalLighting) atmosphere.restore();
     disposeResources();
   };
 
   let ambient = null;
   let westLight = null;
   let eastLight = null;
+  let wallPlug = null;
+  let mirrorDoor = null;
   let syncState = () => {};
 
   try {
-    atmosphere.apply({ fogDensity: 0.024, fogColor: DRESSING_FOG, clearColor: DRESSING_CLEAR });
+    if (!externalLighting) {
+      atmosphere.apply({ fogDensity: 0.024, fogColor: DRESSING_FOG, clearColor: DRESSING_CLEAR });
 
-    // Đúng 3 đèn phòng (+ player_flashlight = 4 đèn toàn scene, giữ <= 4).
-    ambient = new HemisphericLight('dressing_ambient', new Vector3(0.08, 1, -0.1), scene);
-    ambient.intensity = 0.25;
-    ambient.diffuse = Color3.FromHexString('#5c5048');
-    ambient.groundColor = Color3.FromHexString('#1a1513');
-    lights.push(ambient);
+      // Đúng 3 đèn phòng (+ player_flashlight = 4 đèn toàn scene, giữ <= 4).
+      ambient = new HemisphericLight('dressing_ambient', new Vector3(0.08, 1, -0.1), scene);
+      ambient.intensity = 0.25;
+      ambient.diffuse = Color3.FromHexString('#5c5048');
+      ambient.groundColor = Color3.FromHexString('#1a1513');
+      lights.push(ambient);
 
-    westLight = new PointLight(
-      'dressing_west_light',
-      new Vector3(
-        DRESSING_CONFIG.lights.westLight.x,
-        DRESSING_CONFIG.lights.westLight.y,
-        DRESSING_CONFIG.lights.westLight.z
-      ),
-      scene
-    );
-    westLight.intensity = 1.25;
-    westLight.range = 9.0;
-    westLight.diffuse = Color3.FromHexString('#e8be7d');
-    westLight.specular = Color3.FromHexString('#241b11');
-    westLight.parent = root;
-    lights.push(westLight);
+      westLight = new PointLight(
+        'dressing_west_light',
+        new Vector3(
+          DRESSING_CONFIG.lights.westLight.x,
+          DRESSING_CONFIG.lights.westLight.y,
+          DRESSING_CONFIG.lights.westLight.z
+        ),
+        scene
+      );
+      westLight.intensity = 1.25;
+      westLight.range = 9.0;
+      westLight.diffuse = Color3.FromHexString('#e8be7d');
+      westLight.specular = Color3.FromHexString('#241b11');
+      westLight.parent = root;
+      lights.push(westLight);
 
-    eastLight = new PointLight(
-      'dressing_east_light',
-      new Vector3(
-        DRESSING_CONFIG.lights.eastLight.x,
-        DRESSING_CONFIG.lights.eastLight.y,
-        DRESSING_CONFIG.lights.eastLight.z
-      ),
-      scene
-    );
-    eastLight.intensity = 1.35;
-    eastLight.range = 8.5;
-    eastLight.diffuse = Color3.FromHexString('#e5b874');
-    eastLight.specular = Color3.FromHexString('#221910');
-    eastLight.parent = root;
-    lights.push(eastLight);
+      eastLight = new PointLight(
+        'dressing_east_light',
+        new Vector3(
+          DRESSING_CONFIG.lights.eastLight.x,
+          DRESSING_CONFIG.lights.eastLight.y,
+          DRESSING_CONFIG.lights.eastLight.z
+        ),
+        scene
+      );
+      eastLight.intensity = 1.35;
+      eastLight.range = 8.5;
+      eastLight.diffuse = Color3.FromHexString('#e5b874');
+      eastLight.specular = Color3.FromHexString('#221910');
+      eastLight.parent = root;
+      lights.push(eastLight);
+    }
 
     // --- Kích thước hành lang 12.80 × 3.40 × 3.10 m ---
     const { xMin, xMax, yMin, yMax, zMin, zMax, wallThickness: t } = DRESSING_CONFIG.bounds;
@@ -818,23 +831,109 @@ export function createDressingRoom(scene, options = {}) {
     });
 
     const weSize = { x: t, y: height, z: depth };
-    const snSize = { x: width + t * 2, y: height, z: t };
+    const eastDepth = seamlessRoom13 ? 0.1 : t;
+    const eastX = xMax + eastDepth / 2;
+    const snSize = { x: seamlessRoom13 ? width + t + eastDepth : width + t * 2, y: height, z: t };
+    const snCx = seamlessRoom13 ? (xMin - t + xMax + eastDepth) / 2 : cx;
     makeBox('dr_wall_west', weSize, { x: xMin - t / 2, y: cy, z: cz }, wallMat, {
       checkCollisions: true,
       wrap: true,
       faceUV: wallUV(weSize, 0.13),
     });
-    makeBox('dr_wall_east', weSize, { x: xMax + t / 2, y: cy, z: cz }, wallMat, {
-      checkCollisions: true,
-      wrap: true,
-      faceUV: wallUV(weSize, 0.57),
-    });
-    makeBox('dr_wall_south', snSize, { x: cx, y: cy, z: zMin - t / 2 }, wallMat, {
+    let mirrorDoorCollider = null;
+    if (seamlessRoom13) {
+      const r13Cfg = DRESSING_CONFIG.doors.room13;
+      const doorW = r13Cfg.width;
+      const doorHalfW = doorW / 2;
+      const doorH = r13Cfg.height;
+      const eastSegmentUV = (segZ0, segZ1, segY0, segY1) =>
+        makeWorldBoxUVs(
+          { x: eastDepth, y: segY1 - segY0, z: segZ1 - segZ0 },
+          2.8,
+          height - wh,
+          {
+            vMin: (segY0 - wh) / (height - wh),
+            vMax: (segY1 - wh) / (height - wh),
+            uOffset: 0.57 + (segZ0 - zMin) / 2.8,
+          }
+        );
+
+      makeBox(
+        'dr_wall_east_south',
+        { x: eastDepth, y: height, z: -doorHalfW - zMin },
+        { x: eastX, y: cy, z: (zMin - doorHalfW) / 2 },
+        wallMat,
+        { checkCollisions: true, wrap: true, faceUV: eastSegmentUV(zMin, -doorHalfW, yMin, yMax) }
+      );
+      makeBox(
+        'dr_wall_east_north',
+        { x: eastDepth, y: height, z: zMax - doorHalfW },
+        { x: eastX, y: cy, z: (doorHalfW + zMax) / 2 },
+        wallMat,
+        { checkCollisions: true, wrap: true, faceUV: eastSegmentUV(doorHalfW, zMax, yMin, yMax) }
+      );
+      const lintelH = yMax - doorH;
+      makeBox(
+        'dr_wall_east_lintel',
+        { x: eastDepth, y: lintelH, z: doorW },
+        { x: eastX, y: doorH + lintelH / 2, z: 0 },
+        wallMat,
+        { checkCollisions: true, wrap: true, faceUV: eastSegmentUV(-doorHalfW, doorHalfW, doorH, yMax) }
+      );
+
+      // Mảnh bịt tạm hốc tường Đông khi Phòng 13 chưa nạp.
+      wallPlug = createWallPlug(
+        makeBox,
+        'dr_wall_east_plug',
+        { x: eastDepth, y: doorH, z: doorW },
+        { x: eastX, y: doorH / 2, z: 0 },
+        wallMat,
+        { wrap: true, faceUV: eastSegmentUV(-doorHalfW, doorHalfW, yMin, doorH) }
+      );
+
+      const portalId = 'door_dressing_to_room13';
+      makeBox(`${portalId}_jamb_s`, { x: 0.22, y: doorH, z: 0.032 }, { x: 12.9, y: doorH / 2, z: -doorHalfW - 0.014 }, trimMat, {
+        isPickable: false,
+        inkEdges: 0.7,
+      });
+      makeBox(`${portalId}_jamb_n`, { x: 0.22, y: doorH, z: 0.032 }, { x: 12.9, y: doorH / 2, z: doorHalfW + 0.014 }, trimMat, {
+        isPickable: false,
+        inkEdges: 0.7,
+      });
+      makeBox(`${portalId}_jamb_t`, { x: 0.22, y: 0.036, z: doorW + 0.064 }, { x: 12.9, y: doorH + 0.016, z: 0 }, trimMat, {
+        isPickable: false,
+        inkEdges: 0.7,
+      });
+      makeBox(`${portalId}_sill`, { x: 0.2, y: 0.008, z: doorW }, { x: 12.9, y: 0.004, z: 0 }, trimMat, {
+        checkCollisions: false,
+        isPickable: false,
+      });
+      const floorBridge = makeBox(`${portalId}_floor_bridge`, { x: 0.36, y: t, z: 1.5 }, { x: 12.9, y: yMin - t / 2, z: 0 }, trimMat, {
+        checkCollisions: true,
+        isPickable: false,
+      });
+      floorBridge.isVisible = false;
+      floorBridge.metadata = { isCollider: true };
+
+      mirrorDoorCollider = makeBox(`${portalId}_collider`, { x: 0.16, y: doorH, z: 1.08 }, { x: 12.88, y: doorH / 2, z: 0 }, trimMat, {
+        checkCollisions: true,
+        isPickable: false,
+      });
+      mirrorDoorCollider.isVisible = false;
+      mirrorDoorCollider.metadata = { isCollider: true };
+    } else {
+      makeBox('dr_wall_east', weSize, { x: xMax + t / 2, y: cy, z: cz }, wallMat, {
+        checkCollisions: true,
+        wrap: true,
+        faceUV: wallUV(weSize, 0.57),
+      });
+    }
+    makeBox('dr_wall_south', snSize, { x: snCx, y: cy, z: zMin - t / 2 }, wallMat, {
       checkCollisions: true,
       wrap: true,
       faceUV: wallUV(snSize, 0.29),
     });
-    makeBox('dr_wall_north', snSize, { x: cx, y: cy, z: zMax + t / 2 }, wallMat, {
+    makeBox('dr_wall_north', snSize, { x: snCx, y: cy, z: zMax + t / 2 }, wallMat, {
       checkCollisions: true,
       wrap: true,
       faceUV: wallUV(snSize, 0.71),
@@ -1103,25 +1202,44 @@ export function createDressingRoom(scene, options = {}) {
       const jambW = 0.08;
       const headerH = 0.08;
       const frameH = cfg.height + headerH;
-      addPortal(
-        makeBox(`${id}_frame_s`, { x: 0.06, y: frameH, z: jambW }, { x: cfg.x - 0.01, y: frameH / 2, z: cfg.z - cfg.width / 2 - jambW / 2 }, portalFrameMat, {
+      if (seamlessRoom13) {
+        // Giữ khung trang trí sát mặt Đông (x ∈ [12.75, 12.79]), không tạo void chắn lỗ.
+        makeBox(`${id}_frame_s`, { x: 0.04, y: frameH, z: jambW }, { x: 12.77, y: frameH / 2, z: cfg.z - cfg.width / 2 - jambW / 2 }, portalFrameMat, {
+          isPickable: false,
+          checkCollisions: false,
           inkEdges: 0.78,
-        })
-      );
-      addPortal(
-        makeBox(`${id}_frame_n`, { x: 0.06, y: frameH, z: jambW }, { x: cfg.x - 0.01, y: frameH / 2, z: cfg.z + cfg.width / 2 + jambW / 2 }, portalFrameMat, {
+        });
+        makeBox(`${id}_frame_n`, { x: 0.04, y: frameH, z: jambW }, { x: 12.77, y: frameH / 2, z: cfg.z + cfg.width / 2 + jambW / 2 }, portalFrameMat, {
+          isPickable: false,
+          checkCollisions: false,
           inkEdges: 0.78,
-        })
-      );
-      addPortal(
-        makeBox(`${id}_frame_t`, { x: 0.06, y: headerH, z: cfg.width }, { x: cfg.x - 0.01, y: cfg.height + headerH / 2, z: cfg.z }, portalFrameMat, {
+        });
+        makeBox(`${id}_frame_t`, { x: 0.04, y: headerH, z: cfg.width }, { x: 12.77, y: cfg.height + headerH / 2, z: cfg.z }, portalFrameMat, {
+          isPickable: false,
+          checkCollisions: false,
           inkEdges: 0.78,
-        })
-      );
-      addPortal(
-        makeBox(id, { x: 0.04, y: cfg.height, z: cfg.width }, { x: cfg.x + 0.005, y: cfg.y, z: cfg.z }, portalVoidMat)
-      );
-      interactables.push({ id, label });
+        });
+      } else {
+        addPortal(
+          makeBox(`${id}_frame_s`, { x: 0.06, y: frameH, z: jambW }, { x: cfg.x - 0.01, y: frameH / 2, z: cfg.z - cfg.width / 2 - jambW / 2 }, portalFrameMat, {
+            inkEdges: 0.78,
+          })
+        );
+        addPortal(
+          makeBox(`${id}_frame_n`, { x: 0.06, y: frameH, z: jambW }, { x: cfg.x - 0.01, y: frameH / 2, z: cfg.z + cfg.width / 2 + jambW / 2 }, portalFrameMat, {
+            inkEdges: 0.78,
+          })
+        );
+        addPortal(
+          makeBox(`${id}_frame_t`, { x: 0.06, y: headerH, z: cfg.width }, { x: cfg.x - 0.01, y: cfg.height + headerH / 2, z: cfg.z }, portalFrameMat, {
+            inkEdges: 0.78,
+          })
+        );
+        addPortal(
+          makeBox(id, { x: 0.04, y: cfg.height, z: cfg.width }, { x: cfg.x + 0.005, y: cfg.y, z: cfg.z }, portalVoidMat)
+        );
+        interactables.push({ id, label });
+      }
     }
 
     // --- Hotspot 5: dr_mirror (Tủ gương ố bạc nứt chéo, width=1.06, openOffsetZ=1.12) ---
@@ -1185,29 +1303,86 @@ export function createDressingRoom(scene, options = {}) {
       handleOffset: 0.32,
     });
 
+    let blueprintSolvedCached = Boolean(options.blueprintSolved);
+    let canOpenHiddenDoorCached = Boolean(options.canOpenHiddenDoor);
+    let mirrorTargetOpen = false;
+    let mirrorProgress = 0;
+    const mirrorDuration = reducedMotion ? 0.15 : 0.65;
+
+    const applyMirrorPosition = (progress) => {
+      const eased = progress * progress * (3 - 2 * progress);
+      mirrorPanelRoot.position.z = DRESSING_CONFIG.mirror.openOffsetZ * eased;
+    };
+
+    const updateMirrorVisuals = () => {
+      const opened = seamlessRoom13 ? mirrorTargetOpen : mirrorProgress > 0.5;
+      if (mirrorSeamGlow) {
+        mirrorSeamGlow.setEnabled(Boolean(blueprintSolvedCached && !opened));
+      }
+      const mirrorPrompt = opened
+        ? seamlessRoom13
+          ? 'Đóng gương nứt'
+          : 'Lối vào Phòng 13 (00:13)'
+        : canOpenHiddenDoorCached
+          ? 'Mở gương nứt — Lối vào Phòng 13'
+          : 'Kiểm tra chiếc gương nứt';
+      for (const mesh of mirrorMeshes) {
+        if (mesh.metadata) mesh.metadata.promptText = mirrorPrompt;
+      }
+    };
+
+    if (seamlessRoom13) {
+      mirrorAnimObserver = scene.onBeforeRenderObservable.add(() => {
+        const target = mirrorTargetOpen ? 1 : 0;
+        if (mirrorProgress === target) return;
+        const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05);
+        const step = dt / mirrorDuration;
+        mirrorProgress =
+          target > mirrorProgress ? Math.min(1, mirrorProgress + step) : Math.max(0, mirrorProgress - step);
+        applyMirrorPosition(mirrorProgress);
+      });
+    }
+
+    mirrorDoor = {
+      isOpen: () => mirrorTargetOpen,
+      getProgress: () => mirrorProgress,
+      setOpen(open, { immediate = false } = {}) {
+        mirrorTargetOpen = Boolean(open);
+        if (mirrorDoorCollider) {
+          if (mirrorTargetOpen) {
+            mirrorDoorCollider.checkCollisions = false;
+            mirrorDoorCollider.setEnabled(false);
+          } else {
+            mirrorDoorCollider.setEnabled(true);
+            mirrorDoorCollider.checkCollisions = true;
+          }
+        }
+        if (immediate) {
+          mirrorProgress = mirrorTargetOpen ? 1 : 0;
+          applyMirrorPosition(mirrorProgress);
+        }
+        updateMirrorVisuals();
+      },
+    };
+
     syncState = ({
       foundOldPlan = false,
       blueprintSolved = false,
       canOpenHiddenDoor = false,
       hiddenDoorOpened = false,
     } = {}) => {
-      const opened = Boolean(hiddenDoorOpened);
-      mirrorPanelRoot.position.z = opened ? DRESSING_CONFIG.mirror.openOffsetZ : 0;
-      for (const mesh of room13PortalMeshes) {
-        mesh.setEnabled(opened);
+      blueprintSolvedCached = Boolean(blueprintSolved);
+      canOpenHiddenDoorCached = Boolean(canOpenHiddenDoor);
+      if (!seamlessRoom13) {
+        const opened = Boolean(hiddenDoorOpened);
+        mirrorTargetOpen = opened;
+        mirrorProgress = opened ? 1 : 0;
+        mirrorPanelRoot.position.z = opened ? DRESSING_CONFIG.mirror.openOffsetZ : 0;
+        for (const mesh of room13PortalMeshes) {
+          mesh.setEnabled(opened);
+        }
       }
-      if (mirrorSeamGlow) {
-        mirrorSeamGlow.setEnabled(Boolean(blueprintSolved && !opened));
-      }
-
-      const mirrorPrompt = opened
-        ? 'Lối vào Phòng 13 (00:13)'
-        : canOpenHiddenDoor
-          ? 'Mở gương nứt — Lối vào Phòng 13'
-          : 'Kiểm tra chiếc gương nứt';
-      for (const mesh of mirrorMeshes) {
-        if (mesh.metadata) mesh.metadata.promptText = mirrorPrompt;
-      }
+      updateMirrorVisuals();
 
       const wallPrompt = blueprintSolved
         ? 'Bức tường cuối hành lang (Đã đối chiếu 3,2 m)'
@@ -1233,6 +1408,9 @@ export function createDressingRoom(scene, options = {}) {
       westLight,
       eastLight,
     },
+    mirrorDoor,
+    setRoom13WallPlug: (plugged) => wallPlug?.setPlugged(plugged),
+    isRoom13WallPlugged: () => Boolean(wallPlug?.isPlugged()),
     syncState,
     dispose,
   };

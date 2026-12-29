@@ -53,11 +53,16 @@ export const DOORS = [
   { doorId: 'door_dressing_to_bs', fromRoom: 'dressing', toRoom: 'backstage', targetSpawnId: 'bs_from_dressing', facingYaw: 270, lockedCondition: 'none' },
   { doorId: 'door_office_to_dressing', fromRoom: 'office', toRoom: 'dressing', targetSpawnId: 'dressing_from_office', facingYaw: 0, lockedCondition: 'unlocked_backstage' },
   { doorId: 'door_dressing_to_office', fromRoom: 'dressing', toRoom: 'office', targetSpawnId: 'office_from_dressing', facingYaw: 180, lockedCondition: 'none' },
-  { doorId: 'door_dressing_to_room13', fromRoom: 'dressing', toRoom: 'room13', targetSpawnId: 'room13_from_dressing', facingYaw: 90, lockedCondition: 'can_open_hidden_door' },
-  { doorId: 'door_room13_to_dressing', fromRoom: 'room13', toRoom: 'dressing', targetSpawnId: 'dressing_from_room13', facingYaw: 270, lockedCondition: 'none' },
+  { doorId: 'door_dressing_to_room13', fromRoom: 'dressing', toRoom: 'room13', targetSpawnId: 'room13_from_dressing', facingYaw: 90, lockedCondition: 'can_open_hidden_door', seamless: true },
+  { doorId: 'door_room13_to_dressing', fromRoom: 'room13', toRoom: 'dressing', targetSpawnId: 'dressing_from_room13', facingYaw: 270, lockedCondition: 'none', seamless: true },
 ];
 
 export const DOORS_BY_ID = Object.fromEntries(DOORS.map((door) => [door.doorId, door]));
+
+export function isSeamlessDoor(doorOrId) {
+  const door = typeof doorOrId === 'string' ? DOORS_BY_ID[doorOrId] : doorOrId;
+  return Boolean(door?.seamless);
+}
 
 export function getDoorsFromRoom(roomId) {
   return DOORS.filter((door) => door.fromRoom === roomId);

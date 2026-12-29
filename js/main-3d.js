@@ -45,6 +45,13 @@ import { createBoothInteractions } from './3d/booth-interactions.js';
 import { createDressingInteractions } from './3d/dressing-interactions.js';
 import { createRoom13Interactions } from './3d/room13-interactions.js';
 import { createModals3D, handleFocusTrapKeyDown, restoreFocusSafe } from './3d/modals-3d.js';
+import {
+  DRESSING_ROOM13_OFFSET,
+  DRESSING_ROOM13_PORTAL,
+  createDressingRoom13LightingUpdater,
+  createSeamlessWorldManager,
+  roomLocalToWorld,
+} from './3d/seamless-world.js';
 
 const AUDITORIUM_OFFSET = { x: 0, y: 0, z: 7.2 };
 const DOOR_THRESHOLD_Z = 7.1;
@@ -972,6 +979,159 @@ export function initFoyerApp(canvas) {
     }
   };
 
+  const handleSeamlessRoomChange = (nextRoomId, { prevRoomId, primaryRoom, neighborRoom }) => {
+    if (nextRoomId === 'room13') {
+      activeRoomId = 'room13';
+      activeRoom = neighborRoom;
+      room13Room = neighborRoom;
+      state.scene = 'room13';
+      interaction.clearTarget();
+      room13Interactions?.startEchoSequence?.();
+      syncHudState();
+      if (inGame) {
+        save3dState(state);
+        syncSaveSummary();
+      }
+      return;
+    }
+    if (prevRoomId === 'room13') {
+      room13Interactions?.stopEchoSequence?.({ keepMuted: false });
+      neighborRoom?.setBeat?.(1);
+    }
+    activeRoomId = 'dressing';
+    activeRoom = primaryRoom;
+    state.scene = 'dressing';
+    audio.setRoomAmbience?.('foyer');
+    interaction.clearTarget();
+    syncDressingState();
+    syncHudState();
+    if (inGame) {
+      save3dState(state);
+      syncSaveSummary();
+    }
+  };
+
+  const seamlessWorld = createSeamlessWorldManager(scene, {
+    onActiveRoomChange: handleSeamlessRoomChange,
+  });
+
+  const handleDressingMirrorToggle = ({ forceOpen = false, silentAudio = false } = {}) => {
+    const door = dressingRoom?.mirrorDoor;
+    if (!door || !seamlessWorld.isActive()) return false;
+    const mirrorWorldPos = roomLocalToWorld({ x: 0, y: 0, z: 0 }, { x: 12.77, y: 1.11, z: 0 });
+    if (!door.isOpen()) {
+      seamlessWorld.openNeighbor({ immediate: false });
+      if (!silentAudio) {
+        audio.playDoorCreak?.(mirrorWorldPos, {
+          label: 'Gương nứt',
+          source: '[gương nứt]',
+          text: 'Khung gương trượt sang một bên, mở thông lối vào Phòng 13.',
+        });
+      }
+      syncDressingState();
+      interaction.clearTarget();
+      return true;
+    }
+    if (forceOpen) return true;
+    const res = seamlessWorld.closeNeighbor({
+      immediate: false,
+      playerPos: player.getOrientation().position,
+    });
+    if (!res.ok) {
+      if (res.reason === 'blocked') {
+        showToast('Hãy bước lùi ra khỏi ngưỡng gương trước khi đóng.');
+      }
+      return false;
+    }
+    if (!silentAudio) {
+      audio.playDoorCreak?.(mirrorWorldPos, {
+        label: 'Gương nứt',
+        source: '[gương nứt]',
+        text: 'Khung gương trượt khép lại.',
+      });
+    }
+    syncDressingState();
+    interaction.clearTarget();
+    return true;
+  };
+
+  const mountDressingRoom13Cluster = (initialRoomId, spawnId = null) => {
+    unloadCurrentRoom();
+    const reducedMotion = Boolean(
+      settings.reducedFlash || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    );
+    dressingRoom = createDressingRoom(scene, {
+      externalLighting: true,
+      seamlessRoom13: true,
+      reducedMotion,
+      foundOldPlan: Boolean(state.flags.found_old_plan),
+      blueprintSolved: Boolean(state.flags.solved_blueprint_puzzle),
+      canOpenHiddenDoor: isDoorUnlocked('door_dressing_to_room13', state),
+      hiddenDoorOpened: Boolean(state.flags.opened_hidden_door || state.flags.entered_echo),
+    });
+
+    const isStartRoom13 = initialRoomId === 'room13';
+    const rawSpawn = isStartRoom13
+      ? getSpawnPoint('room13', spawnId || 'room13_from_dressing')
+      : getSpawnPoint('dressing', spawnId || 'dressing_from_backstage');
+    const spawn =
+      isStartRoom13 && rawSpawn
+        ? { ...rawSpawn, position: roomLocalToWorld(DRESSING_ROOM13_OFFSET, rawSpawn.position) }
+        : rawSpawn;
+
+    seamlessWorld.mountCluster({
+      primaryId: 'dressing',
+      neighborId: 'room13',
+      primaryRoom: dressingRoom,
+      initialRoomId: isStartRoom13 ? 'room13' : 'dressing',
+      portal: DRESSING_ROOM13_PORTAL,
+      offset: DRESSING_ROOM13_OFFSET,
+      openNeighborInitially: isStartRoom13,
+      initialPlayerPos: spawn ? { x: spawn.position.x, y: spawn.position.y + 1.65, z: spawn.position.z } : null,
+      getPortalDoor: (room) => room?.mirrorDoor,
+      setWallPlug: (room, plugged) => room?.setRoom13WallPlug?.(plugged),
+      createNeighbor: () => {
+        const nextRoom13 = createRoom13(scene, {
+          externalLighting: true,
+          seamlessDressing: true,
+          beat: 1,
+          tapeFound: Boolean(state.flags.found_phuc_tape),
+          tapeSolved: Boolean(state.flags.solved_tape),
+          reducedFlash: Boolean(settings.reducedFlash),
+        });
+        room13Room = nextRoom13;
+        return nextRoom13;
+      },
+      onNeighborUnmounted: () => {
+        room13Room = null;
+      },
+      updateLighting: createDressingRoom13LightingUpdater(scene),
+    });
+
+    player.camera.applyGravity = true;
+    player.spawnAt(spawn);
+    activeRoomId = isStartRoom13 ? 'room13' : 'dressing';
+    activeRoom = isStartRoom13 ? room13Room : dressingRoom;
+    state.scene = activeRoomId;
+    interaction.clearTarget();
+    if (isStartRoom13) {
+      room13Interactions?.startEchoSequence?.();
+    } else {
+      audio.setRoomAmbience?.('foyer');
+    }
+    syncDressingState();
+    seamlessWorld.update(0, {
+      playerPos: player.getOrientation().position,
+      inGame,
+      isTransitioning: false,
+    });
+    syncHudState();
+    if (inGame) {
+      save3dState(state);
+      syncSaveSummary();
+    }
+  };
+
   const unloadCurrentRoom = () => {
     interaction.clearTarget();
     hideKhoaBubble();
@@ -982,6 +1142,11 @@ export function initFoyerApp(canvas) {
     dressingInteractions?.dispose?.();
     room13Interactions?.dispose?.();
     foyerEvents = null;
+    if (seamlessWorld.isActive()) {
+      seamlessWorld.unload();
+      room13Room = null;
+      dressingRoom = null;
+    }
     if (room13Room) {
       room13Room.dispose();
       room13Room = null;
@@ -1028,53 +1193,8 @@ export function initFoyerApp(canvas) {
   };
 
   const loadRoom = (roomId, spawnId = null) => {
-    if (roomId === 'room13') {
-      unloadCurrentRoom();
-      room13Room = createRoom13(scene, {
-        beat: 1,
-        tapeFound: Boolean(state.flags.found_phuc_tape),
-        tapeSolved: Boolean(state.flags.solved_tape),
-        reducedFlash: Boolean(settings.reducedFlash),
-      });
-      syncRoomCollisionBounds(room13Room);
-      const spawn = getSpawnPoint('room13', spawnId || 'room13_from_dressing');
-      player.camera.applyGravity = true;
-      player.spawnAt(spawn);
-      activeRoomId = 'room13';
-      activeRoom = room13Room;
-      state.scene = 'room13';
-      interaction.clearTarget();
-      room13Interactions?.startEchoSequence?.();
-      syncHudState();
-      if (inGame) {
-        save3dState(state);
-        syncSaveSummary();
-      }
-      return;
-    }
-
-    if (roomId === 'dressing') {
-      unloadCurrentRoom();
-      dressingRoom = createDressingRoom(scene, {
-        foundOldPlan: Boolean(state.flags.found_old_plan),
-        blueprintSolved: Boolean(state.flags.solved_blueprint_puzzle),
-        canOpenHiddenDoor: isDoorUnlocked('door_dressing_to_room13', state),
-        hiddenDoorOpened: Boolean(state.flags.opened_hidden_door || state.flags.entered_echo),
-      });
-      syncRoomCollisionBounds(dressingRoom);
-      const spawn = getSpawnPoint('dressing', spawnId || 'dressing_from_backstage');
-      player.camera.applyGravity = true;
-      player.spawnAt(spawn);
-      activeRoomId = 'dressing';
-      activeRoom = dressingRoom;
-      state.scene = 'dressing';
-      audio.setRoomAmbience?.('foyer');
-      interaction.clearTarget();
-      syncHudState();
-      if (inGame) {
-        save3dState(state);
-        syncSaveSummary();
-      }
+    if (roomId === 'room13' || roomId === 'dressing') {
+      mountDressingRoom13Cluster(roomId, spawnId);
       return;
     }
 
@@ -1429,7 +1549,14 @@ export function initFoyerApp(canvas) {
     openModal,
     closeModal,
     openBlueprintModal,
-    navigateToRoom: (roomId, spawnId) => transitionToRoom(roomId, spawnId),
+    toggleRoom13Mirror: handleDressingMirrorToggle,
+    navigateToRoom: (roomId, spawnId) => {
+      if (roomId === 'room13' && seamlessWorld.isActive()) {
+        handleDressingMirrorToggle({ forceOpen: true });
+        return true;
+      }
+      return transitionToRoom(roomId, spawnId);
+    },
   });
 
   room13Interactions = createRoom13Interactions({
@@ -1443,7 +1570,31 @@ export function initFoyerApp(canvas) {
     closeModal,
     closePuzzleModal,
     openCassetteModal,
-    navigateToRoom: (roomId, spawnId) => transitionToRoom(roomId, spawnId),
+    navigateToRoom: (roomId, spawnId) => {
+      if (roomId === 'dressing' && seamlessWorld.isActive() && dressingRoom) {
+        const shouldCloseMirror = Boolean((state.echoBeat || 1) >= 3 || state.echoTimerSec <= 0);
+        const sp = getSpawnPoint('dressing', spawnId || 'dressing_from_room13');
+        if (sp) player.spawnAt(sp);
+        room13Room?.setBeat?.(1);
+        seamlessWorld.setActiveRoomId('dressing');
+        activeRoomId = 'dressing';
+        activeRoom = dressingRoom;
+        state.scene = 'dressing';
+        audio.setRoomAmbience?.('foyer');
+        interaction.clearTarget();
+        if (shouldCloseMirror) {
+          seamlessWorld.closeNeighbor({ immediate: false });
+        }
+        syncDressingState();
+        syncHudState();
+        if (inGame) {
+          save3dState(state);
+          syncSaveSummary();
+        }
+        return true;
+      }
+      return transitionToRoom(roomId, spawnId);
+    },
     updateEchoHud,
     isEchoPaused: () => isAnyModalOpen() || Boolean(pauseOverlay && !pauseOverlay.classList.contains('hidden')),
     isRoomTransitioning: () => isRoomTransitioning,
@@ -2103,6 +2254,13 @@ export function initFoyerApp(canvas) {
     if (foyerRoom && auditoriumRoom) {
       updateSharedAtmosphere(dt);
     }
+    if (seamlessWorld.isActive()) {
+      seamlessWorld.update(dt, {
+        playerPos: orientation.position,
+        inGame,
+        isTransitioning: isRoomTransitioning,
+      });
+    }
     updateAudioHud(audio.getTelemetry());
   });
 
@@ -2186,7 +2344,7 @@ export function initFoyerApp(canvas) {
         hiddenDoorOpened: Boolean(state.flags.opened_hidden_door),
         hiddenDoorMissing: getHiddenDoorMissingSteps(state),
         room13DoorUnlocked: isDoorUnlocked('door_dressing_to_room13', state),
-        room13MirrorSlidOpen: activeRoomId === 'dressing' && Boolean(state.flags.opened_hidden_door || state.flags.entered_echo),
+        room13MirrorSlidOpen: activeRoomId === 'dressing' && Boolean(dressingRoom?.mirrorDoor?.isOpen?.()),
         echoActive: Boolean(state.echoActive),
         echoTimerSec: state.echoTimerSec,
         echoBeat: state.echoBeat,

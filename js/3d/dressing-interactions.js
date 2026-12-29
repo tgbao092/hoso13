@@ -21,6 +21,7 @@ export function createDressingInteractions({
   closeModal,
   openBlueprintModal,
   navigateToRoom,
+  toggleRoom13Mirror = null,
 }) {
   const openEvidenceCard = (evidenceId, opts = {}) => {
     const card = createEvidenceCardNode(evidenceId, {
@@ -107,7 +108,11 @@ export function createDressingInteractions({
     if (!state.flags.opened_hidden_door) {
       state.flags.opened_hidden_door = true;
       state.flags.inspected_mirror_after_plan = true;
-      audio?.playEcho0013?.();
+      audio?.playEcho0013?.({
+        label: 'Lối vào Phòng 13',
+        source: '[gương nứt • 00:13]',
+        text: '“Vết nứt không chạy trên mặt kính. Nó nằm sau kính.” — Tủ gương trượt sang một bên, để lộ Phòng 13.',
+      });
       if (!getSettings?.()?.reducedFlash) {
         const ov = document.getElementById('flash-overlay');
         if (ov) {
@@ -115,6 +120,12 @@ export function createDressingInteractions({
           void ov.offsetWidth;
           ov.classList.add('flash-run');
         }
+      }
+      if (toggleRoom13Mirror) {
+        toggleRoom13Mirror({ forceOpen: true, silentAudio: true });
+        onStateChange?.();
+        showToast?.('Tủ gương trượt sang một bên — lối vào Phòng 13 (00:13) đã mở thông phía trước.');
+        return;
       }
       onStateChange?.();
       openInfoModal(
@@ -136,6 +147,10 @@ export function createDressingInteractions({
       return;
     }
 
+    if (toggleRoom13Mirror) {
+      toggleRoom13Mirror();
+      return;
+    }
     audio?.playUiClick?.();
     navigateToRoom?.('room13', 'room13_from_dressing');
   };
