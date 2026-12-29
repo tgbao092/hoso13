@@ -267,6 +267,7 @@ function drawKeyLog(ctx, w, h) {
 
 export function createBackstageRoom(scene, options = {}) {
   const root = new TransformNode('room_backstage', scene);
+  const childNodes = [];
   const meshes = [];
   const textures = [];
   const materials = [];
@@ -293,6 +294,7 @@ export function createBackstageRoom(scene, options = {}) {
     for (const tex of textures) tex.dispose();
     for (const mat of materials) mat.dispose();
     for (const light of lights) light.dispose();
+    for (const node of childNodes) node.dispose();
     root.dispose();
   };
 
@@ -795,12 +797,11 @@ export function createBackstageRoom(scene, options = {}) {
       wrap: true,
       inkEdges: 0.65,
     });
-    const flatPanel = makeBox('bs_backdrop_flat', { x: 0.08, y: 2.15, z: 1.15 }, { x: 3.55, y: 1.075, z: 0.85 }, backdropRollMat, {
+    makeBox('bs_backdrop_flat', { x: 0.08, y: 2.15, z: 1.15 }, { x: 3.715, y: 1.075, z: 0.85 }, backdropRollMat, {
       checkCollisions: true,
       wrap: true,
       inkEdges: 0.7,
     });
-    flatPanel.rotation.z = 0.08;
 
     // --- Hotspot 1: bs_propbox (Tủ đạo cụ + decal bụi alpha vệt vuông sạch + hộp đạo cụ + loa nhỏ + dây loa) ---
     {
@@ -874,15 +875,16 @@ export function createBackstageRoom(scene, options = {}) {
       );
 
       const wirePath = [
-        new Vector3(-2.35, 0.025, 0.06),
-        new Vector3(-3.35, 0.025, 0.55),
-        new Vector3(-3.72, 0.025, 1.45),
-        new Vector3(-3.72, 0.025, 3.65),
-        new Vector3(-3.72, 0.025, 5.25),
-        new Vector3(-3.1, 0.025, 5.6),
-        new Vector3(-3.04, 0.55, 5.56),
-        new Vector3(-2.98, topY + 0.06, 5.54),
-        new Vector3(-2.82, topY + 0.36, 5.53),
+        new Vector3(-2.35, 0.018, 0.08),
+        new Vector3(-2.55, 0.018, 0.95),
+        new Vector3(-2.75, 0.018, 2.4),
+        new Vector3(-2.95, 0.018, 3.55),
+        new Vector3(-2.98, 0.018, 4.45),
+        new Vector3(-3.04, 0.018, 5.1),
+        new Vector3(-3.04, 0.018, 5.42),
+        new Vector3(-3.04, 0.55, 5.5),
+        new Vector3(-3.02, topY + 0.03, 5.52),
+        new Vector3(-2.85, topY + 0.36, 5.52),
         new Vector3(bx - 0.09, topY + 0.37, bz),
       ];
       const wireTube = CreateTube(`${id}_wire`, { path: wirePath, radius: 0.015, tessellation: 8 }, scene);
@@ -908,11 +910,17 @@ export function createBackstageRoom(scene, options = {}) {
         label,
         promptText
       );
-      const door = makeBox(`${id}_door`, { x: 0.34, y: 0.8, z: 0.04 }, { x: kc.x - 0.44, y: kc.y, z: kc.z - 0.18 }, keyDoorMat, {
+      const keyDoorHinge = new TransformNode(`${id}_door_hinge`, scene);
+      keyDoorHinge.parent = root;
+      keyDoorHinge.position.set(kc.x - kc.width / 2, kc.y, kc.z - kc.depth / 2);
+      keyDoorHinge.rotation.y = 1.95;
+      childNodes.push(keyDoorHinge);
+
+      const door = makeBox(`${id}_door`, { x: 0.36, y: 0.8, z: 0.04 }, { x: 0.18, y: 0, z: -0.02 }, keyDoorMat, {
+        parent: keyDoorHinge,
         wrap: true,
         inkEdges: 0.65,
       });
-      door.rotation.y = 0.9;
       tagInteractable(door, id, label, promptText);
 
       for (const rowY of [kc.y + 0.2, kc.y - 0.05]) {

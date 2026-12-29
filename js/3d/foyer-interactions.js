@@ -2,6 +2,7 @@
 import { CHARACTERS, DIALOGUES, EVIDENCE, EVIDENCE_BY_ID, INTRO_TEXT, SCENES } from '../data.js';
 import { NOTE_CERTAINTY_LABELS, addEvidence, addNote, addTestimony, canConfrontKhoa, getSceneLockHint, upsertNote } from '../state.js';
 import { isDoorUnlocked } from './doors.js';
+import { setActiveKhoaTalking } from './entities/khoa.js';
 
 const KHOA_REMINDER = '“Khán phòng đã mở. Trước khi bạn vào trong, chiếc đồng hồ ở sảnh vừa kêu một tiếng.”';
 const KHOA_SUMMARY = 'Khoa thừa nhận đã gửi hồ sơ vì sợ đợt cải tạo tuần tới phá tường, báo có tiếng gõ và tiếng nói sau rèm.';
@@ -65,6 +66,47 @@ export function createFoyerInteractions({
   navigateToRoom = null,
   scheduleTimeout = (fn, ms) => window.setTimeout(fn, ms),
 }) {
+  let khoaModalActive = false;
+  let khoaModalSwitching = false;
+  let khoaModalObserver = null;
+
+  const stopKhoaDialogue = () => {
+    khoaModalObserver?.disconnect();
+    khoaModalObserver = null;
+    if (khoaModalActive) {
+      khoaModalActive = false;
+      setActiveKhoaTalking(false);
+    }
+  };
+
+  const openKhoaModal = (title, body) => {
+    khoaModalSwitching = true;
+    khoaModalActive = true;
+    setActiveKhoaTalking(true);
+    openModal(title, body);
+    khoaModalSwitching = false;
+
+    if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+      khoaModalObserver?.disconnect();
+      const backdrop = document.getElementById('modal-backdrop');
+      const modalBody = document.getElementById('modal-body');
+      if (backdrop || modalBody) {
+        khoaModalObserver = new MutationObserver(() => {
+          if (khoaModalSwitching || !khoaModalActive) return;
+          const hidden = !backdrop || backdrop.classList.contains('hidden');
+          const replaced = Boolean(modalBody && body && !modalBody.contains(body));
+          if (hidden || replaced) stopKhoaDialogue();
+        });
+        if (backdrop) {
+          khoaModalObserver.observe(backdrop, { attributes: true, attributeFilter: ['class'] });
+        }
+        if (modalBody) {
+          khoaModalObserver.observe(modalBody, { childList: true });
+        }
+      }
+    }
+  };
+
   const openEvidenceCard = (evidenceId, extraCaption = null) => {
     const card = createEvidenceCardNode(evidenceId, {
       extraCaption,
@@ -75,7 +117,7 @@ export function createFoyerInteractions({
     openModal(card.ev.name, card.body);
   };
 
-  const openInfoCard = (title, meta, paragraphs, buttonLabel = 'Đóng') => {
+  const openInfoCard = (title, meta, paragraphs, buttonLabel = 'Đóng', { onModalOpen = openModal, onCloseExtra = null } = {}) => {
     const body = el('div', 'foyer-evidence-card');
     if (meta) body.appendChild(el('p', 'foyer-meta', meta));
     for (const text of paragraphs) {
@@ -86,14 +128,15 @@ export function createFoyerInteractions({
     closeBtn.type = 'button';
     closeBtn.addEventListener('click', () => {
       audio?.playUiClick?.();
+      onCloseExtra?.();
       closeModal();
     });
     actions.appendChild(closeBtn);
     body.appendChild(actions);
-    openModal(title, body);
+    onModalOpen(title, body);
   };
 
-  const playDialogueSteps = (title, lines, onDone) => {
+  const playDialogueSteps = (title, lines, onDone, { onModalOpen = openKhoaModal } = {}) => {
     let index = 0;
 
     const renderStep = () => {
@@ -123,7 +166,7 @@ export function createFoyerInteractions({
       actions.appendChild(nextBtn);
       body.appendChild(actions);
 
-      openModal(title, body);
+      onModalOpen(title, body);
     };
 
     renderStep();
@@ -138,6 +181,7 @@ export function createFoyerInteractions({
         addNote(state, 'note_khoa_intro', KHOA_SUMMARY, 'Lời khai đầu', 'testimony');
         onStateChange?.();
         audio?.playClockChime?.();
+        stopKhoaDialogue();
         closeModal();
         showKhoaBubble?.(KHOA_REMINDER, 5600);
       });
@@ -161,6 +205,7 @@ export function createFoyerInteractions({
           upsertNote(state, 'note_khoa_confess', KHOA_CONFRONT_NOTE, 'Lời khai', 'testimony');
           onStateChange?.();
           showToast?.('Khoa giao chìa khóa Kho hậu trường.');
+          stopKhoaDialogue();
           closeModal();
         });
       });
@@ -168,16 +213,20 @@ export function createFoyerInteractions({
       closeBtn.type = 'button';
       closeBtn.addEventListener('click', () => {
         audio?.playUiClick?.();
+        stopKhoaDialogue();
         closeModal();
       });
       actions.append(confrontBtn, closeBtn);
       body.appendChild(actions);
-      openModal('Khoa — Sảnh', body);
+      openKhoaModal('Khoa — Sảnh', body);
       return;
     }
 
     if (state.flags.confronted_khoa) {
-      openInfoCard('Khoa — Sảnh', CHARACTERS.khoa.name, [KHOA_POST_CONFRONT]);
+      openInfoCard('Khoa — Sảnh', CHARACTERS.khoa.name, [KHOA_POST_CONFRONT], 'Đóng', {
+        onModalOpen: openKhoaModal,
+        onCloseExtra: stopKhoaDialogue,
+      });
       return;
     }
 

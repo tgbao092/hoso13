@@ -43,7 +43,7 @@ export const DRESSING_CONFIG = {
   cubicleDoor: { width: 0.78, height: 2.06, frameWidth: 0.9, frameHeight: 2.14 },
   vanity: { x: 11.15, y: 0.0, z: -1.36, width: 1.75, height: 0.78, depth: 0.58 },
   costumeRack: { x: 1.15, y: 0.0, z: 1.42, width: 1.1, height: 1.78, depth: 0.42 },
-  blueprintWall: { x: 11.45, y: 1.66, z: 1.65, width: 1.28, height: 1.12 },
+  blueprintWall: { x: 11.45, y: 1.66, z: 1.678, width: 1.28, height: 1.12 },
   mirror: { x: 12.71, y: 1.11, z: 0.0, width: 1.06, height: 2.22, openOffsetZ: 1.12 },
   lights: {
     westLight: { x: 3.6, y: 2.86, z: 0.0 },
@@ -1069,16 +1069,16 @@ export function createDressingRoom(scene, options = {}) {
         faceUV: pedUV,
         inkEdges: 0.65,
       });
-      makeBox('dr_vanity_mirror_frame', { x: 1.46, y: 0.92, z: 0.05 }, { x: van.x, y: topY + 0.5, z: zMin + 0.04 }, woodDarkMat, {
+      makeBox('dr_vanity_mirror_frame', { x: 1.46, y: 0.92, z: 0.05 }, { x: van.x, y: topY + 0.74, z: zMin + 0.026 }, woodDarkMat, {
         wrap: true,
         inkEdges: 0.65,
       });
-      makeBox('dr_vanity_mirror_glass', { x: 1.32, y: 0.78, z: 0.025 }, { x: van.x, y: topY + 0.5, z: zMin + 0.065 }, vanityGlassMat, {
+      makeBox('dr_vanity_mirror_glass', { x: 1.32, y: 0.78, z: 0.025 }, { x: van.x, y: topY + 0.74, z: zMin + 0.052 }, vanityGlassMat, {
         wrap: true,
         faceUV: boxFaceUV(0),
       });
       for (let i = 0; i < 4; i++) {
-        makeBox(`dr_vanity_bulb_${i}`, { x: 0.055, y: 0.055, z: 0.04 }, { x: van.x - 0.54 + i * 0.36, y: topY + 0.94, z: zMin + 0.08 }, lampShadeOffMat);
+        makeBox(`dr_vanity_bulb_${i}`, { x: 0.055, y: 0.055, z: 0.04 }, { x: van.x - 0.54 + i * 0.36, y: topY + 1.225, z: zMin + 0.06 }, lampShadeOffMat);
       }
       const stoolSeat = CreateCylinder('dr_vanity_stool_seat', { diameter: 0.34, height: 0.05, tessellation: 12 }, scene);
       stoolSeat.position.set(van.x - 0.05, 0.44, van.z + 0.16);
