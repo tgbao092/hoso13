@@ -177,6 +177,12 @@ export function initFoyerApp(canvas) {
   const interactText = document.getElementById('hud-interact-text');
   const flashlightBadge = document.getElementById('hud-flashlight-status');
   const flashlightText = document.getElementById('hud-flashlight-text');
+  const unlockedHintEl = document.getElementById('hud-unlocked-hint');
+  const unlockedHintTextEl = document.getElementById('hud-unlocked-hint-text');
+  const touchControlsEl = document.getElementById('touch-controls');
+  const touchDpadBtns = touchControlsEl ? [...touchControlsEl.querySelectorAll('[data-move-dir]')] : [];
+  const touchInteractBtn = document.getElementById('touch-btn-interact');
+  const touchFlashlightBtn = document.getElementById('touch-btn-flashlight');
   const audioIndicator = document.getElementById('hud-audio-indicator');
   const audioArrow = document.getElementById('hud-audio-arrow');
   const audioOmni = document.getElementById('hud-audio-omni');
@@ -259,6 +265,35 @@ export function initFoyerApp(canvas) {
   let subtitleTimer = null;
   const scheduledTimers = new Set();
   const transitionTimers = new Set();
+  const managedCleanups = [];
+  const addManagedListener = (target, type, fn, opts) => {
+    if (!target?.addEventListener) return;
+    target.addEventListener(type, fn, opts);
+    managedCleanups.push(() => target.removeEventListener(type, fn, opts));
+  };
+
+  const coarseMediaQuery =
+    typeof window !== 'undefined' && window.matchMedia
+      ? window.matchMedia('(pointer: coarse)')
+      : null;
+  let seenTouchInput = false;
+  const isTouchMode = () => {
+    if (seenTouchInput) return true;
+    if (coarseMediaQuery?.matches) return true;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(hover: none) and (any-pointer: coarse)').matches) {
+      return true;
+    }
+    const hasTouchPoints =
+      typeof navigator !== 'undefined' && ((navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window);
+    return Boolean(hasTouchPoints && window.matchMedia?.('(max-width: 900px)').matches);
+  };
+  const markTouchMode = () => {
+    if (!seenTouchInput) {
+      seenTouchInput = true;
+      syncControlHints();
+    }
+  };
+  const dpadActivePointers = new Map();
 
   const cancelRoomTransition = () => {
     for (const id of transitionTimers) {
@@ -477,6 +512,7 @@ export function initFoyerApp(canvas) {
 
   const updatePrompt = (target) => {
     crosshair?.classList.toggle('active', Boolean(target));
+    touchInteractBtn?.classList.toggle('is-ready', Boolean(target));
     if (!interactPrompt || !interactText) return;
     if (!target) {
       interactText.textContent = '';
@@ -492,6 +528,8 @@ export function initFoyerApp(canvas) {
     if (flashlightText) {
       flashlightText.textContent = enabled ? 'Đèn pin: Bật [F]' : 'Đèn pin: Tắt [F]';
     }
+    touchFlashlightBtn?.classList.toggle('is-off', !enabled);
+    touchFlashlightBtn?.setAttribute('aria-pressed', String(Boolean(enabled)));
   };
 
   const updateAudioHud = (telemetry) => {
@@ -537,6 +575,12 @@ export function initFoyerApp(canvas) {
     audio,
   });
 
+  const isAnyModalOpen = () => modalOpen || puzzleModalOpen;
+  let isPaused = false;
+  let wasLockedBeforeModal = false;
+
+  const isPlayingActive = () => inGame && !isPaused && !isAnyModalOpen() && !isRoomTransitioning;
+
   const player = createPlayerController(scene, canvas, {
     config: {
       mouseSensitivity: settings.mouseSensitivity,
@@ -544,21 +588,93 @@ export function initFoyerApp(canvas) {
       headBobEnabled: settings.headBobEnabled,
       reducedShake: settings.reducedShake,
     },
-    onLockChange: (locked) => {
+    onLockChange: (locked, { wasLocked } = {}) => {
       if (locked) {
-        pauseDismissed = false;
+        isPaused = false;
         suppressUnlockPause = false;
       } else if (suppressUnlockPause) {
         suppressUnlockPause = false;
-      } else {
-        pauseDismissed = false;
+      } else if (wasLocked && inGame && !isAnyModalOpen() && !isRoomTransitioning) {
+        isPaused = true;
       }
       syncPauseState();
     },
+    onPointerLockUnavailable: () => {
+      if (inGame && !isAnyModalOpen() && !isRoomTransitioning) isPaused = false;
+      syncPauseState();
+    },
+    onCanvasPointerDown: (event) => {
+      unlockAudio();
+      if (event?.pointerType === 'touch') markTouchMode();
+    },
+    onCanvasTap: ({ clientX, clientY, pointerType }) => {
+      unlockAudio();
+      if (pointerType === 'touch') markTouchMode();
+      if (!isPlayingActive()) return;
+      const picked = interaction.pickAtClientPoint(clientX, clientY);
+      if (picked) {
+        interaction.triggerInteract(picked);
+        return;
+      }
+      if (
+        pointerType !== 'touch' &&
+        !isTouchMode() &&
+        !player.isPointerLockUnavailable() &&
+        !isAnyModalOpen()
+      ) {
+        player.requestLock();
+      }
+    },
   });
 
-  const isAnyModalOpen = () => modalOpen || puzzleModalOpen;
-  let pauseDismissed = false;
+  const syncVirtualDirections = () => {
+    const activeDirs = new Set();
+    for (const entry of dpadActivePointers.values()) {
+      if (entry.dir) activeDirs.add(entry.dir);
+    }
+    for (const dir of ['forward', 'backward', 'left', 'right']) {
+      player.setVirtualDirection(dir, activeDirs.has(dir));
+    }
+  };
+
+  const clearAllTouchControls = () => {
+    for (const [pointerId, entry] of dpadActivePointers.entries()) {
+      try {
+        if (entry.btn?.hasPointerCapture?.(pointerId)) {
+          entry.btn.releasePointerCapture(pointerId);
+        }
+      } catch {
+        // Bỏ qua nếu pointer capture đã mất
+      }
+    }
+    dpadActivePointers.clear();
+    for (const btn of touchDpadBtns) btn.classList.remove('is-pressed');
+    player.clearVirtualDirections();
+  };
+
+  const syncControlHints = () => {
+    const playing = isPlayingActive();
+    const touch = isTouchMode();
+    const locked = player.isLocked();
+    const unavailable = player.isPointerLockUnavailable();
+    gameScreen?.classList.toggle('is-touch-mode', touch);
+    gameScreen?.classList.toggle('is-pointer-unlocked', playing && !locked && !touch);
+    canvas.classList.toggle('is-unlocked-look', playing && !locked && !touch);
+    if (unlockedHintEl && unlockedHintTextEl) {
+      const showDesktopHint = playing && !locked && !touch;
+      unlockedHintEl.classList.toggle('hidden', !showDesktopHint);
+      if (showDesktopHint) {
+        unlockedHintTextEl.textContent = unavailable
+          ? 'Kéo chuột xoay • Click vật để xem • WASD di chuyển • F đèn pin • Esc tạm dừng'
+          : 'Kéo chuột xoay • Click vật để xem • Click khoảng trống để khóa chuột • WASD di chuyển';
+      }
+    }
+    if (touchControlsEl) {
+      const showTouch = playing && touch;
+      touchControlsEl.classList.toggle('hidden', !showTouch);
+      if (!showTouch) clearAllTouchControls();
+    }
+  };
 
   const syncDockActiveState = () => {
     dockNotebook?.classList.toggle('is-active', modalOpen && activeDockModal === 'notebook');
@@ -568,16 +684,25 @@ export function initFoyerApp(canvas) {
   };
 
   const exitPointerLockForModal = () => {
-    if (player.isLocked()) suppressUnlockPause = true;
-    player.exitLock();
+    if (player.isLocked()) {
+      wasLockedBeforeModal = true;
+      suppressUnlockPause = true;
+      player.exitLock();
+    }
   };
 
   const syncPauseState = () => {
     const anyModal = isAnyModalOpen();
-    const paused = inGame && !player.isLocked() && !pauseDismissed && !anyModal && !isRoomTransitioning;
+    const paused = inGame && isPaused && !anyModal && !isRoomTransitioning;
+    const playing = inGame && !paused && !anyModal && !isRoomTransitioning;
     gameScreen?.classList.toggle('is-paused', paused || anyModal);
     pauseOverlay?.classList.toggle('hidden', !paused);
-    if (paused || anyModal) interaction.clearTarget();
+    player.setActive(playing);
+    if (!playing) {
+      interaction.clearTarget();
+      clearAllTouchControls();
+    }
+    syncControlHints();
   };
 
   const clearDialogueHeaderMeta = () => {
@@ -645,8 +770,13 @@ export function initFoyerApp(canvas) {
     gameScreen?.classList.remove('is-dialogue-open');
     modalBackdrop?.classList.add('hidden');
     if (inGame && resumeLock && !puzzleModalOpen) {
-      pauseDismissed = true;
-      player.requestLock();
+      const shouldRelock =
+        wasLockedBeforeModal && !isTouchMode() && !player.isPointerLockUnavailable();
+      wasLockedBeforeModal = false;
+      isPaused = false;
+      if (shouldRelock) player.requestLock();
+    } else if (!puzzleModalOpen && !modalOpen) {
+      wasLockedBeforeModal = false;
     }
     syncDockActiveState();
     syncPauseState();
@@ -659,14 +789,17 @@ export function initFoyerApp(canvas) {
     puzzleModalShell?.classList.remove('is-ending');
     puzzleModalBackdrop?.classList.add('hidden');
     if (inGame && resumeLock && !modalOpen) {
-      pauseDismissed = true;
-      player.requestLock();
+      const shouldRelock =
+        wasLockedBeforeModal && !isTouchMode() && !player.isPointerLockUnavailable();
+      wasLockedBeforeModal = false;
+      isPaused = false;
+      if (shouldRelock) player.requestLock();
+    } else if (!modalOpen && !puzzleModalOpen) {
+      wasLockedBeforeModal = false;
     }
     syncDockActiveState();
     syncPauseState();
   };
-
-  const isPlayingActive = () => inGame && player.isLocked() && !isAnyModalOpen() && !isRoomTransitioning;
 
   const flashlight = createFlashlight(scene, player.camera, {
     isActive: isPlayingActive,
@@ -1087,8 +1220,11 @@ export function initFoyerApp(canvas) {
           if (activeRoomId !== 'office') {
             transitionToRoom('office', 'office_from_foyer');
           } else {
-            pauseDismissed = true;
-            player.requestLock();
+            isPaused = false;
+            wasLockedBeforeModal = false;
+            if (!isTouchMode() && !player.isPointerLockUnavailable()) {
+              player.requestLock();
+            }
             syncPauseState();
           }
         },
@@ -2048,18 +2184,17 @@ export function initFoyerApp(canvas) {
 
   const showScreen = (name) => {
     inGame = name === 'game';
-    pauseDismissed = false;
+    isPaused = false;
+    wasLockedBeforeModal = false;
     enteringFoyer = false;
     titleScreen?.classList.remove('is-entering', 'is-entering-reduced');
     titleScreen?.classList.toggle('active', !inGame);
     gameScreen?.classList.toggle('active', inGame);
-    player.setActive(inGame);
     if (inGame) {
       closeModal();
       closePuzzleModal();
       syncHudState();
       syncPauseState();
-      player.requestLock();
     } else {
       cancelRoomTransition();
       dispatchCall.cancel();
@@ -2068,11 +2203,15 @@ export function initFoyerApp(canvas) {
       closeModal();
       closePuzzleModal();
       interaction.clearTarget();
+      clearAllTouchControls();
       hideSubtitle();
       hideKhoaBubble();
       audioIndicator?.classList.add('hidden');
-      gameScreen?.classList.remove('is-paused');
+      gameScreen?.classList.remove('is-paused', 'is-pointer-unlocked');
+      canvas.classList.remove('is-unlocked-look', 'is-dragging-look');
       pauseOverlay?.classList.add('hidden');
+      player.setActive(false);
+      syncControlHints();
       syncSaveSummary();
     }
   };
@@ -2198,14 +2337,6 @@ export function initFoyerApp(canvas) {
       showScreen('game');
     });
   };
-
-  const onCanvasClick = () => {
-    unlockAudio();
-    if (inGame && !isAnyModalOpen() && !player.isLocked()) {
-      player.requestLock();
-    }
-  };
-  canvas.addEventListener('click', onCanvasClick);
 
   const isEditableFocused = (target) => {
     for (const node of [target, document.activeElement]) {
@@ -2441,6 +2572,7 @@ export function initFoyerApp(canvas) {
 
   function openMapModal() {
     if (isRoomTransitioning) return;
+    isPaused = false;
     const currentRoomId = activeRoomId || state.scene || 'foyer';
     const revealRoom13 = Boolean(state.flags.opened_hidden_door || state.flags.entered_echo);
     const totalVisible = revealRoom13 ? SCENE_ORDER.length : SCENE_ORDER.length - 1;
@@ -2530,6 +2662,7 @@ export function initFoyerApp(canvas) {
 
   function openEvidenceModal() {
     if (isRoomTransitioning) return;
+    isPaused = false;
     const body = document.createElement('div');
     body.className = 'foyer-list-modal';
     const meta = document.createElement('p');
@@ -2630,6 +2763,7 @@ export function initFoyerApp(canvas) {
 
   function openNotebookModal() {
     if (isRoomTransitioning) return;
+    isPaused = false;
     const body = document.createElement('div');
     body.className = 'foyer-list-modal';
     const meta = document.createElement('p');
@@ -2728,6 +2862,7 @@ export function initFoyerApp(canvas) {
 
   function openDeductionFromDock() {
     if (isRoomTransitioning || !canOpenDeductionBoard(state)) return false;
+    isPaused = false;
     if (state.flags.submitted_final_deduction) openEndingModal({ fromDock: true });
     else openDeductionModal();
     return true;
@@ -2739,7 +2874,7 @@ export function initFoyerApp(canvas) {
         event.preventDefault();
         closePuzzleModal({ resumeLock: false });
         if (inGame) {
-          pauseDismissed = false;
+          isPaused = false;
           syncPauseState();
         }
         return;
@@ -2748,22 +2883,20 @@ export function initFoyerApp(canvas) {
         event.preventDefault();
         closeModal({ resumeLock: false });
         if (inGame) {
-          pauseDismissed = false;
+          isPaused = false;
           syncPauseState();
         }
         return;
       }
       if (inGame && !isRoomTransitioning && !event.repeat && !dispatchCall.isActive() && !exteriorWalk.isActive()) {
-        const isPauseVisible = Boolean(pauseOverlay && !pauseOverlay.classList.contains('hidden'));
-        if (isPauseVisible) {
+        if (isPaused) {
           event.preventDefault();
-          pauseDismissed = true;
+          isPaused = false;
           syncPauseState();
           unlockAudio();
-          player.requestLock();
         } else if (!player.isLocked()) {
           event.preventDefault();
-          pauseDismissed = false;
+          isPaused = true;
           syncPauseState();
         }
       }
@@ -2868,9 +3001,11 @@ export function initFoyerApp(canvas) {
   document.getElementById('btn-resume')?.addEventListener('click', () => {
     unlockAudio();
     audio.playUiClick();
-    pauseDismissed = true;
+    isPaused = false;
     syncPauseState();
-    player.requestLock();
+    if (!isTouchMode() && !player.isPointerLockUnavailable()) {
+      player.requestLock();
+    }
   });
   document.getElementById('btn-menu')?.addEventListener('click', () => showScreen('title'));
   document.getElementById('btn-pause-menu')?.addEventListener('click', () => showScreen('title'));
@@ -2878,7 +3013,7 @@ export function initFoyerApp(canvas) {
     if (isRoomTransitioning) return;
     closeModal();
     closePuzzleModal();
-    pauseDismissed = false;
+    isPaused = true;
     player.exitLock();
     syncPauseState();
   });
@@ -2924,6 +3059,85 @@ export function initFoyerApp(canvas) {
     } else {
       document.documentElement.requestFullscreen?.().catch(() => {});
     }
+  });
+
+  const releaseDpadPointer = (pointerId) => {
+    const entry = dpadActivePointers.get(pointerId);
+    if (!entry) return;
+    dpadActivePointers.delete(pointerId);
+    try {
+      if (entry.btn?.hasPointerCapture?.(pointerId)) {
+        entry.btn.releasePointerCapture(pointerId);
+      }
+    } catch {
+      // Bỏ qua nếu pointer capture đã mất
+    }
+    const stillHeld = [...dpadActivePointers.values()].some((item) => item.btn === entry.btn);
+    if (!stillHeld) entry.btn?.classList.remove('is-pressed');
+    syncVirtualDirections();
+  };
+
+  for (const btn of touchDpadBtns) {
+    addManagedListener(btn, 'pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      unlockAudio();
+      if (e.pointerType === 'touch') markTouchMode();
+      if (!isPlayingActive()) return;
+      try {
+        btn.setPointerCapture?.(e.pointerId);
+      } catch {
+        // Bỏ qua nếu event tổng hợp không hỗ trợ pointer capture
+      }
+      dpadActivePointers.set(e.pointerId, { dir: btn.dataset.moveDir, btn });
+      btn.classList.add('is-pressed');
+      syncVirtualDirections();
+    });
+    const onDpadEnd = (e) => {
+      e.stopPropagation();
+      releaseDpadPointer(e.pointerId);
+    };
+    addManagedListener(btn, 'pointerup', onDpadEnd);
+    addManagedListener(btn, 'pointercancel', onDpadEnd);
+    addManagedListener(btn, 'lostpointercapture', onDpadEnd);
+  }
+
+  addManagedListener(window, 'pointerup', (e) => releaseDpadPointer(e.pointerId));
+  addManagedListener(window, 'pointercancel', (e) => releaseDpadPointer(e.pointerId));
+  addManagedListener(window, 'blur', clearAllTouchControls);
+
+  if (coarseMediaQuery?.addEventListener) {
+    const onCoarseChange = () => syncControlHints();
+    coarseMediaQuery.addEventListener('change', onCoarseChange);
+    managedCleanups.push(() => coarseMediaQuery.removeEventListener('change', onCoarseChange));
+  }
+
+  const bindTouchActionButton = (btn, action) => {
+    if (!btn) return;
+    let handledOnPointerDown = false;
+    addManagedListener(btn, 'pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      unlockAudio();
+      if (e.pointerType === 'touch') markTouchMode();
+      handledOnPointerDown = true;
+      if (isPlayingActive()) action();
+    });
+    addManagedListener(btn, 'click', (e) => {
+      e.stopPropagation();
+      if (handledOnPointerDown) {
+        handledOnPointerDown = false;
+        return;
+      }
+      unlockAudio();
+      if (isPlayingActive()) action();
+    });
+  };
+  bindTouchActionButton(touchInteractBtn, () => {
+    interaction.triggerInteract();
+  });
+  bindTouchActionButton(touchFlashlightBtn, () => {
+    flashlight.toggle();
   });
 
   const beforeRenderObserver = scene.onBeforeRenderObservable.add(() => {
@@ -3073,7 +3287,9 @@ export function initFoyerApp(canvas) {
     window.removeEventListener('resize', onResize);
     window.removeEventListener('keydown', onGlobalKeyDown);
     document.removeEventListener('fullscreenchange', onFullscreenChange);
-    canvas.removeEventListener('click', onCanvasClick);
+    for (const cleanup of managedCleanups) cleanup();
+    managedCleanups.length = 0;
+    clearAllTouchControls();
     interaction.dispose();
     flashlight.dispose();
     dispatchCall.dispose();

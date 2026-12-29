@@ -4,6 +4,18 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 
 const HIGHLIGHT_BOOST = new Color3(0.14, 0.11, 0.07);
 
+export function isInteractRaycastMesh(mesh) {
+  if (!mesh || !mesh.isEnabled() || !mesh.isVisible || mesh.visibility <= 0) return false;
+  if (mesh.metadata?.isCollider || /_collider$/i.test(mesh.name || '')) return false;
+  // Giữ tương tác với trigger bán trong suốt (vd. khe tiếng vọng Phòng 13 alpha = 0.22)
+  if (mesh.isPickable && mesh.metadata?.interactId) return true;
+  // Chặn tia xuyên vật đục kể cả khi isPickable = false, nhưng bỏ qua kính/hiệu ứng trong suốt (alpha < 0.85)
+  if (mesh.visibility < 0.85) return false;
+  const mat = mesh.material;
+  if (mat && typeof mat.alpha === 'number' && mat.alpha < 0.85) return false;
+  return true;
+}
+
 export function createInteractionSystem(scene, camera, options = {}) {
   const maxDistance = options.maxDistance ?? 3.0;
   let currentTarget = null;
@@ -43,15 +55,48 @@ export function createInteractionSystem(scene, camera, options = {}) {
     options.onTargetChange?.(null);
   };
 
-  const isRaycastBlockerOrTarget = (mesh) => {
-    if (!mesh || !mesh.isEnabled() || !mesh.isVisible || mesh.visibility <= 0) return false;
-    if (mesh.metadata?.isCollider || /_collider$/i.test(mesh.name || '')) return false;
-    // Giữ tương tác với trigger bán trong suốt (vd. khe tiếng vọng Phòng 13 alpha = 0.22)
-    if (mesh.isPickable && mesh.metadata?.interactId) return true;
-    // Chặn tia xuyên vật đục kể cả khi isPickable = false, nhưng bỏ qua kính/hiệu ứng trong suốt (alpha < 0.85)
-    if (mesh.visibility < 0.85) return false;
-    const mat = mesh.material;
-    if (mat && typeof mat.alpha === 'number' && mat.alpha < 0.85) return false;
+  const resolvePickHit = (hit) => {
+    const picked = hit?.hit && hit.distance <= maxDistance ? hit.pickedMesh : null;
+    const meta = picked?.isPickable ? picked.metadata : null;
+    const nextId = meta?.interactId || null;
+    if (!nextId) return null;
+    if (options.canPickTarget && !options.canPickTarget(nextId)) return null;
+    return { id: nextId, label: meta.label || nextId, promptText: meta.promptText || null };
+  };
+
+  const pickAtClientPoint = (clientX, clientY) => {
+    if (options.isActive && !options.isActive()) return null;
+    const engine = scene.getEngine?.();
+    const canvas = engine?.getRenderingCanvas?.();
+    let pickX = scene.pointerX;
+    let pickY = scene.pointerY;
+
+    if (canvas && Number.isFinite(clientX) && Number.isFinite(clientY)) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      if (
+        clientX < rect.left ||
+        clientX > rect.right ||
+        clientY < rect.top ||
+        clientY > rect.bottom
+      ) {
+        return null;
+      }
+      const hw = engine.getHardwareScalingLevel?.() || 1;
+      const scaleX = (engine.getRenderWidth() * hw) / rect.width;
+      const scaleY = (engine.getRenderHeight() * hw) / rect.height;
+      pickX = (clientX - rect.left) * scaleX;
+      pickY = (clientY - rect.top) * scaleY;
+    }
+
+    camera.getViewMatrix(true);
+    const hit = scene.pick(pickX, pickY, isInteractRaycastMesh, false, camera);
+    return resolvePickHit(hit);
+  };
+
+  const triggerInteract = (target = currentTarget) => {
+    if ((options.isActive && !options.isActive()) || !target) return false;
+    options.onInteract?.(target);
     return true;
   };
 
@@ -62,20 +107,21 @@ export function createInteractionSystem(scene, camera, options = {}) {
     }
 
     const ray = camera.getForwardRay(maxDistance);
-    const hit = scene.pickWithRay(ray, isRaycastBlockerOrTarget);
-    const picked = hit?.hit && hit.distance <= maxDistance ? hit.pickedMesh : null;
-    const meta = picked?.isPickable ? picked.metadata : null;
-    let nextId = meta?.interactId || null;
-    if (nextId && options.canPickTarget && !options.canPickTarget(nextId)) {
-      nextId = null;
+    const hit = scene.pickWithRay(ray, isInteractRaycastMesh);
+    const nextTarget = resolvePickHit(hit);
+
+    if (
+      (nextTarget?.id || null) === (currentTarget?.id || null) &&
+      (nextTarget?.label || null) === (currentTarget?.label || null) &&
+      (nextTarget?.promptText || null) === (currentTarget?.promptText || null)
+    ) {
+      return;
     }
 
-    if (nextId === (currentTarget?.id || null)) return;
-
     restoreHighlights();
-    if (nextId) {
-      applyHighlights(nextId);
-      currentTarget = { id: nextId, label: meta.label || nextId, promptText: meta.promptText || null };
+    if (nextTarget) {
+      applyHighlights(nextTarget.id);
+      currentTarget = nextTarget;
     } else {
       currentTarget = null;
     }
@@ -87,9 +133,7 @@ export function createInteractionSystem(scene, camera, options = {}) {
     const tag = event.target?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (options.isActive && !options.isActive()) return;
-    if (currentTarget) {
-      options.onInteract?.(currentTarget);
-    }
+    triggerInteract();
   };
 
   window.addEventListener('keydown', onKeyDown);
@@ -103,6 +147,8 @@ export function createInteractionSystem(scene, camera, options = {}) {
 
   return {
     getTarget: () => currentTarget,
+    pickAtClientPoint,
+    triggerInteract,
     clearTarget,
     dispose,
   };
