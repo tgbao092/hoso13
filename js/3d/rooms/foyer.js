@@ -20,6 +20,7 @@ import { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
 // Bắt buộc để Babylon 9 gắn enableEdgesRendering lên AbstractMesh (không kéo barrel @babylonjs/core)
 import '@babylonjs/core/Rendering/edgesRenderer';
 import { createKhoaEntity } from '../entities/khoa.js';
+import { loadTex } from '../texture-utils.js';
 
 export const FOYER_CONFIG = {
   bounds: {
@@ -939,34 +940,35 @@ export function createFoyerRoom(scene, options = {}) {
   const cy = (yMin + yMax) / 2;
   const cz = (zMin + zMax) / 2;
 
-  // --- LỚP 1: Texture vẽ tay WebP từ public/3d/foyer/ (tương thích Vite base: './') ---
+  // --- LỚP 1: Texture vẽ tay WebP từ public/3d/foyer/ (cache dùng chung qua texture-utils) ---
   // Xoay mặt sàn topBaseAt=2 để thớ ván gỗ chạy dọc trục Z (từ cửa vào hướng về Khán phòng)
-  const floorDiffTex = new Texture('./3d/foyer/floor_planks.webp', scene);
-  const floorNormTex = new Texture('./3d/foyer/floor_planks_normal.webp', scene);
-  for (const tex of [floorDiffTex, floorNormTex]) {
-    tex.uScale = depth / 2.2;
-    tex.vScale = width / 2.2;
-    tex.wrapU = Texture.WRAP_ADDRESSMODE;
-    tex.wrapV = Texture.MIRROR_ADDRESSMODE;
-  }
-  textures.push(floorDiffTex, floorNormTex);
+  const floorTexOpts = {
+    uScale: depth / 2.2,
+    vScale: width / 2.2,
+    wrapU: Texture.WRAP_ADDRESSMODE,
+    wrapV: Texture.MIRROR_ADDRESSMODE,
+  };
+  const floorDiffTex = loadTex(scene, './3d/foyer/floor_planks.webp', floorTexOpts, textures);
+  const floorNormTex = loadTex(scene, './3d/foyer/floor_planks_normal.webp', floorTexOpts, textures);
 
-  const wallTex = new Texture('./3d/foyer/wall_plaster_damask.webp', scene);
-  wallTex.wrapU = Texture.MIRROR_ADDRESSMODE;
-  wallTex.wrapV = Texture.MIRROR_ADDRESSMODE;
-  textures.push(wallTex);
-
-  const wainscotTex = new Texture('./3d/foyer/wall_wainscot.webp', scene);
-  wainscotTex.wrapU = Texture.MIRROR_ADDRESSMODE;
-  wainscotTex.wrapV = Texture.CLAMP_ADDRESSMODE;
-  textures.push(wainscotTex);
-
-  const carpetTex = new Texture('./3d/foyer/carpet_runner_tile.webp', scene);
-  carpetTex.uScale = 1;
-  carpetTex.vScale = 2.2;
-  carpetTex.wrapU = Texture.CLAMP_ADDRESSMODE;
-  carpetTex.wrapV = Texture.WRAP_ADDRESSMODE;
-  textures.push(carpetTex);
+  const wallTex = loadTex(
+    scene,
+    './3d/foyer/wall_plaster_damask.webp',
+    { wrapU: Texture.MIRROR_ADDRESSMODE, wrapV: Texture.MIRROR_ADDRESSMODE },
+    textures
+  );
+  const wainscotTex = loadTex(
+    scene,
+    './3d/foyer/wall_wainscot.webp',
+    { wrapU: Texture.MIRROR_ADDRESSMODE, wrapV: Texture.CLAMP_ADDRESSMODE },
+    textures
+  );
+  const carpetTex = loadTex(
+    scene,
+    './3d/foyer/carpet_runner_tile.webp',
+    { uScale: 1, vScale: 2.2, wrapU: Texture.CLAMP_ADDRESSMODE, wrapV: Texture.WRAP_ADDRESSMODE },
+    textures
+  );
 
   const floorMat = makeMaterial('foyer_floor_mat', [0.92, 0.89, 0.85], null, [0.004, 0.003, 0.002]);
   floorMat.diffuseTexture = floorDiffTex;
@@ -1249,32 +1251,22 @@ export function createFoyerRoom(scene, options = {}) {
     const matLeafBack = makeMaterial(`${id}_leaf_back`, [0.32, 0.16, 0.13]);
     const matBrass = makeMaterial(`${id}_brass`, [0.72, 0.56, 0.26], null, [0.18, 0.14, 0.08]);
 
-    const audDiffTex = new Texture('./3d/foyer/aud_door_padded.webp', scene);
-    const audNormTex = new Texture('./3d/foyer/aud_door_padded_normal.webp', scene);
-    for (const tex of [audDiffTex, audNormTex]) {
-      tex.wrapU = Texture.CLAMP_ADDRESSMODE;
-      tex.wrapV = Texture.CLAMP_ADDRESSMODE;
-    }
-    const audDiffLeftTex = audDiffTex.clone();
-    audDiffLeftTex.uScale = 0.5;
-    audDiffLeftTex.uOffset = 0.0;
-    const audDiffRightTex = audDiffTex.clone();
-    audDiffRightTex.uScale = 0.5;
-    audDiffRightTex.uOffset = 0.5;
-    const audNormLeftTex = audNormTex.clone();
-    audNormLeftTex.uScale = 0.5;
-    audNormLeftTex.uOffset = 0.0;
-    const audNormRightTex = audNormTex.clone();
-    audNormRightTex.uScale = 0.5;
-    audNormRightTex.uOffset = 0.5;
-    textures.push(
-      audDiffTex,
-      audNormTex,
-      audDiffLeftTex,
-      audDiffRightTex,
-      audNormLeftTex,
-      audNormRightTex
-    );
+    const audDoorLeftOpts = {
+      wrapU: Texture.CLAMP_ADDRESSMODE,
+      wrapV: Texture.CLAMP_ADDRESSMODE,
+      uScale: 0.5,
+      uOffset: 0.0,
+    };
+    const audDoorRightOpts = {
+      wrapU: Texture.CLAMP_ADDRESSMODE,
+      wrapV: Texture.CLAMP_ADDRESSMODE,
+      uScale: 0.5,
+      uOffset: 0.5,
+    };
+    const audDiffLeftTex = loadTex(scene, './3d/foyer/aud_door_padded.webp', audDoorLeftOpts, textures);
+    const audDiffRightTex = loadTex(scene, './3d/foyer/aud_door_padded.webp', audDoorRightOpts, textures);
+    const audNormLeftTex = loadTex(scene, './3d/foyer/aud_door_padded_normal.webp', audDoorLeftOpts, textures);
+    const audNormRightTex = loadTex(scene, './3d/foyer/aud_door_padded_normal.webp', audDoorRightOpts, textures);
 
     const matLeafLeftHalf = makeMaterial(`${id}_leaf_art_l`, [0.95, 0.93, 0.9], null, [0.02, 0.016, 0.012]);
     matLeafLeftHalf.diffuseTexture = audDiffLeftTex;

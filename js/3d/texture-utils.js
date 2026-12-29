@@ -3,6 +3,27 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Vector4 } from '@babylonjs/core/Maths/math.vector';
 
+// Scene-scoped URL/variant cache keeps one InternalTexture alive per URL until scene disposal.
+const sceneTextureCaches = new WeakMap();
+
+function getSceneTextureCache(scene) {
+  if (!scene || typeof scene !== 'object') return null;
+  let cache = sceneTextureCaches.get(scene);
+  if (cache) return cache;
+  cache = { pinnedInternals: new Map(), variants: new Map() };
+  sceneTextureCaches.set(scene, cache);
+  scene.onDisposeObservable?.addOnce(() => {
+    sceneTextureCaches.delete(scene);
+    const variants = [...cache.variants.values()];
+    const internals = [...cache.pinnedInternals.values()];
+    cache.variants.clear();
+    cache.pinnedInternals.clear();
+    for (const entry of variants) entry.tex?.dispose?.();
+    for (const internalTex of internals) internalTex?.dispose?.();
+  });
+  return cache;
+}
+
 export function loadTex(
   scene,
   url,
@@ -16,15 +37,71 @@ export function loadTex(
   } = {},
   trackList = null
 ) {
-  const tex = new Texture(url, scene);
-  tex.wrapU = wrapU;
-  tex.wrapV = wrapV;
-  tex.uScale = uScale;
-  tex.vScale = vScale;
-  tex.uOffset = uOffset;
-  tex.vOffset = vOffset;
-  if (Array.isArray(trackList)) trackList.push(tex);
-  return tex;
+  const cache = getSceneTextureCache(scene);
+  if (!cache) {
+    const tex = new Texture(url, scene);
+    tex.wrapU = wrapU;
+    tex.wrapV = wrapV;
+    tex.uScale = uScale;
+    tex.vScale = vScale;
+    tex.uOffset = uOffset;
+    tex.vOffset = vOffset;
+    if (Array.isArray(trackList)) trackList.push(tex);
+    return tex;
+  }
+
+  const key = `${url}|${wrapU}|${wrapV}|${uScale}|${vScale}|${uOffset}|${vOffset}`;
+  let entry = cache.variants.get(key);
+  if (entry && (!entry.tex || !entry.tex.getInternalTexture?.())) {
+    cache.variants.delete(key);
+    entry = null;
+  }
+  if (!entry) {
+    const tex = new Texture(url, scene);
+    tex.wrapU = wrapU;
+    tex.wrapV = wrapV;
+    tex.uScale = uScale;
+    tex.vScale = vScale;
+    tex.uOffset = uOffset;
+    tex.vOffset = vOffset;
+
+    const internalTex = tex.getInternalTexture?.();
+    if (internalTex && !cache.pinnedInternals.has(url)) {
+      internalTex.incrementReferences();
+      cache.pinnedInternals.set(url, internalTex);
+      internalTex.onErrorObservable?.addOnce(() => {
+        if (cache.pinnedInternals.get(url) === internalTex) {
+          cache.pinnedInternals.delete(url);
+          internalTex.dispose();
+        }
+      });
+    }
+
+    entry = { tex, refCount: 0, pinned: false };
+    cache.variants.set(key, entry);
+    tex.onDisposeObservable?.addOnce(() => {
+      if (cache.variants.get(key) === entry) cache.variants.delete(key);
+    });
+  }
+
+  if (Array.isArray(trackList)) {
+    entry.refCount += 1;
+    let released = false;
+    trackList.push({
+      dispose() {
+        if (released) return;
+        released = true;
+        entry.refCount = Math.max(0, entry.refCount - 1);
+        if (!entry.pinned && entry.refCount === 0) {
+          if (cache.variants.get(key) === entry) cache.variants.delete(key);
+          entry.tex.dispose();
+        }
+      },
+    });
+  } else {
+    entry.pinned = true;
+  }
+  return entry.tex;
 }
 
 // World-space box UVs (in meters) for CreateBox(..., { wrap: true, faceUV }).

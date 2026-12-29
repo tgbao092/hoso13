@@ -10,7 +10,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 // Bắt buộc để Babylon 9 gắn enableEdgesRendering lên AbstractMesh.
 import '@babylonjs/core/Rendering/edgesRenderer';
 import {
@@ -90,40 +90,88 @@ function drawDoorPanels(ctx, w, h) {
   }
 }
 
-function createNumberPlateTexture(scene, num, trackList) {
-  const tex = new DynamicTexture(`dr_plate_tex_${num}`, { width: 128, height: 64 }, scene, true);
+const PLATE_ATLAS = {
+  width: 512,
+  height: 512,
+  cellW: 128,
+  cellH: 64,
+  cols: 3,
+  originX: 20,
+  originY: 32,
+  stepX: 172,
+  stepY: 128,
+  halo: 8,
+};
+
+function createNumberPlateAtlasTexture(scene, trackList) {
+  const { width, height, cellW, cellH, cols, originX, originY, stepX, stepY, halo } = PLATE_ATLAS;
+  const tex = new DynamicTexture('dr_plate_atlas_tex', { width, height }, scene, true);
   tex.wrapU = Texture.CLAMP_ADDRESSMODE;
   tex.wrapV = Texture.CLAMP_ADDRESSMODE;
   trackList.push(tex);
   const ctx = tex.getContext();
 
-  const bg = ctx.createLinearGradient(0, 0, 128, 64);
-  bg.addColorStop(0, '#a88446');
-  bg.addColorStop(0.5, '#c7a25c');
-  bg.addColorStop(1, '#856532');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 128, 64);
+  ctx.fillStyle = '#856532';
+  ctx.fillRect(0, 0, width, height);
 
-  ctx.strokeStyle = '#1e150b';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(3, 3, 122, 58);
+  for (let num = 1; num <= 12; num++) {
+    const idx = num - 1;
+    const px = originX + (idx % cols) * stepX;
+    const py = originY + Math.floor(idx / cols) * stepY;
 
-  // Đinh vít hai đầu biển đồng
-  for (const sx of [16, 112]) {
-    ctx.fillStyle = '#332412';
-    ctx.beginPath();
-    ctx.arc(sx, 32, 4, 0, Math.PI * 2);
-    ctx.fill();
+    // Viền đệm màu tối quanh từng ô chống lem khi bilinear/mipmap.
+    ctx.fillStyle = '#1e150b';
+    ctx.fillRect(px - halo, py - halo, cellW + halo * 2, cellH + halo * 2);
+
+    ctx.save();
+    ctx.translate(px, py);
+
+    const bg = ctx.createLinearGradient(0, 0, cellW, cellH);
+    bg.addColorStop(0, '#a88446');
+    bg.addColorStop(0.5, '#c7a25c');
+    bg.addColorStop(1, '#856532');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, cellW, cellH);
+
+    ctx.strokeStyle = '#1e150b';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(3, 3, 122, 58);
+
+    // Đinh vít hai đầu biển đồng
+    for (const sx of [16, 112]) {
+      ctx.fillStyle = '#332412';
+      ctx.beginPath();
+      ctx.arc(sx, 32, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#160f09';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `bold 36px ${FONT_VN}`;
+    ctx.fillText(String(num), 64, 34);
+
+    ctx.restore();
   }
-
-  ctx.fillStyle = '#160f09';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `bold 36px ${FONT_VN}`;
-  ctx.fillText(String(num), 64, 34);
 
   tex.update(true);
   return tex;
+}
+
+function getNumberPlateFaceUV(num) {
+  const { width, height, cellW, cellH, cols, originX, originY, stepX, stepY } = PLATE_ATLAS;
+  const idx = Math.max(0, Math.min(11, num - 1));
+  const px = originX + (idx % cols) * stepX;
+  const py = originY + Math.floor(idx / cols) * stepY;
+  // Thu vào 0.5 px tránh mẫu bilinear chạm mép ô.
+  const cell = new Vector4(
+    (px + 0.5) / width,
+    1 - (py + cellH - 0.5) / height,
+    (px + cellW - 0.5) / width,
+    1 - (py + 0.5) / height
+  );
+  const side = new Vector4(2 / width, 1 - 14 / height, 14 / width, 1 - 2 / height);
+  return [cell, cell, side, side, side, side];
 }
 
 function createVanityGlassTexture(scene, name, trackList) {
@@ -986,6 +1034,10 @@ export function createDressingRoom(scene, options = {}) {
     // --- Đủ 12 cửa/ô phòng hóa trang (Bắc: 1, 3, 5, 7, 9, 11; Nam: 2, 4, 6, 8, 10, 12) ---
     {
       const cd = DRESSING_CONFIG.cubicleDoor;
+      const plateAtlasTex = createNumberPlateAtlasTexture(scene, textures);
+      const plateMat = makeMaterial('dr_plate_mat', '#f0e2c0', '#1c1408', [0.14, 0.11, 0.06]);
+      plateMat.diffuseTexture = plateAtlasTex;
+
       DRESSING_CONFIG.cubicleX.forEach((x, idx) => {
         const sides = [
           { num: idx * 2 + 1, wallZ: zMax, inward: -1 },
@@ -993,9 +1045,6 @@ export function createDressingRoom(scene, options = {}) {
         ];
         for (const side of sides) {
           const prefix = `dr_cubicle_${side.num}`;
-          const plateTex = createNumberPlateTexture(scene, side.num, textures);
-          const plateMat = makeMaterial(`dr_plate_mat_${side.num}`, '#f0e2c0', '#1c1408', [0.14, 0.11, 0.06]);
-          plateMat.diffuseTexture = plateTex;
 
           makeBox(`${prefix}_frame`, { x: cd.frameWidth, y: cd.frameHeight, z: 0.06 }, { x, y: cd.frameHeight / 2, z: side.wallZ + side.inward * 0.03 }, trimMat, {
             inkEdges: 0.65,
@@ -1007,7 +1056,7 @@ export function createDressingRoom(scene, options = {}) {
           makeBox(`${prefix}_handle`, { x: 0.04, y: 0.04, z: 0.04 }, { x: x + 0.27, y: 0.98, z: side.wallZ + side.inward * 0.085 }, brassMat);
           makeBox(`${prefix}_plate`, { x: 0.16, y: 0.08, z: 0.015 }, { x, y: 1.62, z: side.wallZ + side.inward * 0.08 }, plateMat, {
             wrap: true,
-            faceUV: boxFaceUV([0, 1]),
+            faceUV: getNumberPlateFaceUV(side.num),
           });
         }
       });
