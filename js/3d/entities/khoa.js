@@ -28,25 +28,10 @@ function lerpAngle(current, target, alpha) {
   return current + normalizeAngle(target - current) * alpha;
 }
 
-function isKhoaDialogueActiveInDom() {
-  if (typeof document === 'undefined') return false;
-  const bubble = document.getElementById('khoa-speech-bubble');
-  if (bubble && !bubble.classList.contains('hidden')) return true;
-  const modal = document.getElementById('modal-backdrop');
-  if (modal && !modal.classList.contains('hidden')) {
-    const title = document.getElementById('modal-title')?.textContent?.trim() || '';
-    if (title.startsWith('Khoa')) return true;
-  }
-  return false;
-}
+let activeKhoaEntity = null;
 
-function isAnyModalActiveInDom() {
-  if (typeof document === 'undefined') return false;
-  for (const id of ['modal-backdrop', 'puzzle-modal-backdrop', 'pause-overlay', 'dispatch-overlay']) {
-    const el = document.getElementById(id);
-    if (el && !el.classList.contains('hidden')) return true;
-  }
-  return false;
+export function setActiveKhoaTalking(talking) {
+  activeKhoaEntity?.setTalking?.(talking);
 }
 
 // Bóng tiếp đất elip mờ dưới chân Khoa nối liền xuống sàn ván gỗ
@@ -165,6 +150,24 @@ export function createKhoaEntity(scene, options = {}) {
     });
   }
 
+  let anyOverlayOpen = false;
+  let overlayObserver = null;
+  if (typeof document !== 'undefined') {
+    const overlayEls = [
+      ...document.querySelectorAll('#modal-backdrop, #puzzle-modal-backdrop, #pause-overlay, #dispatch-overlay'),
+    ];
+    const syncOverlayOpen = () => {
+      anyOverlayOpen = overlayEls.some((el) => !el.classList.contains('hidden'));
+    };
+    syncOverlayOpen();
+    if (typeof MutationObserver !== 'undefined' && overlayEls.length > 0) {
+      overlayObserver = new MutationObserver(syncOverlayOpen);
+      for (const el of overlayEls) {
+        overlayObserver.observe(el, { attributes: true, attributeFilter: ['class'] });
+      }
+    }
+  }
+
   let disposed = false;
   let loadedGlb = null;
   let currentYaw = normalizeAngle(MODEL_YAW_OFFSET + yaw);
@@ -261,11 +264,26 @@ export function createKhoaEntity(scene, options = {}) {
   };
 
   const setTalking = (talking) => {
-    manualTalking = Boolean(talking);
+    const next = Boolean(talking);
+    const wasTalking = manualTalking;
+    manualTalking = next;
+    if (next) {
+      if (loadedGlb && !manualState) playState('talk');
+    } else if (wasTalking) {
+      if (patrolWaypoints) {
+        patrolMode = 'idle';
+        patrolIdleTimer = pickPatrolIdle();
+      }
+      if (loadedGlb && !manualState) playState('idle');
+    }
   };
 
   const setPatrolPaused = (paused) => {
     patrolPaused = Boolean(paused);
+    if (patrolPaused) {
+      manualTalking = false;
+      if (loadedGlb && !manualState) playState('idle');
+    }
   };
 
   const setMoveSpeed = (speed) => {
@@ -304,8 +322,8 @@ export function createKhoaEntity(scene, options = {}) {
     if (disposed || khoaRoot.isDisposed?.()) return;
     const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05);
 
-    const khoaTalking = manualTalking || isKhoaDialogueActiveInDom();
-    const anyModalOpen = isAnyModalActiveInDom();
+    const khoaTalking = manualTalking;
+    const anyModalOpen = anyOverlayOpen;
     const playerPos = resolvePlayerPosition();
     const playerDist = playerPos
       ? Math.hypot(playerPos.x - khoaRoot.position.x, playerPos.z - khoaRoot.position.z)
@@ -466,8 +484,7 @@ export function createKhoaEntity(scene, options = {}) {
       khoaPlane.isVisible = false;
       khoaPlane.isPickable = false;
 
-      const initialState =
-        manualState || (manualTalking || isKhoaDialogueActiveInDom() ? 'talk' : 'idle');
+      const initialState = manualState || (manualTalking ? 'talk' : 'idle');
       playState(initialState, { moveSpeed: manualMoveSpeed });
 
       return { loaded: true, meshes: loaded.meshes, animationGroups: loaded.animationGroups };
@@ -487,12 +504,18 @@ export function createKhoaEntity(scene, options = {}) {
   };
   getBubbleAnchor();
 
+  let api = null;
+
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    manualTalking = false;
     moveTarget = null;
     patrolWaypoints = null;
     patrolIdleTimer = 0;
+    overlayObserver?.disconnect();
+    overlayObserver = null;
+    if (activeKhoaEntity === api) activeKhoaEntity = null;
     if (khoaBreathObserver) {
       scene.onBeforeRenderObservable.remove(khoaBreathObserver);
       khoaBreathObserver = null;
@@ -516,7 +539,7 @@ export function createKhoaEntity(scene, options = {}) {
     khoaRoot.dispose();
   };
 
-  return {
+  api = {
     id,
     label,
     root: khoaRoot,
@@ -537,4 +560,6 @@ export function createKhoaEntity(scene, options = {}) {
     setYaw: applyYaw,
     dispose,
   };
+  activeKhoaEntity = api;
+  return api;
 }
