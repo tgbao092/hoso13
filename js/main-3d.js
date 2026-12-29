@@ -4,30 +4,17 @@ import { Scene } from '@babylonjs/core/scene';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Viewport } from '@babylonjs/core/Maths/math.viewport';
-import { CHAPTERS, CHARACTERS, DIALOGUES, EVIDENCE, EVIDENCE_BY_ID, HINTS, SCENES, SCENE_ORDER } from './data.js';
+import { CHAPTERS, EVIDENCE, SCENES, SCENE_ORDER } from './data.js';
 import {
   createInitialState,
-  NOTE_CERTAINTY_LABELS,
-  addEvidence,
-  addNote,
   canConfrontKhoa,
   canOpenDeductionBoard,
   canOpenHiddenDoor,
-  getActiveHintContext,
   getCurrentChapter,
   getDeductionBoardMissingSteps,
   getHiddenDoorMissingSteps,
   isSceneUnlocked,
 } from './state.js';
-import { renderEvidenceSvg } from './art.js';
-import {
-  renderBlueprintPuzzle,
-  renderCassettePuzzle,
-  renderDeductionBoard,
-  renderLightPuzzle,
-  renderSoundComparePuzzle,
-  renderTimelinePuzzle,
-} from './puzzles.js';
 import { getSpawnPoint, isDoorUnlocked } from './3d/doors.js';
 import {
   SETTINGS_KEY_3D,
@@ -56,7 +43,8 @@ import { createOfficeInteractions } from './3d/office-interactions.js';
 import { createBackstageInteractions } from './3d/backstage-interactions.js';
 import { createBoothInteractions } from './3d/booth-interactions.js';
 import { createDressingInteractions } from './3d/dressing-interactions.js';
-import { createRoom13Interactions, createTrainTicketCardNode } from './3d/room13-interactions.js';
+import { createRoom13Interactions } from './3d/room13-interactions.js';
+import { createModals3D, handleFocusTrapKeyDown, restoreFocusSafe } from './3d/modals-3d.js';
 
 const AUDITORIUM_OFFSET = { x: 0, y: 0, z: 7.2 };
 const DOOR_THRESHOLD_Z = 7.1;
@@ -141,9 +129,6 @@ const lerpColor3ToRef = (a, b, t, out) => {
 };
 
 const MUTE_STORAGE_KEY_3D = 'hoso13_ep1_3d_muted_v1';
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-const SVG_NS = 'http://www.w3.org/2000/svg';
 
 function loadInitialMuted() {
   try {
@@ -159,80 +144,6 @@ function saveMutedState(muted) {
   } catch {
     // Bỏ qua nếu localStorage bị chặn
   }
-}
-
-function createSvgIcon(paths, size = 16, extraClass = '') {
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', size === 16 ? '0 0 16 16' : '0 0 24 24');
-  svg.setAttribute('width', String(size));
-  svg.setAttribute('height', String(size));
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.8');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('class', extraClass ? `ui-icon ${extraClass}` : 'ui-icon');
-  for (const spec of paths) {
-    const node = document.createElementNS(SVG_NS, spec.tag || 'path');
-    for (const [k, v] of Object.entries(spec)) {
-      if (k !== 'tag') node.setAttribute(k, String(v));
-    }
-    svg.appendChild(node);
-  }
-  return svg;
-}
-
-function createStatusSvg(glyph) {
-  if (glyph === '✓') {
-    return createSvgIcon([{ d: 'M3.5 8.5l3 3 6-6.5' }], 16, 'ui-icon-status');
-  }
-  if (glyph === '○') {
-    return createSvgIcon([{ tag: 'circle', cx: 8, cy: 8, r: 4.5 }], 16, 'ui-icon-status');
-  }
-  return createSvgIcon([{ d: 'M4 4l8 8M12 4l-8 8' }], 16, 'ui-icon-status');
-}
-
-function upgradeStatusGlyphsToSvg(root) {
-  if (!root) return;
-  const targets = root.querySelectorAll('.ev-chip, .note-item, .prereq-item > span');
-  for (const node of targets) {
-    const first = node.firstChild;
-    if (!first || first.nodeType !== 3) continue;
-    const match = first.nodeValue?.match(/^\s*([✓○✗✕×])\s*/);
-    if (!match) continue;
-    first.nodeValue = first.nodeValue.slice(match[0].length);
-    node.insertBefore(createStatusSvg(match[1]), first);
-  }
-}
-
-function getFocusableElements(container) {
-  if (!container) return [];
-  return [...container.querySelectorAll(FOCUSABLE_SELECTOR)].filter(
-    (el) =>
-      el.isConnected &&
-      !el.disabled &&
-      !el.closest('.hidden') &&
-      el.getAttribute('aria-hidden') !== 'true' &&
-      el.offsetParent !== null &&
-      getComputedStyle(el).visibility !== 'hidden'
-  );
-}
-
-function restoreFocusSafe(el) {
-  if (
-    !el ||
-    !el.isConnected ||
-    typeof el.focus !== 'function' ||
-    el.disabled ||
-    el.closest('.hidden') ||
-    el.offsetParent === null ||
-    getComputedStyle(el).visibility === 'hidden'
-  ) {
-    return false;
-  }
-  el.focus({ preventScroll: true });
-  return true;
 }
 
 function loadInitialSettings() {
@@ -345,29 +256,10 @@ export function initFoyerApp(canvas) {
     fovValue: document.getElementById('value-fov'),
   };
 
-  let puzzleGlyphObserver = null;
-  let isUpgradingGlyphs = false;
-  if (puzzleModalBody && typeof MutationObserver !== 'undefined') {
-    puzzleGlyphObserver = new MutationObserver(() => {
-      if (isUpgradingGlyphs) return;
-      isUpgradingGlyphs = true;
-      try {
-        upgradeStatusGlyphsToSvg(puzzleModalBody);
-      } finally {
-        isUpgradingGlyphs = false;
-      }
-    });
-    puzzleGlyphObserver.observe(puzzleModalBody, { childList: true, subtree: true });
-  }
-
   let settings = loadInitialSettings();
   let state = load3dState() || createInitialState();
   let inGame = false;
   let enteringFoyer = false;
-  let modalOpen = false;
-  let dialogueModalOpen = false;
-  let puzzleModalOpen = false;
-  let activeDockModal = null;
   let suppressUnlockPause = false;
   let activeRoomId = null;
   let activeRoom = null;
@@ -436,7 +328,7 @@ export function initFoyerApp(canvas) {
   };
 
   const syncToastPlacement = () => {
-    toastEl?.classList.toggle('toast-corner-modal', (modalOpen && !dialogueModalOpen) || puzzleModalOpen);
+    modals?.syncToastPlacement();
   };
 
   const showToast = (message) => {
@@ -504,7 +396,7 @@ export function initFoyerApp(canvas) {
   const updateKhoaBubblePosition = () => {
     if (!khoaBubble.active || !khoaBubbleEl) return;
     const anchor = getKhoaBubbleAnchor();
-    if (!anchor || !inGame || modalOpen || puzzleModalOpen || !settings.subtitlesEnabled) {
+    if (!anchor || !inGame || isAnyModalOpen() || !settings.subtitlesEnabled) {
       khoaBubbleEl.classList.add('hidden');
       if ((!anchor || !settings.subtitlesEnabled) && khoaBubble.fallbackShown) {
         khoaBubble.fallbackShown = false;
@@ -710,34 +602,11 @@ export function initFoyerApp(canvas) {
     audio,
   });
 
-  const isAnyModalOpen = () => modalOpen || puzzleModalOpen;
+  let modals = null;
+  const isAnyModalOpen = () => Boolean(modals?.isAnyModalOpen());
   let isPaused = false;
-  let wasLockedBeforeModal = false;
-  let modalReturnFocusEl = null;
   let pauseReturnFocusEl = null;
   let wasPauseVisible = false;
-
-  const captureReturnFocus = (existingEl) => {
-    if (existingEl && existingEl.isConnected) return existingEl;
-    const active = document.activeElement;
-    if (
-      active &&
-      active !== document.body &&
-      active !== document.documentElement &&
-      !modalBackdrop?.contains(active) &&
-      !puzzleModalBackdrop?.contains(active) &&
-      !pauseOverlay?.contains(active)
-    ) {
-      return active;
-    }
-    return null;
-  };
-
-  const focusFirstInContainer = (container, preferredEl = null) => {
-    if (preferredEl && restoreFocusSafe(preferredEl)) return;
-    const focusables = getFocusableElements(container);
-    focusables[0]?.focus({ preventScroll: true });
-  };
 
   const isPlayingActive = () => inGame && !isPaused && !isAnyModalOpen() && !isRoomTransitioning;
 
@@ -836,27 +705,12 @@ export function initFoyerApp(canvas) {
     }
   };
 
-  const syncDockActiveState = () => {
-    dockNotebook?.classList.toggle('is-active', modalOpen && activeDockModal === 'notebook');
-    dockEvidence?.classList.toggle('is-active', modalOpen && activeDockModal === 'evidence');
-    dockMap?.classList.toggle('is-active', modalOpen && activeDockModal === 'map');
-    dockDeduction?.classList.toggle('is-active', puzzleModalOpen && activeDockModal === 'deduction');
-  };
-
-  const exitPointerLockForModal = () => {
-    if (player.isLocked()) {
-      wasLockedBeforeModal = true;
-      suppressUnlockPause = true;
-      player.exitLock();
-    }
-  };
-
   const syncPauseState = () => {
     const anyModal = isAnyModalOpen();
     const paused = inGame && isPaused && !anyModal && !isRoomTransitioning;
     const playing = inGame && !paused && !anyModal && !isRoomTransitioning;
     if (paused && !wasPauseVisible) {
-      pauseReturnFocusEl = captureReturnFocus(pauseReturnFocusEl);
+      pauseReturnFocusEl = modals.captureReturnFocus(pauseReturnFocusEl);
     }
     gameScreen?.classList.toggle('is-paused', paused || anyModal);
     pauseOverlay?.classList.toggle('hidden', !paused);
@@ -868,146 +722,12 @@ export function initFoyerApp(canvas) {
     syncControlHints();
     if (paused && !wasPauseVisible) {
       wasPauseVisible = true;
-      focusFirstInContainer(pauseOverlay, document.getElementById('btn-resume'));
+      modals.focusFirstInContainer(pauseOverlay, document.getElementById('btn-resume'));
     } else if (!paused && wasPauseVisible) {
       wasPauseVisible = false;
       const target = pauseReturnFocusEl;
       pauseReturnFocusEl = null;
       if (!anyModal && !player.isLocked()) restoreFocusSafe(target);
-    }
-  };
-
-  const clearDialogueHeaderMeta = () => {
-    modalHeader?.querySelectorAll('.dialogue-speaker-inline, .dialogue-step-inline').forEach((node) => node.remove());
-  };
-
-  const clearModalVariantClasses = () => {
-    modalShell?.classList.remove('u1-modal-map', 'u1-modal-ticket');
-  };
-
-  const openModal = (title, contentNode, { dockTab = null, modalClass = null } = {}) => {
-    if (isRoomTransitioning) return;
-    if (!modalOpen && !puzzleModalOpen) {
-      modalReturnFocusEl = captureReturnFocus(modalReturnFocusEl);
-    }
-    const isDialogue = Boolean(contentNode?.classList?.contains('foyer-dialogue'));
-    modalOpen = true;
-    dialogueModalOpen = isDialogue;
-    activeDockModal = dockTab;
-    if (puzzleModalOpen) closePuzzleModal({ resumeLock: false, restoreFocus: false });
-    clearDialogueHeaderMeta();
-    clearModalVariantClasses();
-    if (modalClass) modalShell?.classList.add(modalClass);
-    if (modalTitle) modalTitle.textContent = title;
-    if (isDialogue && modalHeader && modalCloseBtn) {
-      const head = contentNode.querySelector('.foyer-dialogue-head');
-      const speakerText = head?.querySelector('.foyer-speaker')?.textContent?.trim() || '';
-      const stepText = head?.querySelector('.foyer-step')?.textContent?.trim() || '';
-      const titleLead = String(title || '').split(/[—–-]/)[0].trim().toLowerCase();
-      if (speakerText && speakerText.toLowerCase() !== titleLead) {
-        const speakerBadge = document.createElement('span');
-        speakerBadge.className = 'dialogue-speaker-inline';
-        speakerBadge.textContent = speakerText;
-        modalHeader.insertBefore(speakerBadge, modalCloseBtn);
-      }
-      if (stepText) {
-        const stepBadge = document.createElement('span');
-        stepBadge.className = 'dialogue-step-inline';
-        stepBadge.textContent = stepText;
-        modalHeader.insertBefore(stepBadge, modalCloseBtn);
-      }
-      head?.remove();
-    }
-    if (modalBody) {
-      modalBody.textContent = '';
-      if (contentNode) modalBody.appendChild(contentNode);
-    }
-    modalBackdrop?.classList.toggle('modal-dialogue', isDialogue);
-    gameScreen?.classList.toggle('is-dialogue-open', isDialogue);
-    modalBackdrop?.classList.remove('hidden');
-    interaction.clearTarget();
-    exitPointerLockForModal();
-    syncDockActiveState();
-    syncToastPlacement();
-    syncPauseState();
-    if (isDialogue) {
-      focusFirstInContainer(modalShell, modalBody?.querySelector('.foyer-modal-actions .btn-primary'));
-    } else {
-      focusFirstInContainer(modalShell, modalBody?.querySelector(FOCUSABLE_SELECTOR) || modalCloseBtn);
-    }
-  };
-
-  const beginPuzzleModal = (dockTab = null) => {
-    if (!modalOpen && !puzzleModalOpen) {
-      modalReturnFocusEl = captureReturnFocus(modalReturnFocusEl);
-    }
-    puzzleModalOpen = true;
-    activeDockModal = dockTab;
-    if (modalOpen) closeModal({ resumeLock: false, restoreFocus: false });
-  };
-
-  const openPuzzleBackdrop = () => {
-    puzzleModalBackdrop?.classList.remove('hidden');
-    upgradeStatusGlyphsToSvg(puzzleModalBody);
-    interaction.clearTarget();
-    exitPointerLockForModal();
-    syncDockActiveState();
-    syncToastPlacement();
-    syncPauseState();
-    focusFirstInContainer(puzzleModalShell);
-  };
-
-  const closeModal = ({ resumeLock = false, restoreFocus = true } = {}) => {
-    if (!modalOpen) return;
-    modalOpen = false;
-    dialogueModalOpen = false;
-    if (!puzzleModalOpen && activeDockModal !== 'deduction') activeDockModal = null;
-    clearDialogueHeaderMeta();
-    clearModalVariantClasses();
-    modalBackdrop?.classList.remove('modal-dialogue');
-    gameScreen?.classList.remove('is-dialogue-open');
-    modalBackdrop?.classList.add('hidden');
-    if (inGame && resumeLock && !puzzleModalOpen) {
-      const shouldRelock =
-        wasLockedBeforeModal && !isTouchMode() && !player.isPointerLockUnavailable();
-      wasLockedBeforeModal = false;
-      isPaused = false;
-      if (shouldRelock) player.requestLock();
-    } else if (!puzzleModalOpen && !modalOpen) {
-      wasLockedBeforeModal = false;
-    }
-    syncDockActiveState();
-    syncToastPlacement();
-    syncPauseState();
-    if (!modalOpen && !puzzleModalOpen) {
-      const target = modalReturnFocusEl;
-      modalReturnFocusEl = null;
-      if (restoreFocus && !player.isLocked()) restoreFocusSafe(target);
-    }
-  };
-
-  const closePuzzleModal = ({ resumeLock = false, restoreFocus = true } = {}) => {
-    if (!puzzleModalOpen) return;
-    puzzleModalOpen = false;
-    if (!modalOpen && activeDockModal === 'deduction') activeDockModal = null;
-    puzzleModalShell?.classList.remove('is-ending');
-    puzzleModalBackdrop?.classList.add('hidden');
-    if (inGame && resumeLock && !modalOpen) {
-      const shouldRelock =
-        wasLockedBeforeModal && !isTouchMode() && !player.isPointerLockUnavailable();
-      wasLockedBeforeModal = false;
-      isPaused = false;
-      if (shouldRelock) player.requestLock();
-    } else if (!modalOpen && !puzzleModalOpen) {
-      wasLockedBeforeModal = false;
-    }
-    syncDockActiveState();
-    syncToastPlacement();
-    syncPauseState();
-    if (!modalOpen && !puzzleModalOpen) {
-      const target = modalReturnFocusEl;
-      modalReturnFocusEl = null;
-      if (restoreFocus && !player.isLocked()) restoreFocusSafe(target);
     }
   };
 
@@ -1086,6 +806,95 @@ export function initFoyerApp(canvas) {
     syncSaveSummary();
   };
 
+  let auditoriumInteractions = null;
+  let officeInteractions = null;
+  let backstageInteractions = null;
+  let boothInteractions = null;
+  let dressingInteractions = null;
+  let room13Interactions = null;
+
+  modals = createModals3D({
+    dom: {
+      gameScreen,
+      modalBackdrop,
+      modalShell,
+      modalHeader,
+      modalTitle,
+      modalCloseBtn,
+      modalBody,
+      puzzleModalBackdrop,
+      puzzleModalShell,
+      puzzleModalTitle,
+      puzzleModalBody,
+      pauseOverlay,
+      dockNotebook,
+      dockEvidence,
+      dockMap,
+      dockDeduction,
+      toastEl,
+    },
+    getState: () => state,
+    getSettings: () => settings,
+    getActiveRoomId: () => activeRoomId,
+    isInGame: () => inGame,
+    isRoomTransitioning: () => isRoomTransitioning,
+    isTouchMode,
+    isEnteringBlockingTitle: () => enteringFoyer || dispatchCall.isActive() || exteriorWalk.isActive(),
+    canUnlockAuditoriumDoor,
+    player,
+    audio,
+    unlockAudio: () => unlockAudio(),
+    applySettings: (patch) => applySettings(patch),
+    syncMuteButtonVisual: (...args) => syncMuteButtonVisual(...args),
+    setPaused: (val) => {
+      isPaused = val;
+    },
+    setSuppressUnlockPause: (val) => {
+      suppressUnlockPause = val;
+    },
+    syncPauseState,
+    clearInteractionTarget: () => interaction?.clearTarget?.(),
+    showToast,
+    onStateChange: handleStateChange,
+    saveStateAndSyncHud: () => {
+      save3dState(state);
+      syncHudState();
+      syncSaveSummary();
+    },
+    saveStateAndSyncSummary: () => {
+      save3dState(state);
+      syncSaveSummary();
+    },
+    transitionToRoom: (roomId, spawnId) => transitionToRoom(roomId, spawnId),
+    showScreen: (name) => showScreen(name),
+    beginNewGamePrologue: () => beginNewGamePrologue(),
+    onInspectDressingMirror: () =>
+      dressingInteractions?.handleInteract?.({ id: 'dr_mirror', label: 'Chiếc gương nứt' }),
+    onPlayFakeKnock: () => auditoriumInteractions?.playCurtainFakeKnock?.(),
+    onPlayStageEcho: () => auditoriumInteractions?.playStageEcho?.(),
+    onPlayCassetteClick: () => room13Interactions?.playCassetteClick?.(),
+    onPlayRoom13EchoChime: () => room13Interactions?.playEchoChime?.(),
+  });
+
+  const {
+    openModal,
+    closeModal,
+    closePuzzleModal,
+    openBlueprintModal,
+    openLightPuzzleModal,
+    openSoundCompareModal,
+    openCassetteModal,
+    openTimelineModal,
+    openDeductionModal,
+    openEndingModal,
+    openTitleSettingsModal,
+    openHintModal,
+    openMapModal,
+    openEvidenceModal,
+    openNotebookModal,
+    openDeductionFromDock,
+  } = modals;
+
   const foyerInteractions = createFoyerInteractions({
     getState: () => state,
     onStateChange: handleStateChange,
@@ -1097,458 +906,6 @@ export function initFoyerApp(canvas) {
     navigateToRoom: (roomId, spawnId) => transitionToRoom(roomId, spawnId),
     scheduleTimeout,
   });
-
-  let auditoriumInteractions = null;
-  let officeInteractions = null;
-  let backstageInteractions = null;
-  let boothInteractions = null;
-  let dressingInteractions = null;
-  let room13Interactions = null;
-
-  function openBlueprintModal() {
-    if (isRoomTransitioning) return;
-    beginPuzzleModal(null);
-    if (puzzleModalTitle) {
-      puzzleModalTitle.textContent = 'Câu đố 1 — Căn chỉnh hai bản vẽ';
-    }
-    if (puzzleModalBody) {
-      puzzleModalBody.textContent = '';
-      renderBlueprintPuzzle(puzzleModalBody, {
-        state,
-        onSolve: () => {
-          state.flags.solved_blueprint_puzzle = true;
-          addNote(
-            state,
-            'note_blueprint_solved',
-            'Chênh lệch 16 m − 12,8 m = 3,2 m xác nhận Phòng 13 nằm sau chiếc gương nứt ở Phòng hóa trang.',
-            'Hồ sơ',
-            'confirmed'
-          );
-          handleStateChange();
-          showToast('Đã khớp hai bản vẽ — lộ khoảng chênh 3,2 m sau gương nứt Phòng hóa trang.');
-        },
-        onInspectMirror: () => {
-          if (activeRoomId === 'dressing') {
-            closePuzzleModal({ resumeLock: false });
-            dressingInteractions?.handleInteract?.({ id: 'dr_mirror', label: 'Chiếc gương nứt' });
-            return;
-          }
-          closePuzzleModal({ resumeLock: true });
-          showToast('Đã đánh dấu điểm gương nứt — hãy sang Phòng hóa trang kiểm tra chiếc gương cuối hành lang.');
-        },
-        onSave: () => {
-          save3dState(state);
-          syncHudState();
-          syncSaveSummary();
-        },
-      });
-    }
-    openPuzzleBackdrop();
-  }
-
-  function openLightPuzzleModal() {
-    if (isRoomTransitioning) return;
-    beginPuzzleModal(null);
-    if (puzzleModalTitle) {
-      puzzleModalTitle.textContent = 'Câu đố 2 — Chuỗi tín hiệu ánh sáng';
-    }
-    if (puzzleModalBody) {
-      puzzleModalBody.textContent = '';
-      renderLightPuzzle(puzzleModalBody, {
-        state,
-        onSolve: () => {
-          state.flags.solved_light_sequence = true;
-          state.flags.inspected_light_log = true;
-          addEvidence(state, 'ev_light_log');
-          addNote(
-            state,
-            'note_light_log',
-            'Nhật ký đêm 14 rạng sáng 15/11/2013: 00:13 mất nguồn; 00:17 có tín hiệu cue 13 từ bàn số 2 không nguồn; 00:26 điện trở lại.',
-            'Kỹ thuật',
-            'confirmed'
-          );
-          audio.playUiClick();
-          handleStateChange();
-          showToast('Ngăn bàn cue bật mở! Đã lưu vật chứng: Nhật ký ánh sáng.');
-        },
-        onWrong: () => {
-          audio.playUiClick();
-          if (!settings.reducedFlash) {
-            const ov = document.getElementById('flash-overlay');
-            if (ov) {
-              ov.classList.remove('flash-run');
-              void ov.offsetWidth;
-              ov.classList.add('flash-run');
-            }
-          }
-          save3dState(state);
-          syncHudState();
-          syncSaveSummary();
-        },
-        onSave: () => {
-          save3dState(state);
-          syncHudState();
-          syncSaveSummary();
-        },
-      });
-    }
-    openPuzzleBackdrop();
-  }
-
-  function openSoundCompareModal() {
-    if (isRoomTransitioning) return;
-    beginPuzzleModal(null);
-    if (puzzleModalTitle) {
-      puzzleModalTitle.textContent = 'Câu đố 3 — Phân biệt tiếng gõ giả & tiếng vọng thật';
-    }
-    if (puzzleModalBody) {
-      puzzleModalBody.textContent = '';
-      renderSoundComparePuzzle(puzzleModalBody, {
-        state,
-        onPlayFake: () => auditoriumInteractions?.playCurtainFakeKnock?.(),
-        onPlayEcho: () => auditoriumInteractions?.playStageEcho?.(),
-        onSave: () => {
-          save3dState(state);
-          syncHudState();
-          syncSaveSummary();
-        },
-      });
-    }
-    openPuzzleBackdrop();
-  }
-
-  function openCassetteModal() {
-    if (isRoomTransitioning) return;
-    puzzleModalShell?.classList.remove('is-ending');
-    beginPuzzleModal(null);
-    if (puzzleModalTitle) {
-      puzzleModalTitle.textContent = 'Băng cassette của Phúc';
-    }
-    if (puzzleModalBody) {
-      puzzleModalBody.textContent = '';
-      const nextActions = document.createElement('div');
-      nextActions.className = 'foyer-modal-actions';
-      const refreshNextActions = () => {
-        nextActions.textContent = '';
-        if (!state.flags.solved_tape) return;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'btn btn-accent';
-        if (!state.flags.solved_timeline) {
-          btn.textContent = 'Mở Câu đố 4 — Dòng thời gian';
-          btn.addEventListener('click', () => {
-            audio.playUiClick();
-            openTimelineModal();
-          });
-        } else if (canOpenDeductionBoard(state)) {
-          btn.textContent = 'Mở Câu đố 5 — Bảng suy luận';
-          btn.addEventListener('click', () => {
-            audio.playUiClick();
-            openDeductionModal();
-          });
-        } else {
-          return;
-        }
-        nextActions.appendChild(btn);
-      };
-
-      renderCassettePuzzle(puzzleModalBody, {
-        state,
-        onPlayClick: () => room13Interactions?.playCassetteClick?.(),
-        onSolve: () => {
-          state.flags.solved_tape = true;
-          if (activeRoomId === 'room13') {
-            room13Interactions?.playEchoChime?.();
-          } else {
-            audio.playEcho0013();
-          }
-          audio.emitSubtitle?.(
-            '[băng cassette]',
-            '“Vân, mọi người ra hết chưa? Có tiếng ở trong phòng cũ. Bạch Liễu. Chuyến cuối. Có một ghế không có tên.”',
-            'echo',
-            3800
-          );
-          addNote(
-            state,
-            'note_tape_solved',
-            'Băng của Phúc đã ghép hoàn chỉnh: nhắc Bạch Liễu, chuyến cuối, và “một ghế không có tên”.',
-            'Phòng 13',
-            'confirmed'
-          );
-          handleStateChange();
-          refreshNextActions();
-          showToast(
-            canOpenDeductionBoard(state) && !state.flags.submitted_final_deduction
-              ? 'Đã hoàn tất điều tra! Bảng suy luận cuối tập đã mở.'
-              : 'Đã giải mã băng ghi âm của Phúc.'
-          );
-        },
-        onSave: () => {
-          save3dState(state);
-          syncHudState();
-          syncSaveSummary();
-        },
-      });
-      refreshNextActions();
-      puzzleModalBody.appendChild(nextActions);
-    }
-    openPuzzleBackdrop();
-  }
-
-  const canOpenTimelinePuzzle = () =>
-    Boolean(state.flags.solved_tape || state.flags.found_train_ticket || state.flags.solved_timeline);
-
-  function openTimelineModal() {
-    if (isRoomTransitioning) return;
-    if (!canOpenTimelinePuzzle()) {
-      showToast('Chưa đủ đầu mối để dựng dòng thời gian. Hãy tiếp tục điều tra thêm.');
-      return;
-    }
-    puzzleModalShell?.classList.remove('is-ending');
-    beginPuzzleModal(null);
-    if (puzzleModalTitle) {
-      puzzleModalTitle.textContent = 'Câu đố 4 — Dựng dòng thời gian đêm 14 rạng sáng 15/11/2013';
-    }
-    if (puzzleModalBody) {
-      puzzleModalBody.textContent = '';
-      const nextActions = document.createElement('div');
-      nextActions.className = 'foyer-modal-actions';
-      const refreshNextActions = () => {
-        nextActions.textContent = '';
-        if (!canOpenDeductionBoard(state)) return;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'btn btn-accent';
-        btn.textContent = 'Mở Câu đố 5 — Bảng suy luận';
-        btn.addEventListener('click', () => {
-          audio.playUiClick();
-          openDeductionModal();
-        });
-        nextActions.appendChild(btn);
-      };
-
-      renderTimelinePuzzle(puzzleModalBody, {
-        state,
-        onSolve: () => {
-          state.flags.solved_timeline = true;
-          addNote(
-            state,
-            'note_timeline_done',
-            'Dòng thời gian đã khớp: 23:58 → 00:13 → 00:17 → 00:20 → 00:26 → Chưa rõ.',
-            'Thời gian',
-            'confirmed'
-          );
-          handleStateChange();
-          refreshNextActions();
-          if (canOpenDeductionBoard(state) && !state.flags.submitted_final_deduction) {
-            showToast('Đã hoàn tất điều tra! Bảng suy luận cuối tập đã mở.');
-          } else {
-            const missing = getDeductionBoardMissingSteps(state);
-            showToast(
-              missing.length
-                ? `Đã khớp Dòng thời gian! Hoàn tất thêm để mở Bảng suy luận: ${missing.join('; ')}.`
-                : 'Dòng thời gian đã khớp.'
-            );
-          }
-        },
-        onSave: () => {
-          save3dState(state);
-          syncHudState();
-          syncSaveSummary();
-        },
-      });
-      refreshNextActions();
-      puzzleModalBody.appendChild(nextActions);
-    }
-    openPuzzleBackdrop();
-  }
-
-  function openDeductionModal() {
-    if (isRoomTransitioning) return;
-    if (!canOpenDeductionBoard(state)) {
-      const missing = getDeductionBoardMissingSteps(state);
-      showToast(
-        `Bảng suy luận chỉ mở sau khi hoàn tất điều tra. Còn thiếu: ${missing.join('; ')}.`
-      );
-      return;
-    }
-    puzzleModalShell?.classList.remove('is-ending');
-    beginPuzzleModal('deduction');
-    if (puzzleModalTitle) {
-      puzzleModalTitle.textContent = 'Câu đố 5 — Bảng suy luận & Kết luận cuối';
-    }
-    if (puzzleModalBody) {
-      puzzleModalBody.textContent = '';
-      renderDeductionBoard(puzzleModalBody, {
-        state,
-        onGroupsSolved: () => {
-          state.flags.solved_deduction_groups = true;
-          handleStateChange();
-          showToast('Bốn nhóm vật chứng đã khớp logic.');
-        },
-        onFinalSolved: () => {
-          state.flags.submitted_final_deduction = true;
-          state.screen = 'ending';
-          handleStateChange();
-          openEndingModal({ fromDock: true });
-        },
-        onOpenTimeline: openTimelineModal,
-        onGoOffice: () => {
-          closePuzzleModal({ resumeLock: false });
-          if (activeRoomId !== 'office') {
-            transitionToRoom('office', 'office_from_foyer');
-          } else {
-            isPaused = false;
-            wasLockedBeforeModal = false;
-            if (!isTouchMode() && !player.isPointerLockUnavailable()) {
-              player.requestLock();
-            }
-            syncPauseState();
-          }
-        },
-        onSave: () => {
-          save3dState(state);
-          syncHudState();
-          syncSaveSummary();
-        },
-      });
-      if (state.flags.submitted_final_deduction) {
-        const actions = document.createElement('div');
-        actions.className = 'foyer-modal-actions';
-        const endBtn = document.createElement('button');
-        endBtn.type = 'button';
-        endBtn.className = 'btn btn-accent';
-        endBtn.textContent = 'Xem màn kết Tập 1';
-        endBtn.addEventListener('click', () => {
-          audio.playUiClick();
-          openEndingModal({ fromDock: true });
-        });
-        actions.appendChild(endBtn);
-        puzzleModalBody.appendChild(actions);
-      }
-    }
-    openPuzzleBackdrop();
-  }
-
-  function openEndingModal({ fromDock = false } = {}) {
-    if (isRoomTransitioning) return;
-    beginPuzzleModal(fromDock ? 'deduction' : null);
-    puzzleModalShell?.classList.add('is-ending');
-    if (puzzleModalTitle) {
-      puzzleModalTitle.textContent = 'Nhà Hát Màn Đen — Hồ sơ đã khép một nửa';
-    }
-    if (puzzleModalBody) {
-      puzzleModalBody.textContent = '';
-
-      const kicker = document.createElement('p');
-      kicker.className = 'series-kicker ending-kicker-3d';
-      kicker.textContent = 'KẾT THÚC TẬP 1 • HỒ SƠ MỞ';
-      puzzleModalBody.appendChild(kicker);
-
-      const dlgWrap = document.createElement('div');
-      dlgWrap.className = 'ending-dialogue';
-      for (const line of DIALOGUES.ending_dialogue) {
-        const item = document.createElement('div');
-        item.className = 'note-item';
-        const strong = document.createElement('strong');
-        strong.textContent = `${CHARACTERS[line.speaker]?.name || line.speaker}: `;
-        item.append(strong, document.createTextNode(line.text));
-        dlgWrap.appendChild(item);
-      }
-      puzzleModalBody.appendChild(dlgWrap);
-
-      const ticketBox = document.createElement('div');
-      ticketBox.className = 'ending-ticket-box';
-      const artWrap = document.createElement('div');
-      artWrap.innerHTML = renderEvidenceSvg('ev_train_ticket');
-      const copyWrap = document.createElement('div');
-      copyWrap.className = 'ending-ticket-copy';
-      const h3 = document.createElement('h3');
-      h3.textContent = 'Vé tàu: Vọng Lâm → Ga Bạch Liễu';
-      const desc = document.createElement('p');
-      desc.textContent = 'Ngày 14/11/2013 • Chuyến cuối • Ghế 13 • Tên hành khách bị cào mất.';
-      const hook = document.createElement('p');
-      hook.className = 'ending-hook';
-      hook.textContent = '“Bạch Liễu… chuyến cuối… có một ghế không có tên.”';
-      const note = document.createElement('p');
-      note.className = 'ending-tally-note';
-      note.append(
-        document.createTextNode('Góc vé có dấu '),
-        Object.assign(document.createElement('strong'), { textContent: '13 nét gạch' }),
-        document.createTextNode(
-          ' khắc thủ công — chưa giải thích được, không tự coi là dấu hiệu siêu nhiên. Chưa có bằng chứng xác nhận Phúc đã lên tàu. Hồ sơ tiếp theo mở tại '
-        ),
-        Object.assign(document.createElement('strong'), { textContent: 'Ga Bạch Liễu' }),
-        document.createTextNode('.')
-      );
-      copyWrap.append(h3, desc, hook, note);
-      ticketBox.append(artWrap, copyWrap);
-      puzzleModalBody.appendChild(ticketBox);
-
-      const summary = document.createElement('div');
-      summary.className = 'ending-summary';
-      const summaryRows = [
-        [
-          'Khoa:',
-          'Có lý do thật để tìm dấu vết Phúc trước đợt cải tạo, nhưng đã thao túng điều tra viên bằng tiếng gõ và dãy đèn giả — vẫn chịu trách nhiệm trong hồ sơ, không mặc định đáng tin.',
-        ],
-        [
-          'Hòa:',
-          'Nỗi sợ năm 2013 giải thích vì sao bà bịt phòng 13 và sửa sơ đồ, nhưng không xóa trách nhiệm nói dối suốt 13 năm.',
-        ],
-        [
-          'Vân:',
-          'Sửa lời khai sau khi đối chiếu lịch tập và ảnh đội diễn: nghe Phúc gọi (00:17), thấy vào phòng (00:20); không biết tên phòng hay chuyện xảy ra sau 00:26.',
-        ],
-        [
-          'Hiện tượng 00:13:',
-          'Không do Khoa hay nguồn điện nhà hát tạo ra. Số phận Phúc tiếp tục để mở.',
-        ],
-      ];
-      for (const [label, text] of summaryRows) {
-        const card = document.createElement('div');
-        const strong = document.createElement('strong');
-        strong.textContent = `${label} `;
-        card.append(strong, document.createTextNode(text));
-        summary.appendChild(card);
-      }
-      puzzleModalBody.appendChild(summary);
-
-      const actions = document.createElement('div');
-      actions.className = 'ending-actions';
-      const makeBtn = (label, cls, onClick) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = `btn ${cls}`;
-        b.textContent = label;
-        b.addEventListener('click', () => {
-          audio.playUiClick();
-          onClick();
-        });
-        return b;
-      };
-      actions.append(
-        makeBtn('Xem lại Bảng suy luận', 'btn-ghost', () => openDeductionModal()),
-        makeBtn('Quay lại nhà hát', 'btn-primary', () => {
-          state.screen = 'game';
-          save3dState(state);
-          syncSaveSummary();
-          closePuzzleModal({ resumeLock: true });
-        }),
-        makeBtn('Chơi lại từ đầu', 'btn-accent', () => {
-          closePuzzleModal({ resumeLock: false });
-          showScreen('title');
-          beginNewGamePrologue();
-        }),
-        makeBtn('Về màn hình chính', 'btn-ghost', () => {
-          closePuzzleModal({ resumeLock: false });
-          showScreen('title');
-        })
-      );
-      puzzleModalBody.appendChild(actions);
-    }
-    openPuzzleBackdrop();
-  }
 
   const updateSharedAtmosphere = (dt = 0) => {
     if (!foyerRoom || !auditoriumRoom) return;
@@ -1845,8 +1202,8 @@ export function initFoyerApp(canvas) {
     if (isRoomTransitioning || !inGame) return false;
     isRoomTransitioning = true;
     const prevRoomId = activeRoomId;
-    if (modalOpen) closeModal({ resumeLock: false });
-    if (puzzleModalOpen) closePuzzleModal({ resumeLock: false });
+    if (modals.isModalOpen()) closeModal({ resumeLock: false });
+    if (modals.isPuzzleModalOpen()) closePuzzleModal({ resumeLock: false });
     syncPauseState();
     interaction.clearTarget();
     hideKhoaBubble();
@@ -2268,179 +1625,6 @@ export function initFoyerApp(canvas) {
   syncSettingsUi();
   bindRangeAndToggle();
 
-  const openTitleSettingsModal = () => {
-    if (enteringFoyer || dispatchCall.isActive() || exteriorWalk.isActive()) return;
-    const form = document.createElement('div');
-    form.className = 'settings-modal-form';
-
-    const makeCheck = (labelText, checked, onChange) => {
-      const label = document.createElement('label');
-      label.className = 'pause-toggle';
-      const input = document.createElement('input');
-      input.type = 'checkbox';
-      input.checked = checked;
-      input.addEventListener('change', () => onChange(input.checked));
-      const span = document.createElement('span');
-      span.textContent = labelText;
-      label.append(input, span);
-      return label;
-    };
-
-    const makeRange = (labelText, min, max, step, value, format, onChange, ariaLabel = '') => {
-      const label = document.createElement('label');
-      label.className = 'pause-range';
-      const head = document.createElement('span');
-      head.className = 'pause-range-head';
-      const title = document.createElement('span');
-      title.textContent = labelText;
-      const out = document.createElement('output');
-      out.textContent = format(value);
-      head.append(title, out);
-      const input = document.createElement('input');
-      input.type = 'range';
-      input.min = String(min);
-      input.max = String(max);
-      input.step = String(step);
-      input.value = String(value);
-      if (ariaLabel) input.setAttribute('aria-label', ariaLabel);
-      input.addEventListener('input', () => {
-        const num = Number(input.value);
-        out.textContent = format(num);
-        onChange(num);
-      });
-      label.append(head, input);
-      return label;
-    };
-
-    const audioFieldset = document.createElement('fieldset');
-    audioFieldset.className = 'pause-settings pause-audio-settings';
-    const audioLegend = document.createElement('legend');
-    audioLegend.textContent = 'Âm thanh';
-    const audioHead = document.createElement('div');
-    audioHead.className = 'pause-audio-head';
-    const modalMuteStatus = document.createElement('span');
-    modalMuteStatus.className = 'pause-audio-status';
-    const modalMuteBtn = document.createElement('button');
-    modalMuteBtn.type = 'button';
-    modalMuteBtn.className = 'btn btn-sm pause-mute-btn';
-    const volOnIcon = createSvgIcon(
-      [
-        { d: 'M11 5L6 9H2v6h4l5 4V5z' },
-        { d: 'M15.54 8.46a5 5 0 0 1 0 7.07' },
-        { d: 'M19.07 4.93a10 10 0 0 1 0 14.14' },
-      ],
-      16,
-      'icon-volume-on'
-    );
-    volOnIcon.setAttribute('viewBox', '0 0 24 24');
-    const volOffIcon = createSvgIcon(
-      [{ d: 'M11 5L6 9H2v6h4l5 4V5z' }, { d: 'M23 9l-6 6M17 9l6 6' }],
-      16,
-      'icon-volume-off'
-    );
-    volOffIcon.setAttribute('viewBox', '0 0 24 24');
-    const modalMuteLabel = document.createElement('span');
-    modalMuteBtn.append(volOnIcon, volOffIcon, modalMuteLabel);
-    audioHead.append(modalMuteStatus, modalMuteBtn);
-
-    const modalSliders = document.createElement('div');
-    modalSliders.className = 'pause-audio-sliders';
-    modalSliders.append(
-      makeRange('Nhạc nền', 0, 100, 1, Math.round(settings.musicVolume * 100), (v) => `${Math.round(v)}%`, (v) => applySettings({ musicVolume: clamp(v / 100, 0, 1) }), 'Âm lượng nhạc nền'),
-      makeRange('Hiệu ứng', 0, 100, 1, Math.round(settings.sfxVolume * 100), (v) => `${Math.round(v)}%`, (v) => applySettings({ sfxVolume: clamp(v / 100, 0, 1) }), 'Âm lượng hiệu ứng'),
-      makeRange('Thoại/Băng', 0, 100, 1, Math.round(settings.voiceVolume * 100), (v) => `${Math.round(v)}%`, (v) => applySettings({ voiceVolume: clamp(v / 100, 0, 1) }), 'Âm lượng thoại và băng')
-    );
-
-    syncMuteButtonVisual(modalMuteBtn, modalMuteLabel, modalMuteStatus, modalSliders);
-    modalMuteBtn.addEventListener('click', () => {
-      unlockAudio();
-      const nextMuted = !settings.muted;
-      applySettings({ muted: nextMuted });
-      syncMuteButtonVisual(modalMuteBtn, modalMuteLabel, modalMuteStatus, modalSliders);
-      if (!nextMuted) audio.playUiClick();
-    });
-    audioFieldset.append(audioLegend, audioHead, modalSliders);
-
-    const accessFieldset = document.createElement('fieldset');
-    accessFieldset.className = 'pause-settings';
-    const accessLegend = document.createElement('legend');
-    accessLegend.textContent = 'Tiếp cận & điều khiển';
-    accessFieldset.append(
-      accessLegend,
-      makeCheck('Phụ đề & chỉ báo sóng âm', settings.subtitlesEnabled, (v) => applySettings({ subtitlesEnabled: v })),
-      makeCheck('Giảm chớp sáng', settings.reducedFlash, (v) => applySettings({ reducedFlash: v })),
-      makeCheck('Giảm rung máy ảnh', settings.reducedShake, (v) => applySettings({ reducedShake: v })),
-      makeCheck('Lắc đầu nhẹ khi bước', settings.headBobEnabled, (v) => applySettings({ headBobEnabled: v })),
-      makeRange('Độ nhạy chuột', 0.0008, 0.005, 0.0002, settings.mouseSensitivity, (v) => v.toFixed(4), (v) => applySettings({ mouseSensitivity: v })),
-      makeRange('Góc nhìn (FOV dọc)', 45, 75, 1, Math.round(settings.fov), (v) => `${Math.round(v)}°`, (v) => applySettings({ fov: v }))
-    );
-
-    form.append(audioFieldset, accessFieldset);
-    openModal('Tùy chọn tiếp cận & điều khiển', form);
-  };
-
-  const openHintModal = () => {
-    if (isRoomTransitioning) return;
-    const key = getActiveHintContext(state);
-    const hint = HINTS[key] || HINTS.chapter1;
-    const total = hint.levels.length;
-    if (!state.openedHints || typeof state.openedHints !== 'object') {
-      state.openedHints = {};
-    }
-    if (Number(state.openedHints[key] || 0) === 0) {
-      state.openedHints[key] = 1;
-      save3dState(state);
-      syncSaveSummary();
-    }
-
-    const body = document.createElement('div');
-    body.className = 'foyer-list-modal';
-    const meta = document.createElement('p');
-    meta.className = 'foyer-meta';
-    meta.textContent = hint.title;
-    body.appendChild(meta);
-
-    const list = document.createElement('ul');
-    list.className = 'foyer-list';
-    body.appendChild(list);
-
-    const actions = document.createElement('div');
-    actions.className = 'foyer-modal-actions';
-    const nextBtn = document.createElement('button');
-    nextBtn.type = 'button';
-    nextBtn.className = 'btn btn-accent';
-    actions.appendChild(nextBtn);
-    body.appendChild(actions);
-
-    const renderLevels = () => {
-      const count = Math.min(total, Number(state.openedHints[key] || 0));
-      list.textContent = '';
-      for (let i = 0; i < count; i++) {
-        const li = document.createElement('li');
-        li.className = 'foyer-list-item';
-        const strong = document.createElement('strong');
-        strong.textContent = `Gợi ý ${i + 1}`;
-        const p = document.createElement('p');
-        p.textContent = hint.levels[i];
-        li.append(strong, p);
-        list.appendChild(li);
-      }
-      nextBtn.disabled = count >= total;
-      nextBtn.textContent = count >= total ? `Đã mở đủ ${total} mức gợi ý` : `Mở gợi ý mức ${count + 1}/${total}`;
-    };
-
-    nextBtn.addEventListener('click', () => {
-      audio.playUiClick();
-      state.openedHints[key] = Math.min(total, Number(state.openedHints[key] || 0) + 1);
-      save3dState(state);
-      syncSaveSummary();
-      renderLevels();
-    });
-
-    renderLevels();
-    openModal('Gợi ý', body);
-  };
-
   const unlockAudio = () => {
     audio.unlock();
     syncAudioOutputs();
@@ -2450,7 +1634,7 @@ export function initFoyerApp(canvas) {
   const showScreen = (name) => {
     inGame = name === 'game';
     isPaused = false;
-    wasLockedBeforeModal = false;
+    modals.resetModalLockState();
     enteringFoyer = false;
     titleScreen?.classList.remove('is-entering', 'is-entering-reduced');
     titleScreen?.classList.toggle('active', !inGame);
@@ -2614,559 +1798,23 @@ export function initFoyerApp(canvas) {
     return false;
   };
 
-  const renderTheaterFloorplanSvg = (curState, currentRoomId) => {
-    const revealRoom13 = Boolean(curState.flags.opened_hidden_door || curState.flags.entered_echo);
-    const fontSans = "'Segoe UI', system-ui, -apple-system, sans-serif";
-    const lockGlyph = (cx, cy, { size = 1, badge = false, color = '#e07a7a' } = {}) => {
-      const s = size;
-      return `<g transform="translate(${cx},${cy}) scale(${s})">
-        ${badge ? '<circle cx="0" cy="0" r="8.5" fill="#241215" stroke="#b9565a" stroke-width="1.4"/>' : ''}
-        <path d="M-3 -1v-2.2a3 3 0 0 1 6 0V-1" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round"/>
-        <rect x="-4.4" y="-1" width="8.8" height="6.4" rx="1.2" fill="${color}"/>
-      </g>`;
-    };
-
-    const drawRoomBox = ({ id, x, y, w, h, title, sub = '', dashed = false, currentFill = '#5b1a23', openFill = '#1d2633', lockFill = 'url(#u1-locked-hatch)', showCornerLock = true }) => {
-      const unlocked = isSceneUnlocked(curState, id);
-      const isCurrent = id === currentRoomId;
-      const fill = isCurrent ? currentFill : unlocked ? openFill : lockFill;
-      const stroke = isCurrent ? '#f0cf88' : dashed ? '#8ecae6' : unlocked ? '#7693ab' : '#404856';
-      const sw = isCurrent ? 2.8 : dashed ? 2 : 1.6;
-      const dashAttr = dashed ? ' stroke-dasharray="6 4"' : '';
-      const textFill = unlocked || isCurrent ? '#f5efe4' : '#B8B3A8';
-      const subFill = isCurrent ? '#f2d8a2' : unlocked ? '#a9c1d4' : '#B8B3A8';
-      const cx = x + w / 2;
-
-      let titleY = y + h / 2 + (sub ? -3 : 4);
-      let subY = titleY + 16;
-      let pillSvg = '';
-      if (isCurrent) {
-        if (h <= 72) {
-          titleY = y + (sub ? 22 : 26);
-          subY = y + 36;
-          const pillW = Math.min(w - 14, 78);
-          pillSvg = `<rect x="${cx - pillW / 2}" y="${y + h - 22}" width="${pillW}" height="15" rx="7.5" fill="#f0cf88"/>
-            <text x="${cx}" y="${y + h - 11.2}" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1a110b" letter-spacing="0.4" font-family="${fontSans}">ĐANG ĐỨNG</text>`;
-        } else {
-          titleY = y + h / 2 - (sub ? 11 : 4);
-          subY = titleY + 16;
-          const pillY = sub ? subY + 9 : titleY + 10;
-          pillSvg = `<rect x="${cx - 41}" y="${pillY}" width="82" height="17" rx="8.5" fill="#f0cf88"/>
-            <text x="${cx}" y="${pillY + 11.6}" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1a110b" letter-spacing="0.4" font-family="${fontSans}">ĐANG ĐỨNG</text>`;
-        }
-      }
-
-      const cornerLock = !unlocked && showCornerLock
-        ? lockGlyph(x + w - 13, y + 13, { size: 0.85, color: '#B8B3A8' })
-        : '';
-
-      const subSvg = sub
-        ? `<text x="${cx}" y="${subY}" text-anchor="middle" font-size="${h <= 72 ? 9.5 : 10.5}" fill="${subFill}" font-family="${fontSans}">${sub}</text>`
-        : '';
-
-      return `<g data-room-id="${id}">
-        <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${dashAttr}/>
-        ${isCurrent ? `<circle cx="${x + 12}" cy="${y + 12}" r="3.5" fill="#f0cf88"/>` : ''}
-        <text x="${cx}" y="${titleY}" text-anchor="middle" font-size="${h <= 72 ? 12.2 : 13.2}" font-weight="700" fill="${textFill}" font-family="${fontSans}">${title}</text>
-        ${subSvg}
-        ${pillSvg}
-        ${cornerLock}
-      </g>`;
-    };
-
-    const drawDoorLink = (x1, y1, x2, y2, unlocked, { label = '', labelX = 0, labelY = 0, align = 'middle' } = {}) => {
-      const mx = (x1 + x2) / 2;
-      const my = (y1 + y2) / 2;
-      const stroke = unlocked ? '#77b892' : '#8a4a4e';
-      const dash = unlocked ? '' : ' stroke-dasharray="3 3"';
-      const line = `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${unlocked ? 3.5 : 2.2}"${dash}/>`;
-      const marker = unlocked
-        ? `<circle cx="${mx}" cy="${my}" r="4.2" fill="#182b22" stroke="#77b892" stroke-width="1.8"/>`
-        : lockGlyph(mx, my, { size: 0.78, badge: true, color: '#e69090' });
-      const labelSvg = label
-        ? `<text x="${labelX}" y="${labelY}" text-anchor="${align}" font-size="9.5" fill="${unlocked ? '#a9d5bc' : '#c69898'}" font-family="${fontSans}">${label}</text>`
-        : '';
-      return line + marker + labelSvg;
-    };
-
-    const audDoorOpen = canUnlockAuditoriumDoor();
-    const officeOpen = isDoorUnlocked('door_foyer_to_office', curState);
-    const bsOpen = isDoorUnlocked('door_aud_to_bs', curState);
-    const audBoothOpen = isDoorUnlocked('door_aud_to_booth', curState);
-    const bsBoothOpen = isDoorUnlocked('door_bs_to_booth', curState);
-    const bsDressingOpen = isDoorUnlocked('door_bs_to_dressing', curState);
-    const officeDressingOpen = isDoorUnlocked('door_office_to_dressing', curState);
-    const r13DoorOpen = isDoorUnlocked('door_dressing_to_room13', curState);
-
-    // 12 ô vạch tượng trưng cho 12 phòng hóa trang dọc hành lang 12,8 m
-    const cubicleTicks = Array.from({ length: 12 }, (_, i) => {
-      const tx = 432 + i * 20.5;
-      return `<line x1="${tx.toFixed(1)}" y1="80" x2="${tx.toFixed(1)}" y2="87" stroke="#5b7287" stroke-width="1.4"/>`;
-    }).join('');
-
-    const dimBrackets = revealRoom13
-      ? `<g font-family="${fontSans}" font-weight="700" text-anchor="middle">
-          <line x1="418" y1="36" x2="782" y2="36" stroke="#8ecae6" stroke-width="1.6"/>
-          <line x1="418" y1="30" x2="418" y2="42" stroke="#8ecae6" stroke-width="1.6"/>
-          <line x1="782" y1="30" x2="782" y2="42" stroke="#8ecae6" stroke-width="1.6"/>
-          <rect x="548" y="25" width="104" height="19" rx="4" fill="#0c1017"/>
-          <text x="600" y="39" font-size="11.5" fill="#b8e3f5">Tổng 16,0 m</text>
-
-          <line x1="418" y1="64" x2="674" y2="64" stroke="#b69f78" stroke-width="1.4"/>
-          <line x1="418" y1="59" x2="418" y2="69" stroke="#b69f78" stroke-width="1.4"/>
-          <line x1="674" y1="59" x2="674" y2="69" stroke="#b69f78" stroke-width="1.4"/>
-          <rect x="518" y="54" width="56" height="17" rx="3" fill="#0c1017"/>
-          <text x="546" y="66.5" font-size="10.5" fill="#e8c589">12,8 m</text>
-
-          <line x1="686" y1="64" x2="782" y2="64" stroke="#8ecae6" stroke-width="1.4" stroke-dasharray="4 3"/>
-          <line x1="686" y1="59" x2="686" y2="69" stroke="#8ecae6" stroke-width="1.4"/>
-          <line x1="782" y1="59" x2="782" y2="69" stroke="#8ecae6" stroke-width="1.4"/>
-          <rect x="712" y="54" width="44" height="17" rx="3" fill="#0c1017"/>
-          <text x="734" y="66.5" font-size="10.5" fill="#8ecae6">3,2 m</text>
-        </g>`
-      : `<g font-family="${fontSans}" font-weight="700" text-anchor="middle">
-          <line x1="418" y1="60" x2="674" y2="60" stroke="#b69f78" stroke-width="1.5"/>
-          <line x1="418" y1="54" x2="418" y2="66" stroke="#b69f78" stroke-width="1.5"/>
-          <line x1="674" y1="54" x2="674" y2="66" stroke="#b69f78" stroke-width="1.5"/>
-          <rect x="514" y="50" width="64" height="18" rx="3" fill="#0c1017"/>
-          <text x="546" y="63" font-size="11" fill="#e8c589">12,8 m</text>
-        </g>`;
-
-    const room13Svg = revealRoom13
-      ? `${drawDoorLink(674, 115, 686, 115, r13DoorOpen, { label: 'Gương nứt', labelX: 680, labelY: 168, align: 'middle' })}
-        ${drawRoomBox({
-          id: 'room13',
-          x: 686,
-          y: 80,
-          w: 96,
-          h: 70,
-          title: 'Phòng 13',
-          sub: '3,2 m',
-          dashed: true,
-          currentFill: '#12364a',
-          openFill: '#0e2432',
-        })}
-        <line x1="786" y1="84" x2="786" y2="146" stroke="#5f94ad" stroke-width="2" stroke-dasharray="3 3"/>`
-      : `<line x1="678" y1="84" x2="678" y2="146" stroke="#62574c" stroke-width="3"/>`;
-
-    const extBadge = curState.flags.found_train_ticket
-      ? `<g transform="translate(36,376)">
-          <rect width="172" height="30" rx="6" fill="#0f2533" stroke="#8ecae6" stroke-width="1.5"/>
-          <text x="86" y="19" text-anchor="middle" font-size="10.2" font-weight="600" fill="#c2e8f8" font-family="${fontSans}">Hướng Ga Bạch Liễu →</text>
-        </g>`
-      : '';
-
-    const extActive = currentRoomId === 'exterior';
-    const extSvg = `<g data-room-id="exterior">
-      <line x1="302" y1="368" x2="302" y2="383" stroke="#77b892" stroke-width="3"/>
-      <polygon points="302,368 297,375 307,375" fill="#77b892"/>
-      <rect x="234" y="383" width="136" height="27" rx="5" fill="${extActive ? '#5b1a23' : '#1b222c'}" stroke="${extActive ? '#f0cf88' : '#7693ab'}" stroke-width="${extActive ? 2.4 : 1.5}"/>
-      <text x="302" y="400.5" text-anchor="middle" font-size="10.8" font-weight="600" fill="#f1eadc" font-family="${fontSans}">Ngoài phố (Lối vào)</text>
-    </g>`;
-
-    // Cửa đôi đỏ nổi bật nối Sảnh <-> Khán phòng
-    const doubleRedDoorSvg = `<g>
-      <rect x="284" y="284" width="36" height="22" fill="#180b0d"/>
-      <rect x="285" y="291" width="16" height="8" rx="1.5" fill="#9e2d38" stroke="#e8c589" stroke-width="1.2"/>
-      <rect x="303" y="291" width="16" height="8" rx="1.5" fill="#9e2d38" stroke="#e8c589" stroke-width="1.2"/>
-      ${audDoorOpen ? '' : lockGlyph(302, 295, { size: 0.72, badge: true, color: '#f0a2a2' })}
-      <text x="274" y="298.5" text-anchor="end" font-size="9.5" font-weight="600" fill="#e6b8a2" font-family="${fontSans}">Cửa đôi đỏ</text>
-    </g>`;
-
-    const mapAria = revealRoom13
-      ? 'Mặt bằng Nhà Hát Màn Đen gồm Phòng 13 nét đứt sau Phòng hóa trang'
-      : 'Mặt bằng Nhà Hát Màn Đen';
-
-    return `<svg viewBox="0 0 820 420" class="u1-map-svg" role="img" aria-label="${mapAria}">
-      <defs>
-        <pattern id="u1-locked-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="8" height="8" fill="#12151c"/>
-          <line x1="0" y1="0" x2="0" y2="8" stroke="#1e232d" stroke-width="3"/>
-        </pattern>
-      </defs>
-      <rect width="820" height="420" rx="8" fill="#0c1017"/>
-      <g opacity="0.16" stroke="#4f6073" stroke-width="0.6">
-        <line x1="20" y1="150" x2="800" y2="150"/>
-        <line x1="20" y1="284" x2="800" y2="284"/>
-      </g>
-
-      <!-- La bàn hướng Bắc -->
-      <g transform="translate(54,40)" font-family="${fontSans}">
-        <circle cx="0" cy="0" r="19" fill="#121721" stroke="#4c5d70" stroke-width="1.2"/>
-        <polygon points="0,-13 -4.5,-2 4.5,-2" fill="#e8c589"/>
-        <line x1="0" y1="-2" x2="0" y2="9" stroke="#7d8da0" stroke-width="1.6"/>
-        <text x="0" y="-23" text-anchor="middle" font-size="9.5" font-weight="700" fill="#e8c589">B</text>
-        <text x="30" y="3" text-anchor="start" font-size="9.5" fill="#9fb0c2">Mặt bằng</text>
-      </g>
-
-      <!-- Góc nhìn từ ô kính Phòng điều khiển xuống Khán phòng -->
-      <polygon points="182,190 212,174 212,240 182,226" fill="rgba(142, 202, 230, 0.08)" stroke="#5b8aa3" stroke-width="1" stroke-dasharray="3 3"/>
-
-      <!-- Cánh nối cửa -->
-      ${drawDoorLink(182, 138, 212, 138, bsBoothOpen)}
-      ${drawDoorLink(182, 222, 212, 222, audBoothOpen)}
-      ${drawDoorLink(302, 150, 302, 168, bsOpen, { label: 'Cánh gà', labelX: 316, labelY: 162, align: 'start' })}
-      ${drawDoorLink(392, 115, 418, 115, bsDressingOpen)}
-      ${drawDoorLink(468, 150, 468, 188, officeDressingOpen)}
-      ${drawDoorLink(468, 284, 468, 306, officeOpen)}
-      ${doubleRedDoorSvg}
-
-      <!-- Khối phòng chính -->
-      ${drawRoomBox({ id: 'booth', x: 36, y: 126, w: 146, h: 124, title: 'Phòng điều khiển', sub: 'Tầng lửng • Ô kính' })}
-      ${drawRoomBox({ id: 'backstage', x: 212, y: 80, w: 180, h: 70, title: 'Hậu trường' })}
-      ${drawRoomBox({ id: 'auditorium', x: 212, y: 168, w: 180, h: 116, title: 'Khán phòng' })}
-      <!-- Sân khấu & dãy ghế mờ trong Khán phòng -->
-      <rect x="234" y="175" width="136" height="16" rx="2" fill="rgba(232, 197, 137, 0.08)" stroke="rgba(232, 197, 137, 0.3)" stroke-width="1"/>
-      <text x="302" y="186.5" text-anchor="middle" font-size="8.6" fill="#d4b986" font-family="${fontSans}">Sân khấu</text>
-      <g fill="none" stroke="rgba(182, 158, 148, 0.25)" stroke-width="1.3">
-        <path d="M242 260 Q302 271 362 260"/>
-        <path d="M234 270 Q302 281 370 270"/>
-      </g>
-
-      ${drawRoomBox({ id: 'foyer', x: 212, y: 306, w: 292, h: 62, title: 'Sảnh', sub: currentRoomId === 'foyer' ? '' : 'Quầy vé • Đồng hồ 00:13' })}
-      ${drawRoomBox({ id: 'office', x: 418, y: 188, w: 140, h: 96, title: 'Văn phòng', sub: 'Giám đốc' })}
-      ${drawRoomBox({ id: 'dressing', x: 418, y: 80, w: 256, h: 70, title: 'Phòng hóa trang', sub: currentRoomId === 'dressing' ? '' : '12 phòng • 12,8 m' })}
-      ${cubicleTicks}
-
-      ${room13Svg}
-      ${dimBrackets}
-      ${extSvg}
-      ${extBadge}
-    </svg>`;
-  };
-
-  function openMapModal() {
-    if (isRoomTransitioning) return;
-    isPaused = false;
-    const currentRoomId = activeRoomId || state.scene || 'foyer';
-    const revealRoom13 = Boolean(state.flags.opened_hidden_door || state.flags.entered_echo);
-    const totalVisible = revealRoom13 ? SCENE_ORDER.length : SCENE_ORDER.length - 1;
-    const unlockedVisible = SCENE_ORDER.filter(
-      (id) => (id !== 'room13' || revealRoom13) && isSceneUnlocked(state, id)
-    ).length;
-    const currentName = SCENES[currentRoomId]?.name || 'Sảnh';
-
-    const body = document.createElement('div');
-    body.className = 'u1-map-modal';
-
-    const head = document.createElement('div');
-    head.className = 'u1-map-head';
-    const locSpan = document.createElement('span');
-    locSpan.append(document.createTextNode('Đang ở: '), Object.assign(document.createElement('strong'), { textContent: currentName }));
-    const countSpan = document.createElement('span');
-    countSpan.textContent = `Đã mở: ${unlockedVisible}/${totalVisible} khu vực`;
-    head.append(locSpan, countSpan);
-    body.appendChild(head);
-
-    const svgWrap = document.createElement('div');
-    svgWrap.className = 'u1-map-svg-wrap';
-    svgWrap.innerHTML = renderTheaterFloorplanSvg(state, currentRoomId);
-    body.appendChild(svgWrap);
-
-    const legend = document.createElement('div');
-    legend.className = 'u1-map-legend';
-    const legendItems = [
-      ['<svg viewBox="0 0 18 14" width="18" height="14" aria-hidden="true"><rect x="1" y="1" width="16" height="12" rx="3" fill="#5b1a23" stroke="#f0cf88" stroke-width="2"/></svg>', 'Đang đứng'],
-      ['<svg viewBox="0 0 18 14" width="18" height="14" aria-hidden="true"><rect x="1" y="1" width="16" height="12" rx="3" fill="#1d2633" stroke="#7693ab" stroke-width="1.6"/></svg>', 'Đã mở'],
-      ['<svg viewBox="0 0 18 14" width="18" height="14" aria-hidden="true"><rect x="1" y="1" width="16" height="12" rx="3" fill="#12151c" stroke="#404856" stroke-width="1.6"/></svg>', 'Đang khóa'],
-      ['<svg viewBox="0 0 16 14" width="16" height="14" aria-hidden="true"><line x1="1" y1="7" x2="15" y2="7" stroke="#77b892" stroke-width="2.6"/><circle cx="8" cy="7" r="3.4" fill="#182b22" stroke="#77b892" stroke-width="1.5"/></svg>', 'Cửa mở khóa'],
-      ['<svg viewBox="0 0 16 14" width="16" height="14" aria-hidden="true"><circle cx="8" cy="7" r="6" fill="#241215" stroke="#b9565a" stroke-width="1.2"/><path d="M5.6 6.4V5a2.4 2.4 0 0 1 4.8 0v1.4" fill="none" stroke="#e69090" stroke-width="1.3"/><rect x="4.6" y="6.4" width="6.8" height="4.8" rx="1" fill="#e69090"/></svg>', 'Cửa đang khóa'],
-      ['<svg viewBox="0 0 22 14" width="22" height="14" aria-hidden="true"><rect x="1" y="3" width="9" height="8" rx="1.2" fill="#9e2d38" stroke="#e8c589" stroke-width="1.1"/><rect x="12" y="3" width="9" height="8" rx="1.2" fill="#9e2d38" stroke="#e8c589" stroke-width="1.1"/></svg>', 'Cửa đôi đỏ'],
-    ];
-    if (revealRoom13) {
-      legendItems.push([
-        '<svg viewBox="0 0 18 14" width="18" height="14" aria-hidden="true"><rect x="1" y="1" width="16" height="12" rx="3" fill="#0e2432" stroke="#8ecae6" stroke-width="1.6" stroke-dasharray="3.5 2.5"/></svg>',
-        'Buồng cụt (3,2 m)',
-      ]);
-    }
-    for (const [iconSvg, label] of legendItems) {
-      const item = document.createElement('span');
-      item.className = 'u1-map-legend-item';
-      item.innerHTML = iconSvg;
-      item.appendChild(document.createTextNode(label));
-      legend.appendChild(item);
-    }
-    body.appendChild(legend);
-
-    const actions = document.createElement('div');
-    actions.className = 'foyer-modal-actions';
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'btn btn-primary';
-    closeBtn.textContent = 'Đóng [M]';
-    closeBtn.addEventListener('click', () => {
-      audio.playUiClick();
-      closeModal({ resumeLock: true });
-    });
-    actions.appendChild(closeBtn);
-    body.appendChild(actions);
-
-    openModal('Bản đồ Nhà Hát Màn Đen', body, { dockTab: 'map', modalClass: 'u1-modal-map' });
-  }
-
-  function openTrainTicketModal({ fromEvidence = false } = {}) {
-    if (isRoomTransitioning) return;
-    const card = createTrainTicketCardNode({
-      audio,
-      closeLabel: 'Tiếp tục quan sát',
-      onClose: () => closeModal({ resumeLock: true }),
-      backAction: fromEvidence
-        ? {
-            label: '← Quay lại Vật chứng',
-            cls: 'btn-ghost',
-            onClick: () => openEvidenceModal(),
-          }
-        : null,
-    });
-    if (!card) return;
-    openModal(card.ev.name, card.body, {
-      dockTab: fromEvidence ? 'evidence' : null,
-      modalClass: 'u1-modal-ticket',
-    });
-  }
-
-  function openEvidenceModal() {
-    if (isRoomTransitioning) return;
-    isPaused = false;
-    const body = document.createElement('div');
-    body.className = 'foyer-list-modal';
-    const meta = document.createElement('p');
-    meta.className = 'foyer-meta';
-    meta.textContent = `Đã thu thập ${state.evidence.length}/${EVIDENCE.length} vật chứng`;
-    body.appendChild(meta);
-
-    if (state.evidence.length === 0) {
-      const empty = document.createElement('p');
-      empty.className = 'foyer-body-text';
-      empty.textContent = 'Chưa thu thập vật chứng nào ở Sảnh.';
-      body.appendChild(empty);
-    } else {
-      const list = document.createElement('ul');
-      list.className = 'foyer-list';
-      for (const id of state.evidence) {
-        const ev = EVIDENCE_BY_ID[id];
-        if (!ev) continue;
-        const li = document.createElement('li');
-        li.className = id === 'ev_train_ticket' ? 'foyer-list-item u1-ev-ticket-row' : 'foyer-list-item';
-        if (id === 'ev_train_ticket') {
-          li.dataset.evidenceId = 'ev_train_ticket';
-          li.tabIndex = 0;
-          li.setAttribute('role', 'button');
-          li.setAttribute('aria-label', 'Mở thẻ vé tàu cổ phóng to');
-          const headRow = document.createElement('div');
-          headRow.className = 'u1-ev-ticket-head';
-          const strong = document.createElement('strong');
-          strong.textContent = ev.name;
-          const openBtn = document.createElement('button');
-          openBtn.type = 'button';
-          openBtn.className = 'btn btn-sm btn-accent u1-ev-ticket-btn';
-          openBtn.textContent = 'Xem cuống vé phóng to';
-          openBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            audio.playUiClick();
-            openTrainTicketModal({ fromEvidence: true });
-          });
-          headRow.append(strong, openBtn);
-          const p = document.createElement('p');
-          p.textContent = ev.text;
-          li.append(headRow, p);
-          li.addEventListener('click', () => {
-            audio.playUiClick();
-            openTrainTicketModal({ fromEvidence: true });
-          });
-          li.addEventListener('keydown', (e) => {
-            if (e.code === 'Enter' || e.code === 'Space') {
-              e.preventDefault();
-              audio.playUiClick();
-              openTrainTicketModal({ fromEvidence: true });
-            }
-          });
-        } else {
-          const strong = document.createElement('strong');
-          strong.textContent = ev.name;
-          const p = document.createElement('p');
-          p.textContent = ev.text;
-          li.append(strong, p);
-        }
-        list.appendChild(li);
-      }
-      body.appendChild(list);
-    }
-
-    if (state.flags.found_old_plan || state.flags.found_phuc_tape || state.evidence.includes('ev_phuc_tape')) {
-      const actions = document.createElement('div');
-      actions.className = 'foyer-modal-actions';
-      if (state.flags.found_old_plan) {
-        const bpBtn = document.createElement('button');
-        bpBtn.className = 'btn btn-accent';
-        bpBtn.type = 'button';
-        bpBtn.textContent = 'Mở Câu đố 1 — Căn chỉnh hai bản vẽ';
-        bpBtn.addEventListener('click', () => {
-          audio.playUiClick();
-          closeModal({ resumeLock: false });
-          openBlueprintModal();
-        });
-        actions.appendChild(bpBtn);
-      }
-      if (state.flags.found_phuc_tape || state.evidence.includes('ev_phuc_tape')) {
-        const tapeBtn = document.createElement('button');
-        tapeBtn.className = 'btn btn-accent';
-        tapeBtn.type = 'button';
-        tapeBtn.textContent = 'Mở máy cassette — Băng của Phúc';
-        tapeBtn.addEventListener('click', () => {
-          audio.playUiClick();
-          closeModal({ resumeLock: false });
-          openCassetteModal();
-        });
-        actions.appendChild(tapeBtn);
-      }
-      body.appendChild(actions);
-    }
-
-    openModal('Vật chứng', body, { dockTab: 'evidence' });
-  }
-
-  function openNotebookModal() {
-    if (isRoomTransitioning) return;
-    isPaused = false;
-    const body = document.createElement('div');
-    body.className = 'foyer-list-modal';
-    const meta = document.createElement('p');
-    meta.className = 'foyer-meta';
-    meta.textContent = `${state.notes.length} ghi chú trong hồ sơ`;
-    body.appendChild(meta);
-
-    if (state.notes.length === 0) {
-      const empty = document.createElement('p');
-      empty.className = 'foyer-body-text';
-      empty.textContent = 'Hãy nói chuyện với Khoa và kiểm tra đồng hồ, bảng thông báo hoặc sơ đồ.';
-      body.appendChild(empty);
-    } else {
-      const list = document.createElement('ul');
-      list.className = 'foyer-list';
-      for (const note of state.notes) {
-        const li = document.createElement('li');
-        li.className = 'foyer-list-item';
-        const certainty = NOTE_CERTAINTY_LABELS[note.certainty] || 'Ghi chú';
-        const strong = document.createElement('strong');
-        strong.textContent = `${note.tag} • ${certainty}`;
-        const p = document.createElement('p');
-        p.textContent = note.text;
-        li.append(strong, p);
-        list.appendChild(li);
-      }
-      body.appendChild(list);
-    }
-
-    if (state.testimonies.length > 0) {
-      const tMeta = document.createElement('p');
-      tMeta.className = 'foyer-meta';
-      tMeta.textContent = `Lời khai nhân chứng (${state.testimonies.length})`;
-      const tList = document.createElement('ul');
-      tList.className = 'foyer-list';
-      for (const t of state.testimonies) {
-        const li = document.createElement('li');
-        li.className = 'foyer-list-item';
-        const strong = document.createElement('strong');
-        strong.textContent = `${t.speaker} • ${t.isRevised ? 'Đã sửa lời khai' : 'Lời khai đầu'}`;
-        const p = document.createElement('p');
-        p.textContent = t.summary;
-        li.append(strong, p);
-        tList.appendChild(li);
-      }
-      body.append(tMeta, tList);
-    }
-
-    const actions = document.createElement('div');
-    actions.className = 'foyer-modal-actions';
-    if (state.flags.inspected_stage_sound || state.flags.found_speaker_wire || state.flags.inspected_wall_speaker) {
-      const compareBtn = document.createElement('button');
-      compareBtn.className = 'btn btn-accent';
-      compareBtn.type = 'button';
-      compareBtn.textContent = 'Mở Câu đố 3 — So sánh âm thanh';
-      compareBtn.addEventListener('click', () => {
-        audio.playUiClick();
-        closeModal({ resumeLock: false });
-        openSoundCompareModal();
-      });
-      actions.appendChild(compareBtn);
-    }
-    if (canOpenTimelinePuzzle()) {
-      const tlBtn = document.createElement('button');
-      tlBtn.className = 'btn btn-primary';
-      tlBtn.type = 'button';
-      tlBtn.textContent = state.flags.solved_timeline
-        ? 'Xem lại Câu đố 4 — Dòng thời gian'
-        : 'Mở Câu đố 4 — Dòng thời gian';
-      tlBtn.addEventListener('click', () => {
-        audio.playUiClick();
-        closeModal({ resumeLock: false });
-        openTimelineModal();
-      });
-      actions.appendChild(tlBtn);
-    }
-    if (canOpenDeductionBoard(state)) {
-      const dedBtn = document.createElement('button');
-      dedBtn.className = 'btn btn-accent';
-      dedBtn.type = 'button';
-      dedBtn.textContent = state.flags.submitted_final_deduction
-        ? 'Xem màn kết Tập 1'
-        : 'Mở Câu đố 5 — Bảng suy luận';
-      dedBtn.addEventListener('click', () => {
-        audio.playUiClick();
-        closeModal({ resumeLock: false });
-        if (state.flags.submitted_final_deduction) openEndingModal({ fromDock: true });
-        else openDeductionModal();
-      });
-      actions.appendChild(dedBtn);
-    }
-    if (actions.childElementCount > 0) body.appendChild(actions);
-
-    openModal('Sổ tay điều tra', body, { dockTab: 'notebook' });
-  }
-
-  function openDeductionFromDock() {
-    if (isRoomTransitioning || !canOpenDeductionBoard(state)) return false;
-    isPaused = false;
-    if (state.flags.submitted_final_deduction) openEndingModal({ fromDock: true });
-    else openDeductionModal();
-    return true;
-  }
-
   const onGlobalKeyDown = (event) => {
     if (event.key === 'Tab') {
-      const container = puzzleModalOpen
+      const container = modals.isPuzzleModalOpen()
         ? puzzleModalShell
-        : modalOpen
+        : modals.isModalOpen()
           ? modalShell
           : pauseOverlay && !pauseOverlay.classList.contains('hidden')
             ? pauseOverlay
             : null;
       if (container) {
-        const focusables = getFocusableElements(container);
-        if (focusables.length === 0) {
-          event.preventDefault();
-          return;
-        }
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        const active = document.activeElement;
-        if (!container.contains(active)) {
-          event.preventDefault();
-          (event.shiftKey ? last : first).focus({ preventScroll: true });
-        } else if (event.shiftKey && active === first) {
-          event.preventDefault();
-          last.focus({ preventScroll: true });
-        } else if (!event.shiftKey && active === last) {
-          event.preventDefault();
-          first.focus({ preventScroll: true });
-        }
+        handleFocusTrapKeyDown(event, container);
         return;
       }
     }
 
     if (event.code === 'Escape') {
-      if (puzzleModalOpen) {
+      if (modals.isPuzzleModalOpen()) {
         event.preventDefault();
         closePuzzleModal({ resumeLock: false });
         if (inGame) {
@@ -3175,7 +1823,7 @@ export function initFoyerApp(canvas) {
         }
         return;
       }
-      if (modalOpen) {
+      if (modals.isModalOpen()) {
         event.preventDefault();
         closeModal({ resumeLock: false });
         if (inGame) {
@@ -3217,33 +1865,33 @@ export function initFoyerApp(canvas) {
         dispatchVisible ||
         exteriorWalk.isActive() ||
         isRoomTransitioning ||
-        dialogueModalOpen
+        modals.isDialogueModalOpen()
       ) {
         return;
       }
       if (event.code === 'KeyJ') {
         event.preventDefault();
         audio.playUiClick();
-        if (modalOpen && activeDockModal === 'notebook') closeModal({ resumeLock: true });
+        if (modals.isModalOpen() && modals.getActiveDockModal() === 'notebook') closeModal({ resumeLock: true });
         else openNotebookModal();
         return;
       }
       if (event.code === 'KeyI') {
         event.preventDefault();
         audio.playUiClick();
-        if (modalOpen && activeDockModal === 'evidence') closeModal({ resumeLock: true });
+        if (modals.isModalOpen() && modals.getActiveDockModal() === 'evidence') closeModal({ resumeLock: true });
         else openEvidenceModal();
         return;
       }
       if (event.code === 'KeyM') {
         event.preventDefault();
         audio.playUiClick();
-        if (modalOpen && activeDockModal === 'map') closeModal({ resumeLock: true });
+        if (modals.isModalOpen() && modals.getActiveDockModal() === 'map') closeModal({ resumeLock: true });
         else openMapModal();
         return;
       }
       if (event.code === 'KeyB') {
-        if (puzzleModalOpen && activeDockModal === 'deduction') {
+        if (modals.isPuzzleModalOpen() && modals.getActiveDockModal() === 'deduction') {
           event.preventDefault();
           audio.playUiClick();
           closePuzzleModal({ resumeLock: true });
@@ -3259,8 +1907,8 @@ export function initFoyerApp(canvas) {
     }
 
     if (
-      modalOpen &&
-      dialogueModalOpen &&
+      modals.isModalOpen() &&
+      modals.isDialogueModalOpen() &&
       !event.repeat &&
       (event.code === 'Enter' || event.code === 'Space')
     ) {
@@ -3573,8 +2221,7 @@ export function initFoyerApp(canvas) {
     }
     if (toastTimer) window.clearTimeout(toastTimer);
     if (subtitleTimer) window.clearTimeout(subtitleTimer);
-    puzzleGlyphObserver?.disconnect();
-    puzzleGlyphObserver = null;
+    modals.dispose();
     cancelRoomTransition();
     for (const id of scheduledTimers) window.clearTimeout(id);
     scheduledTimers.clear();
