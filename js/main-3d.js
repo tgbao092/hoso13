@@ -6,6 +6,7 @@ import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Viewport } from '@babylonjs/core/Maths/math.viewport';
 import { CHAPTERS, EVIDENCE, SCENES, SCENE_ORDER } from './data.js';
 import {
+  addNote,
   createInitialState,
   canConfrontKhoa,
   canOpenDeductionBoard,
@@ -38,7 +39,7 @@ import { createInteractionSystem } from './3d/interaction.js';
 import { createAudio3D } from './3d/audio-3d.js';
 import { createFoyerEvents } from './3d/foyer-events.js';
 import { createFoyerInteractions } from './3d/foyer-interactions.js';
-import { createAuditoriumInteractions } from './3d/auditorium-interactions.js';
+import { BACKSTAGE_OPEN_NOTE_TEXT, createAuditoriumInteractions } from './3d/auditorium-interactions.js';
 import { createOfficeInteractions } from './3d/office-interactions.js';
 import { createBackstageInteractions } from './3d/backstage-interactions.js';
 import { createBoothInteractions } from './3d/booth-interactions.js';
@@ -122,6 +123,10 @@ const HINGED_SEAMLESS_DOOR_IDS = new Set([
   'door_office_to_foyer',
   'door_office_to_dressing',
   'door_dressing_to_office',
+  'door_aud_to_bs',
+  'door_bs_to_aud',
+  'door_bs_to_dressing',
+  'door_dressing_to_bs',
 ]);
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -773,10 +778,36 @@ export function initFoyerApp(canvas) {
     }
   };
 
+  const syncAudBackstageDoorPrompt = () => {
+    const door = auditoriumRoom?.backstageDoor;
+    if (!door) return;
+    if (door.isOpen?.()) {
+      door.setPrompt('Đóng lối cánh gà');
+    } else if (isDoorUnlocked('door_aud_to_bs', state)) {
+      door.setPrompt('Mở lối cánh gà');
+    } else {
+      door.setPrompt('Lối cánh gà (Đang khóa)');
+    }
+  };
+
+  const syncBsDressingDoorPrompt = () => {
+    const door = backstageRoom?.dressingDoor;
+    if (!door) return;
+    if (door.isOpen?.()) {
+      door.setPrompt('Đóng cửa Phòng hóa trang');
+    } else if (isDoorUnlocked('door_bs_to_dressing', state)) {
+      door.setPrompt('Mở cửa Phòng hóa trang');
+    } else {
+      door.setPrompt('Cửa Phòng hóa trang (Đang khóa)');
+    }
+  };
+
   const syncSeamlessDoorPrompts = () => {
     syncAuditoriumDoorPrompt();
     syncOfficeDoorPrompt();
     syncOfficeDressingDoorPrompt();
+    syncAudBackstageDoorPrompt();
+    syncBsDressingDoorPrompt();
   };
 
   const syncBackstageState = () => {
@@ -936,6 +967,7 @@ export function initFoyerApp(canvas) {
       return createAuditoriumRoom(scene, {
         externalLighting: true,
         seamlessFoyer: true,
+        reducedMotion,
         programCollected: state.evidence.includes('ev_program'),
       });
     }
@@ -945,6 +977,15 @@ export function initFoyerApp(canvas) {
         reducedMotion,
         vanArrived: Boolean(state.flags.van_arrived),
         playerPosition: player.getOrientation().position,
+      });
+    }
+    if (roomId === 'backstage') {
+      return createBackstageRoom(scene, {
+        externalLighting: true,
+        reducedMotion,
+        storageUnlocked: Boolean(state.flags.confronted_khoa),
+        boothUnlocked: isDoorUnlocked('door_bs_to_booth', state),
+        dressingUnlocked: isDoorUnlocked('door_bs_to_dressing', state),
       });
     }
     if (roomId === 'dressing') {
@@ -987,9 +1028,14 @@ export function initFoyerApp(canvas) {
       syncOfficeDoorPrompt();
     } else if (roomId === 'auditorium') {
       auditoriumRoom = room;
+      syncAudBackstageDoorPrompt();
     } else if (roomId === 'office') {
       officeRoom = room;
       syncOfficeDressingDoorPrompt();
+    } else if (roomId === 'backstage') {
+      backstageRoom = room;
+      syncBackstageState();
+      syncBsDressingDoorPrompt();
     } else if (roomId === 'dressing') {
       dressingRoom = room;
       syncDressingState();
@@ -1013,6 +1059,9 @@ export function initFoyerApp(canvas) {
     } else if (roomId === 'office') {
       officeInteractions?.dispose?.();
       officeRoom = null;
+    } else if (roomId === 'backstage') {
+      backstageInteractions?.dispose?.();
+      backstageRoom = null;
     } else if (roomId === 'dressing') {
       dressingRoom = null;
     } else if (roomId === 'room13') {
@@ -1025,6 +1074,9 @@ export function initFoyerApp(canvas) {
     if (prevRoomId === 'room13' && nextRoomId !== 'room13') {
       room13Interactions?.stopEchoSequence?.({ keepMuted: false });
       room13Room?.setBeat?.(1);
+    }
+    if (prevRoomId === 'auditorium' && nextRoomId !== 'auditorium') {
+      auditoriumInteractions?.cancelStageEchoCardTimer?.();
     }
     activeRoomId = nextRoomId;
     activeRoom = nextRoom;
@@ -1047,6 +1099,7 @@ export function initFoyerApp(canvas) {
 
     interaction.clearTarget();
     syncSeamlessDoorPrompts();
+    if (nextRoomId === 'backstage') syncBackstageState();
     if (nextRoomId === 'dressing') syncDressingState();
     syncHudState();
     if (inGame) {
@@ -1061,7 +1114,10 @@ export function initFoyerApp(canvas) {
     onRoomMounted: handleRoomMounted,
     onRoomDisposed: handleRoomDisposed,
     onActiveRoomChange: handleSeamlessRoomChange,
-    onRebase: () => {
+    onAdjustCameraYaw: (deltaRad) => player.adjustYaw(deltaRad),
+    onRebase: ({ invMatrix }) => {
+      if (invMatrix) audio.transformActiveCue?.(invMatrix);
+      audio.updateListener(player.getOrientation());
       interaction.clearTarget();
     },
   });
@@ -1135,9 +1191,28 @@ export function initFoyerApp(canvas) {
         showToast('Cửa Phòng hóa trang đang khóa. Cần mở lối Hậu trường trước.');
         return false;
       }
+      if (doorId === 'door_aud_to_bs' && !isDoorUnlocked('door_aud_to_bs', state)) {
+        audio.playLockedDoor();
+        showToast('Cửa hậu trường còn khóa. Cần nói chuyện với Khoa ở Sảnh và kiểm tra Sân khấu trước.');
+        return false;
+      }
+      if (doorId === 'door_bs_to_dressing' && !isDoorUnlocked('door_bs_to_dressing', state)) {
+        audio.playLockedDoor();
+        showToast('Cửa Phòng hóa trang đang khóa. Cần mở lối Hậu trường trước.');
+        return false;
+      }
 
       const opened = seamlessWorld.openPortal(portal.id, { immediate: false, playerPos });
       if (!opened) return false;
+      if (portal.id === 'foyer_aud' || portal.id === 'aud_bs') {
+        auditoriumInteractions?.cancelStageEchoCardTimer?.();
+      }
+      if (doorId === 'door_aud_to_bs' && !state.flags.unlocked_backstage) {
+        state.flags.unlocked_backstage = true;
+        addNote(state, 'note_backstage_open', BACKSTAGE_OPEN_NOTE_TEXT, 'Tiến trình', 'confirmed');
+        handleStateChange();
+        showToast('Đã mở khu Hậu trường, Văn phòng, Phòng hóa trang & Điều khiển.');
+      }
       const wp = seamlessWorld.getWorldPortal(portal.id);
       const creakPos = wp?.center ? { x: wp.center.x, y: 1.1, z: wp.center.z } : playerPos;
       if (portal.id === 'foyer_aud') {
@@ -1165,6 +1240,24 @@ export function initFoyerApp(canvas) {
           text:
             activeRoomId === 'dressing'
               ? 'Cánh cửa mở thông trở lại Văn phòng giám đốc.'
+              : 'Cánh cửa mở ra hành lang dài của Phòng hóa trang.',
+        });
+      } else if (portal.id === 'aud_bs') {
+        audio.playDoorCreak(creakPos, {
+          label: 'Lối cánh gà',
+          source: '[cửa Hậu trường]',
+          text:
+            activeRoomId === 'backstage'
+              ? 'Cánh cửa cánh gà mở thông trở lại Khán phòng.'
+              : 'Cánh cửa cánh gà kẽo kẹt mở dẫn vào Hậu trường.',
+        });
+      } else if (portal.id === 'bs_dressing') {
+        audio.playDoorCreak(creakPos, {
+          label: 'Cửa Phòng hóa trang',
+          source: '[cửa Phòng hóa trang]',
+          text:
+            activeRoomId === 'dressing'
+              ? 'Cánh cửa mở thông trở lại Hậu trường.'
               : 'Cánh cửa mở ra hành lang dài của Phòng hóa trang.',
         });
       }
@@ -1195,6 +1288,18 @@ export function initFoyerApp(canvas) {
         text: 'Cánh cửa Văn phòng khép lại.',
       });
     } else if (portal.id === 'office_dressing') {
+      audio.playDoorCreak(creakPos, {
+        label: 'Cửa Phòng hóa trang',
+        source: '[cửa Phòng hóa trang]',
+        text: 'Cánh cửa Phòng hóa trang khép lại.',
+      });
+    } else if (portal.id === 'aud_bs') {
+      audio.playDoorCreak(creakPos, {
+        label: 'Lối cánh gà',
+        source: '[cửa Hậu trường]',
+        text: 'Cánh cửa cánh gà khép lại.',
+      });
+    } else if (portal.id === 'bs_dressing') {
       audio.playDoorCreak(creakPos, {
         label: 'Cửa Phòng hóa trang',
         source: '[cửa Phòng hóa trang]',
@@ -1273,6 +1378,7 @@ export function initFoyerApp(canvas) {
         foyer: 'foyer_from_exterior',
         auditorium: 'aud_from_foyer',
         office: 'office_from_foyer',
+        backstage: 'bs_from_auditorium',
         dressing: 'dressing_from_backstage',
         room13: 'room13_from_dressing',
       };
@@ -1304,6 +1410,7 @@ export function initFoyerApp(canvas) {
       }
       interaction.clearTarget();
       syncSeamlessDoorPrompts();
+      if (roomId === 'backstage') syncBackstageState();
       if (roomId === 'dressing') syncDressingState();
       seamlessWorld.update(0, {
         playerPos: player.getOrientation().position,
@@ -1338,27 +1445,6 @@ export function initFoyerApp(canvas) {
         syncSaveSummary();
       }
       return;
-    }
-
-    unloadCurrentRoom();
-    backstageRoom = createBackstageRoom(scene, {
-      storageUnlocked: Boolean(state.flags.confronted_khoa),
-      boothUnlocked: isDoorUnlocked('door_bs_to_booth', state),
-      dressingUnlocked: isDoorUnlocked('door_bs_to_dressing', state),
-    });
-    syncRoomCollisionBounds(backstageRoom);
-    const spawn = getSpawnPoint('backstage', spawnId || 'bs_from_auditorium');
-    player.camera.applyGravity = true;
-    player.spawnAt(spawn);
-    activeRoomId = 'backstage';
-    activeRoom = backstageRoom;
-    state.scene = 'backstage';
-    audio.setRoomAmbience?.('foyer');
-    interaction.clearTarget();
-    syncHudState();
-    if (inGame) {
-      save3dState(state);
-      syncSaveSummary();
     }
   };
 
@@ -1425,7 +1511,7 @@ export function initFoyerApp(canvas) {
       creakPos =
         activeRoomId === 'auditorium'
           ? roomLocalToWorld(activeRoom, { x: -4.96, y: 1.15, z: 1.35 })
-          : { x: -3.76, y: 1.15, z: 2.4 };
+          : roomLocalToWorld(activeRoom, { x: -3.76, y: 1.15, z: 2.4 });
       creakSub = {
         label: 'Cửa Phòng điều khiển',
         source: '[cửa Phòng điều khiển]',
@@ -1526,6 +1612,7 @@ export function initFoyerApp(canvas) {
     getState: () => state,
     getSettings: () => settings,
     getActiveRoom: () => auditoriumRoom,
+    getActiveRoomId: () => activeRoomId,
     onStateChange: handleStateChange,
     audio,
     player,
@@ -1536,6 +1623,10 @@ export function initFoyerApp(canvas) {
     navigateToRoom: (roomId, spawnId) => {
       if (roomId === 'foyer') {
         handleSeamlessDoorToggle('door_aud_to_foyer');
+        return;
+      }
+      if (roomId === 'backstage') {
+        handleSeamlessDoorToggle('door_aud_to_bs');
         return;
       }
       transitionToRoom(roomId, spawnId);
@@ -1565,7 +1656,17 @@ export function initFoyerApp(canvas) {
     openModal,
     closeModal,
     openSoundCompareModal,
-    navigateToRoom: (roomId, spawnId) => transitionToRoom(roomId, spawnId),
+    navigateToRoom: (roomId, spawnId) => {
+      if (roomId === 'auditorium') {
+        handleSeamlessDoorToggle('door_bs_to_aud');
+        return;
+      }
+      if (roomId === 'dressing') {
+        handleSeamlessDoorToggle('door_bs_to_dressing');
+        return;
+      }
+      transitionToRoom(roomId, spawnId);
+    },
   });
 
   boothInteractions = createBoothInteractions({
@@ -1594,6 +1695,12 @@ export function initFoyerApp(canvas) {
       if (roomId === 'room13' && seamlessWorld.isActive()) {
         handleDressingMirrorToggle({ forceOpen: true });
         return true;
+      }
+      if (roomId === 'backstage' && seamlessWorld.isActive()) {
+        return handleSeamlessDoorToggle('door_dressing_to_bs');
+      }
+      if (roomId === 'office' && seamlessWorld.isActive()) {
+        return handleSeamlessDoorToggle('door_dressing_to_office');
       }
       return transitionToRoom(roomId, spawnId);
     },

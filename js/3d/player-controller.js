@@ -159,6 +159,12 @@ export function createPlayerController(scene, canvas, options = {}) {
     applyRotation();
   };
 
+  const adjustYaw = (deltaRad) => {
+    if (!deltaRad) return;
+    yaw += deltaRad;
+    applyRotation();
+  };
+
   const setConfig = (patch = {}) => {
     Object.assign(config, patch);
     if (patch.fov !== undefined) {
@@ -488,6 +494,7 @@ export function createPlayerController(scene, canvas, options = {}) {
     camera,
     config,
     spawnAt,
+    adjustYaw,
     setActive,
     setConfig,
     triggerShake,
