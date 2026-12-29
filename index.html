@@ -204,6 +204,47 @@
             <li><kbd class="keycap">E</kbd><span>Tương tác</span></li>
             <li><kbd class="keycap">Esc</kbd><span>Tạm dừng</span></li>
           </ul>
+          <fieldset class="pause-settings pause-audio-settings">
+            <legend>Âm thanh</legend>
+            <div class="pause-audio-head">
+              <span id="audio-mute-status" class="pause-audio-status">Âm thanh đang bật</span>
+              <button id="btn-audio-mute" class="btn btn-sm pause-mute-btn" type="button" aria-pressed="false" aria-label="Tắt tiếng nhanh">
+                <svg class="ui-icon icon-volume-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                </svg>
+                <svg class="ui-icon icon-volume-off hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+                  <path d="M23 9l-6 6M17 9l6 6"/>
+                </svg>
+                <span id="btn-audio-mute-label">Tắt tiếng nhanh</span>
+              </button>
+            </div>
+            <div id="pause-audio-sliders" class="pause-audio-sliders">
+              <label class="pause-range" for="range-volume-music">
+                <span class="pause-range-head">
+                  <span>Nhạc nền</span>
+                  <output id="value-volume-music" for="range-volume-music">45%</output>
+                </span>
+                <input id="range-volume-music" type="range" min="0" max="100" step="1" value="45" aria-label="Âm lượng nhạc nền">
+              </label>
+              <label class="pause-range" for="range-volume-sfx">
+                <span class="pause-range-head">
+                  <span>Hiệu ứng</span>
+                  <output id="value-volume-sfx" for="range-volume-sfx">65%</output>
+                </span>
+                <input id="range-volume-sfx" type="range" min="0" max="100" step="1" value="65" aria-label="Âm lượng hiệu ứng">
+              </label>
+              <label class="pause-range" for="range-volume-voice">
+                <span class="pause-range-head">
+                  <span>Thoại/Băng</span>
+                  <output id="value-volume-voice" for="range-volume-voice">70%</output>
+                </span>
+                <input id="range-volume-voice" type="range" min="0" max="100" step="1" value="70" aria-label="Âm lượng thoại và băng">
+              </label>
+            </div>
+          </fieldset>
           <fieldset class="pause-settings">
             <legend>Tiếp cận &amp; điều khiển</legend>
             <label class="pause-toggle" for="toggle-subtitles">
@@ -313,7 +354,10 @@
       <div class="modal-shell">
         <header class="modal-header">
           <h2 id="modal-title">Thông tin</h2>
-          <button id="btn-modal-close" class="btn btn-sm btn-ghost" type="button" aria-label="Đóng cửa sổ">Đóng ✕</button>
+          <button id="btn-modal-close" class="btn btn-sm btn-ghost modal-close-btn" type="button" aria-label="Đóng cửa sổ">
+            <span>Đóng</span>
+            <svg class="ui-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+          </button>
         </header>
         <div id="modal-body" class="modal-body"></div>
       </div>
@@ -324,7 +368,10 @@
       <div class="modal-shell puzzle-modal-shell">
         <header class="modal-header">
           <h2 id="puzzle-modal-title">Câu đố</h2>
-          <button id="btn-puzzle-modal-close" class="btn btn-sm btn-ghost" type="button" aria-label="Đóng câu đố">Đóng ✕</button>
+          <button id="btn-puzzle-modal-close" class="btn btn-sm btn-ghost modal-close-btn" type="button" aria-label="Đóng câu đố">
+            <span>Đóng</span>
+            <svg class="ui-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+          </button>
         </header>
         <div id="puzzle-modal-body" class="modal-body"></div>
       </div>

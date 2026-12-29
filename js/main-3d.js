@@ -140,6 +140,101 @@ const lerpColor3ToRef = (a, b, t, out) => {
   out.set(lerpNum(a.r, b.r, t), lerpNum(a.g, b.g, t), lerpNum(a.b, b.b, t));
 };
 
+const MUTE_STORAGE_KEY_3D = 'hoso13_ep1_3d_muted_v1';
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function loadInitialMuted() {
+  try {
+    return globalThis.localStorage?.getItem(MUTE_STORAGE_KEY_3D) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function saveMutedState(muted) {
+  try {
+    globalThis.localStorage?.setItem(MUTE_STORAGE_KEY_3D, muted ? '1' : '0');
+  } catch {
+    // Bỏ qua nếu localStorage bị chặn
+  }
+}
+
+function createSvgIcon(paths, size = 16, extraClass = '') {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', size === 16 ? '0 0 16 16' : '0 0 24 24');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', extraClass ? `ui-icon ${extraClass}` : 'ui-icon');
+  for (const spec of paths) {
+    const node = document.createElementNS(SVG_NS, spec.tag || 'path');
+    for (const [k, v] of Object.entries(spec)) {
+      if (k !== 'tag') node.setAttribute(k, String(v));
+    }
+    svg.appendChild(node);
+  }
+  return svg;
+}
+
+function createStatusSvg(glyph) {
+  if (glyph === '✓') {
+    return createSvgIcon([{ d: 'M3.5 8.5l3 3 6-6.5' }], 16, 'ui-icon-status');
+  }
+  if (glyph === '○') {
+    return createSvgIcon([{ tag: 'circle', cx: 8, cy: 8, r: 4.5 }], 16, 'ui-icon-status');
+  }
+  return createSvgIcon([{ d: 'M4 4l8 8M12 4l-8 8' }], 16, 'ui-icon-status');
+}
+
+function upgradeStatusGlyphsToSvg(root) {
+  if (!root) return;
+  const targets = root.querySelectorAll('.ev-chip, .note-item, .prereq-item > span');
+  for (const node of targets) {
+    const first = node.firstChild;
+    if (!first || first.nodeType !== 3) continue;
+    const match = first.nodeValue?.match(/^\s*([✓○✗✕×])\s*/);
+    if (!match) continue;
+    first.nodeValue = first.nodeValue.slice(match[0].length);
+    node.insertBefore(createStatusSvg(match[1]), first);
+  }
+}
+
+function getFocusableElements(container) {
+  if (!container) return [];
+  return [...container.querySelectorAll(FOCUSABLE_SELECTOR)].filter(
+    (el) =>
+      el.isConnected &&
+      !el.disabled &&
+      !el.closest('.hidden') &&
+      el.getAttribute('aria-hidden') !== 'true' &&
+      el.offsetParent !== null &&
+      getComputedStyle(el).visibility !== 'hidden'
+  );
+}
+
+function restoreFocusSafe(el) {
+  if (
+    !el ||
+    !el.isConnected ||
+    typeof el.focus !== 'function' ||
+    el.disabled ||
+    el.closest('.hidden') ||
+    el.offsetParent === null ||
+    getComputedStyle(el).visibility === 'hidden'
+  ) {
+    return false;
+  }
+  el.focus({ preventScroll: true });
+  return true;
+}
+
 function loadInitialSettings() {
   const hasSaved = (() => {
     try {
@@ -149,6 +244,7 @@ function loadInitialSettings() {
     }
   })();
   const loaded = load3dSettings();
+  loaded.muted = loadInitialMuted();
   if (!hasSaved && typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
     loaded.headBobEnabled = false;
     loaded.reducedFlash = true;
@@ -229,6 +325,16 @@ export function initFoyerApp(canvas) {
   appEl?.appendChild(roomFadeCurtain);
 
   const controls = {
+    musicVolume: document.getElementById('range-volume-music'),
+    musicVolumeValue: document.getElementById('value-volume-music'),
+    sfxVolume: document.getElementById('range-volume-sfx'),
+    sfxVolumeValue: document.getElementById('value-volume-sfx'),
+    voiceVolume: document.getElementById('range-volume-voice'),
+    voiceVolumeValue: document.getElementById('value-volume-voice'),
+    muteBtn: document.getElementById('btn-audio-mute'),
+    muteLabel: document.getElementById('btn-audio-mute-label'),
+    muteStatus: document.getElementById('audio-mute-status'),
+    audioSlidersWrap: document.getElementById('pause-audio-sliders'),
     subtitles: document.getElementById('toggle-subtitles'),
     reducedFlash: document.getElementById('toggle-reduced-flash'),
     reducedShake: document.getElementById('toggle-reduced-shake'),
@@ -238,6 +344,21 @@ export function initFoyerApp(canvas) {
     fov: document.getElementById('range-fov'),
     fovValue: document.getElementById('value-fov'),
   };
+
+  let puzzleGlyphObserver = null;
+  let isUpgradingGlyphs = false;
+  if (puzzleModalBody && typeof MutationObserver !== 'undefined') {
+    puzzleGlyphObserver = new MutationObserver(() => {
+      if (isUpgradingGlyphs) return;
+      isUpgradingGlyphs = true;
+      try {
+        upgradeStatusGlyphsToSvg(puzzleModalBody);
+      } finally {
+        isUpgradingGlyphs = false;
+      }
+    });
+    puzzleGlyphObserver.observe(puzzleModalBody, { childList: true, subtree: true });
+  }
 
   let settings = loadInitialSettings();
   let state = load3dState() || createInitialState();
@@ -314,9 +435,14 @@ export function initFoyerApp(canvas) {
     return id;
   };
 
+  const syncToastPlacement = () => {
+    toastEl?.classList.toggle('toast-corner-modal', (modalOpen && !dialogueModalOpen) || puzzleModalOpen);
+  };
+
   const showToast = (message) => {
     if (!toastEl) return;
     toastEl.textContent = message;
+    syncToastPlacement();
     toastEl.classList.remove('hidden');
     if (toastTimer) window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => {
@@ -557,9 +683,18 @@ export function initFoyerApp(canvas) {
   };
 
   const audio = createAudio3D({
-    getSettings: () => settings,
+    getSettings: () =>
+      settings.muted ? { ...settings, musicVolume: 0, sfxVolume: 0, voiceVolume: 0 } : settings,
     onSubtitle: showSubtitle,
   });
+
+  const syncAudioOutputs = () => {
+    audio.updateVolumes();
+    const graph = audio.getAudioGraph?.();
+    if (graph?.ctx && graph?.masterGain) {
+      graph.masterGain.gain.setTargetAtTime(settings.muted ? 0 : 1, graph.ctx.currentTime, 0.03);
+    }
+  };
 
   const dispatchCall = createDispatchCall({
     overlayEl: document.getElementById('dispatch-overlay'),
@@ -578,6 +713,31 @@ export function initFoyerApp(canvas) {
   const isAnyModalOpen = () => modalOpen || puzzleModalOpen;
   let isPaused = false;
   let wasLockedBeforeModal = false;
+  let modalReturnFocusEl = null;
+  let pauseReturnFocusEl = null;
+  let wasPauseVisible = false;
+
+  const captureReturnFocus = (existingEl) => {
+    if (existingEl && existingEl.isConnected) return existingEl;
+    const active = document.activeElement;
+    if (
+      active &&
+      active !== document.body &&
+      active !== document.documentElement &&
+      !modalBackdrop?.contains(active) &&
+      !puzzleModalBackdrop?.contains(active) &&
+      !pauseOverlay?.contains(active)
+    ) {
+      return active;
+    }
+    return null;
+  };
+
+  const focusFirstInContainer = (container, preferredEl = null) => {
+    if (preferredEl && restoreFocusSafe(preferredEl)) return;
+    const focusables = getFocusableElements(container);
+    focusables[0]?.focus({ preventScroll: true });
+  };
 
   const isPlayingActive = () => inGame && !isPaused && !isAnyModalOpen() && !isRoomTransitioning;
 
@@ -695,6 +855,9 @@ export function initFoyerApp(canvas) {
     const anyModal = isAnyModalOpen();
     const paused = inGame && isPaused && !anyModal && !isRoomTransitioning;
     const playing = inGame && !paused && !anyModal && !isRoomTransitioning;
+    if (paused && !wasPauseVisible) {
+      pauseReturnFocusEl = captureReturnFocus(pauseReturnFocusEl);
+    }
     gameScreen?.classList.toggle('is-paused', paused || anyModal);
     pauseOverlay?.classList.toggle('hidden', !paused);
     player.setActive(playing);
@@ -703,6 +866,15 @@ export function initFoyerApp(canvas) {
       clearAllTouchControls();
     }
     syncControlHints();
+    if (paused && !wasPauseVisible) {
+      wasPauseVisible = true;
+      focusFirstInContainer(pauseOverlay, document.getElementById('btn-resume'));
+    } else if (!paused && wasPauseVisible) {
+      wasPauseVisible = false;
+      const target = pauseReturnFocusEl;
+      pauseReturnFocusEl = null;
+      if (!anyModal && !player.isLocked()) restoreFocusSafe(target);
+    }
   };
 
   const clearDialogueHeaderMeta = () => {
@@ -715,11 +887,14 @@ export function initFoyerApp(canvas) {
 
   const openModal = (title, contentNode, { dockTab = null, modalClass = null } = {}) => {
     if (isRoomTransitioning) return;
+    if (!modalOpen && !puzzleModalOpen) {
+      modalReturnFocusEl = captureReturnFocus(modalReturnFocusEl);
+    }
     const isDialogue = Boolean(contentNode?.classList?.contains('foyer-dialogue'));
     modalOpen = true;
     dialogueModalOpen = isDialogue;
     activeDockModal = dockTab;
-    if (puzzleModalOpen) closePuzzleModal({ resumeLock: false });
+    if (puzzleModalOpen) closePuzzleModal({ resumeLock: false, restoreFocus: false });
     clearDialogueHeaderMeta();
     clearModalVariantClasses();
     if (modalClass) modalShell?.classList.add(modalClass);
@@ -753,13 +928,36 @@ export function initFoyerApp(canvas) {
     interaction.clearTarget();
     exitPointerLockForModal();
     syncDockActiveState();
+    syncToastPlacement();
     syncPauseState();
     if (isDialogue) {
-      modalBody?.querySelector('.foyer-modal-actions .btn-primary')?.focus({ preventScroll: true });
+      focusFirstInContainer(modalShell, modalBody?.querySelector('.foyer-modal-actions .btn-primary'));
+    } else {
+      focusFirstInContainer(modalShell, modalBody?.querySelector(FOCUSABLE_SELECTOR) || modalCloseBtn);
     }
   };
 
-  const closeModal = ({ resumeLock = false } = {}) => {
+  const beginPuzzleModal = (dockTab = null) => {
+    if (!modalOpen && !puzzleModalOpen) {
+      modalReturnFocusEl = captureReturnFocus(modalReturnFocusEl);
+    }
+    puzzleModalOpen = true;
+    activeDockModal = dockTab;
+    if (modalOpen) closeModal({ resumeLock: false, restoreFocus: false });
+  };
+
+  const openPuzzleBackdrop = () => {
+    puzzleModalBackdrop?.classList.remove('hidden');
+    upgradeStatusGlyphsToSvg(puzzleModalBody);
+    interaction.clearTarget();
+    exitPointerLockForModal();
+    syncDockActiveState();
+    syncToastPlacement();
+    syncPauseState();
+    focusFirstInContainer(puzzleModalShell);
+  };
+
+  const closeModal = ({ resumeLock = false, restoreFocus = true } = {}) => {
     if (!modalOpen) return;
     modalOpen = false;
     dialogueModalOpen = false;
@@ -779,10 +977,16 @@ export function initFoyerApp(canvas) {
       wasLockedBeforeModal = false;
     }
     syncDockActiveState();
+    syncToastPlacement();
     syncPauseState();
+    if (!modalOpen && !puzzleModalOpen) {
+      const target = modalReturnFocusEl;
+      modalReturnFocusEl = null;
+      if (restoreFocus && !player.isLocked()) restoreFocusSafe(target);
+    }
   };
 
-  const closePuzzleModal = ({ resumeLock = false } = {}) => {
+  const closePuzzleModal = ({ resumeLock = false, restoreFocus = true } = {}) => {
     if (!puzzleModalOpen) return;
     puzzleModalOpen = false;
     if (!modalOpen && activeDockModal === 'deduction') activeDockModal = null;
@@ -798,7 +1002,13 @@ export function initFoyerApp(canvas) {
       wasLockedBeforeModal = false;
     }
     syncDockActiveState();
+    syncToastPlacement();
     syncPauseState();
+    if (!modalOpen && !puzzleModalOpen) {
+      const target = modalReturnFocusEl;
+      modalReturnFocusEl = null;
+      if (restoreFocus && !player.isLocked()) restoreFocusSafe(target);
+    }
   };
 
   const flashlight = createFlashlight(scene, player.camera, {
@@ -897,9 +1107,7 @@ export function initFoyerApp(canvas) {
 
   function openBlueprintModal() {
     if (isRoomTransitioning) return;
-    puzzleModalOpen = true;
-    activeDockModal = null;
-    if (modalOpen) closeModal({ resumeLock: false });
+    beginPuzzleModal(null);
     if (puzzleModalTitle) {
       puzzleModalTitle.textContent = 'Câu đố 1 — Căn chỉnh hai bản vẽ';
     }
@@ -935,18 +1143,12 @@ export function initFoyerApp(canvas) {
         },
       });
     }
-    puzzleModalBackdrop?.classList.remove('hidden');
-    interaction.clearTarget();
-    exitPointerLockForModal();
-    syncDockActiveState();
-    syncPauseState();
+    openPuzzleBackdrop();
   }
 
   function openLightPuzzleModal() {
     if (isRoomTransitioning) return;
-    puzzleModalOpen = true;
-    activeDockModal = null;
-    if (modalOpen) closeModal({ resumeLock: false });
+    beginPuzzleModal(null);
     if (puzzleModalTitle) {
       puzzleModalTitle.textContent = 'Câu đố 2 — Chuỗi tín hiệu ánh sáng';
     }
@@ -990,18 +1192,12 @@ export function initFoyerApp(canvas) {
         },
       });
     }
-    puzzleModalBackdrop?.classList.remove('hidden');
-    interaction.clearTarget();
-    exitPointerLockForModal();
-    syncDockActiveState();
-    syncPauseState();
+    openPuzzleBackdrop();
   }
 
   function openSoundCompareModal() {
     if (isRoomTransitioning) return;
-    puzzleModalOpen = true;
-    activeDockModal = null;
-    if (modalOpen) closeModal({ resumeLock: false });
+    beginPuzzleModal(null);
     if (puzzleModalTitle) {
       puzzleModalTitle.textContent = 'Câu đố 3 — Phân biệt tiếng gõ giả & tiếng vọng thật';
     }
@@ -1018,19 +1214,13 @@ export function initFoyerApp(canvas) {
         },
       });
     }
-    puzzleModalBackdrop?.classList.remove('hidden');
-    interaction.clearTarget();
-    exitPointerLockForModal();
-    syncDockActiveState();
-    syncPauseState();
+    openPuzzleBackdrop();
   }
 
   function openCassetteModal() {
     if (isRoomTransitioning) return;
     puzzleModalShell?.classList.remove('is-ending');
-    puzzleModalOpen = true;
-    activeDockModal = null;
-    if (modalOpen) closeModal({ resumeLock: false });
+    beginPuzzleModal(null);
     if (puzzleModalTitle) {
       puzzleModalTitle.textContent = 'Băng cassette của Phúc';
     }
@@ -1102,11 +1292,7 @@ export function initFoyerApp(canvas) {
       refreshNextActions();
       puzzleModalBody.appendChild(nextActions);
     }
-    puzzleModalBackdrop?.classList.remove('hidden');
-    interaction.clearTarget();
-    exitPointerLockForModal();
-    syncDockActiveState();
-    syncPauseState();
+    openPuzzleBackdrop();
   }
 
   const canOpenTimelinePuzzle = () =>
@@ -1119,9 +1305,7 @@ export function initFoyerApp(canvas) {
       return;
     }
     puzzleModalShell?.classList.remove('is-ending');
-    puzzleModalOpen = true;
-    activeDockModal = null;
-    if (modalOpen) closeModal({ resumeLock: false });
+    beginPuzzleModal(null);
     if (puzzleModalTitle) {
       puzzleModalTitle.textContent = 'Câu đố 4 — Dựng dòng thời gian đêm 14 rạng sáng 15/11/2013';
     }
@@ -1176,11 +1360,7 @@ export function initFoyerApp(canvas) {
       refreshNextActions();
       puzzleModalBody.appendChild(nextActions);
     }
-    puzzleModalBackdrop?.classList.remove('hidden');
-    interaction.clearTarget();
-    exitPointerLockForModal();
-    syncDockActiveState();
-    syncPauseState();
+    openPuzzleBackdrop();
   }
 
   function openDeductionModal() {
@@ -1193,9 +1373,7 @@ export function initFoyerApp(canvas) {
       return;
     }
     puzzleModalShell?.classList.remove('is-ending');
-    puzzleModalOpen = true;
-    activeDockModal = 'deduction';
-    if (modalOpen) closeModal({ resumeLock: false });
+    beginPuzzleModal('deduction');
     if (puzzleModalTitle) {
       puzzleModalTitle.textContent = 'Câu đố 5 — Bảng suy luận & Kết luận cuối';
     }
@@ -1249,18 +1427,12 @@ export function initFoyerApp(canvas) {
         puzzleModalBody.appendChild(actions);
       }
     }
-    puzzleModalBackdrop?.classList.remove('hidden');
-    interaction.clearTarget();
-    exitPointerLockForModal();
-    syncDockActiveState();
-    syncPauseState();
+    openPuzzleBackdrop();
   }
 
   function openEndingModal({ fromDock = false } = {}) {
     if (isRoomTransitioning) return;
-    puzzleModalOpen = true;
-    activeDockModal = fromDock ? 'deduction' : null;
-    if (modalOpen) closeModal({ resumeLock: false });
+    beginPuzzleModal(fromDock ? 'deduction' : null);
     puzzleModalShell?.classList.add('is-ending');
     if (puzzleModalTitle) {
       puzzleModalTitle.textContent = 'Nhà Hát Màn Đen — Hồ sơ đã khép một nửa';
@@ -1375,11 +1547,7 @@ export function initFoyerApp(canvas) {
       );
       puzzleModalBody.appendChild(actions);
     }
-    puzzleModalBackdrop?.classList.remove('hidden');
-    interaction.clearTarget();
-    exitPointerLockForModal();
-    syncDockActiveState();
-    syncPauseState();
+    openPuzzleBackdrop();
   }
 
   const updateSharedAtmosphere = (dt = 0) => {
@@ -2001,7 +2169,31 @@ export function initFoyerApp(canvas) {
     },
   });
 
+  const syncMuteButtonVisual = (btn, labelEl, statusEl, wrapEl) => {
+    const muted = Boolean(settings.muted);
+    if (btn) {
+      btn.setAttribute('aria-pressed', String(muted));
+      btn.setAttribute('aria-label', muted ? 'Bật lại âm thanh' : 'Tắt tiếng nhanh');
+      btn.classList.toggle('is-muted', muted);
+      btn.querySelector('.icon-volume-on')?.classList.toggle('hidden', muted);
+      btn.querySelector('.icon-volume-off')?.classList.toggle('hidden', !muted);
+    }
+    if (labelEl) labelEl.textContent = muted ? 'Bật lại âm thanh' : 'Tắt tiếng nhanh';
+    if (statusEl) statusEl.textContent = muted ? 'Đang tắt tiếng' : 'Âm thanh đang bật';
+    wrapEl?.classList.toggle('is-muted', muted);
+  };
+
   const syncSettingsUi = () => {
+    const musicPct = Math.round((Number.isFinite(settings.musicVolume) ? settings.musicVolume : 0.45) * 100);
+    const sfxPct = Math.round((Number.isFinite(settings.sfxVolume) ? settings.sfxVolume : 0.65) * 100);
+    const voicePct = Math.round((Number.isFinite(settings.voiceVolume) ? settings.voiceVolume : 0.7) * 100);
+    if (controls.musicVolume) controls.musicVolume.value = String(musicPct);
+    if (controls.musicVolumeValue) controls.musicVolumeValue.textContent = `${musicPct}%`;
+    if (controls.sfxVolume) controls.sfxVolume.value = String(sfxPct);
+    if (controls.sfxVolumeValue) controls.sfxVolumeValue.textContent = `${sfxPct}%`;
+    if (controls.voiceVolume) controls.voiceVolume.value = String(voicePct);
+    if (controls.voiceVolumeValue) controls.voiceVolumeValue.textContent = `${voicePct}%`;
+    syncMuteButtonVisual(controls.muteBtn, controls.muteLabel, controls.muteStatus, controls.audioSlidersWrap);
     if (controls.subtitles) controls.subtitles.checked = settings.subtitlesEnabled;
     if (controls.reducedFlash) controls.reducedFlash.checked = settings.reducedFlash;
     if (controls.reducedShake) controls.reducedShake.checked = settings.reducedShake;
@@ -2020,6 +2212,7 @@ export function initFoyerApp(canvas) {
     if (patch.subtitlesEnabled !== undefined) settings.subtitles = patch.subtitlesEnabled;
     if (patch.reducedFlash !== undefined) settings.reduceFlash = patch.reducedFlash;
     if (patch.reducedShake !== undefined) settings.reduceShake = patch.reducedShake;
+    if (patch.muted !== undefined) saveMutedState(Boolean(settings.muted));
 
     player.setConfig({
       mouseSensitivity: settings.mouseSensitivity,
@@ -2032,12 +2225,27 @@ export function initFoyerApp(canvas) {
       hideKhoaBubble();
       audioIndicator?.classList.add('hidden');
     }
-    audio.updateVolumes();
+    syncAudioOutputs();
     save3dSettings(settings);
     syncSettingsUi();
   };
 
   const bindRangeAndToggle = () => {
+    controls.musicVolume?.addEventListener('input', () => {
+      applySettings({ musicVolume: clamp(Number(controls.musicVolume.value) / 100, 0, 1) });
+    });
+    controls.sfxVolume?.addEventListener('input', () => {
+      applySettings({ sfxVolume: clamp(Number(controls.sfxVolume.value) / 100, 0, 1) });
+    });
+    controls.voiceVolume?.addEventListener('input', () => {
+      applySettings({ voiceVolume: clamp(Number(controls.voiceVolume.value) / 100, 0, 1) });
+    });
+    controls.muteBtn?.addEventListener('click', () => {
+      unlockAudio();
+      const nextMuted = !settings.muted;
+      applySettings({ muted: nextMuted });
+      if (!nextMuted) audio.playUiClick();
+    });
     controls.subtitles?.addEventListener('change', () => {
       applySettings({ subtitlesEnabled: controls.subtitles.checked });
     });
@@ -2078,7 +2286,7 @@ export function initFoyerApp(canvas) {
       return label;
     };
 
-    const makeRange = (labelText, min, max, step, value, format, onChange) => {
+    const makeRange = (labelText, min, max, step, value, format, onChange, ariaLabel = '') => {
       const label = document.createElement('label');
       label.className = 'pause-range';
       const head = document.createElement('span');
@@ -2094,6 +2302,7 @@ export function initFoyerApp(canvas) {
       input.max = String(max);
       input.step = String(step);
       input.value = String(value);
+      if (ariaLabel) input.setAttribute('aria-label', ariaLabel);
       input.addEventListener('input', () => {
         const num = Number(input.value);
         out.textContent = format(num);
@@ -2103,7 +2312,61 @@ export function initFoyerApp(canvas) {
       return label;
     };
 
-    form.append(
+    const audioFieldset = document.createElement('fieldset');
+    audioFieldset.className = 'pause-settings pause-audio-settings';
+    const audioLegend = document.createElement('legend');
+    audioLegend.textContent = 'Âm thanh';
+    const audioHead = document.createElement('div');
+    audioHead.className = 'pause-audio-head';
+    const modalMuteStatus = document.createElement('span');
+    modalMuteStatus.className = 'pause-audio-status';
+    const modalMuteBtn = document.createElement('button');
+    modalMuteBtn.type = 'button';
+    modalMuteBtn.className = 'btn btn-sm pause-mute-btn';
+    const volOnIcon = createSvgIcon(
+      [
+        { d: 'M11 5L6 9H2v6h4l5 4V5z' },
+        { d: 'M15.54 8.46a5 5 0 0 1 0 7.07' },
+        { d: 'M19.07 4.93a10 10 0 0 1 0 14.14' },
+      ],
+      16,
+      'icon-volume-on'
+    );
+    volOnIcon.setAttribute('viewBox', '0 0 24 24');
+    const volOffIcon = createSvgIcon(
+      [{ d: 'M11 5L6 9H2v6h4l5 4V5z' }, { d: 'M23 9l-6 6M17 9l6 6' }],
+      16,
+      'icon-volume-off'
+    );
+    volOffIcon.setAttribute('viewBox', '0 0 24 24');
+    const modalMuteLabel = document.createElement('span');
+    modalMuteBtn.append(volOnIcon, volOffIcon, modalMuteLabel);
+    audioHead.append(modalMuteStatus, modalMuteBtn);
+
+    const modalSliders = document.createElement('div');
+    modalSliders.className = 'pause-audio-sliders';
+    modalSliders.append(
+      makeRange('Nhạc nền', 0, 100, 1, Math.round(settings.musicVolume * 100), (v) => `${Math.round(v)}%`, (v) => applySettings({ musicVolume: clamp(v / 100, 0, 1) }), 'Âm lượng nhạc nền'),
+      makeRange('Hiệu ứng', 0, 100, 1, Math.round(settings.sfxVolume * 100), (v) => `${Math.round(v)}%`, (v) => applySettings({ sfxVolume: clamp(v / 100, 0, 1) }), 'Âm lượng hiệu ứng'),
+      makeRange('Thoại/Băng', 0, 100, 1, Math.round(settings.voiceVolume * 100), (v) => `${Math.round(v)}%`, (v) => applySettings({ voiceVolume: clamp(v / 100, 0, 1) }), 'Âm lượng thoại và băng')
+    );
+
+    syncMuteButtonVisual(modalMuteBtn, modalMuteLabel, modalMuteStatus, modalSliders);
+    modalMuteBtn.addEventListener('click', () => {
+      unlockAudio();
+      const nextMuted = !settings.muted;
+      applySettings({ muted: nextMuted });
+      syncMuteButtonVisual(modalMuteBtn, modalMuteLabel, modalMuteStatus, modalSliders);
+      if (!nextMuted) audio.playUiClick();
+    });
+    audioFieldset.append(audioLegend, audioHead, modalSliders);
+
+    const accessFieldset = document.createElement('fieldset');
+    accessFieldset.className = 'pause-settings';
+    const accessLegend = document.createElement('legend');
+    accessLegend.textContent = 'Tiếp cận & điều khiển';
+    accessFieldset.append(
+      accessLegend,
       makeCheck('Phụ đề & chỉ báo sóng âm', settings.subtitlesEnabled, (v) => applySettings({ subtitlesEnabled: v })),
       makeCheck('Giảm chớp sáng', settings.reducedFlash, (v) => applySettings({ reducedFlash: v })),
       makeCheck('Giảm rung máy ảnh', settings.reducedShake, (v) => applySettings({ reducedShake: v })),
@@ -2112,6 +2375,7 @@ export function initFoyerApp(canvas) {
       makeRange('Góc nhìn (FOV dọc)', 45, 75, 1, Math.round(settings.fov), (v) => `${Math.round(v)}°`, (v) => applySettings({ fov: v }))
     );
 
+    form.append(audioFieldset, accessFieldset);
     openModal('Tùy chọn tiếp cận & điều khiển', form);
   };
 
@@ -2179,6 +2443,7 @@ export function initFoyerApp(canvas) {
 
   const unlockAudio = () => {
     audio.unlock();
+    syncAudioOutputs();
     if (inGame) audio.startAmbient();
   };
 
@@ -2368,8 +2633,8 @@ export function initFoyerApp(canvas) {
       const stroke = isCurrent ? '#f0cf88' : dashed ? '#8ecae6' : unlocked ? '#7693ab' : '#404856';
       const sw = isCurrent ? 2.8 : dashed ? 2 : 1.6;
       const dashAttr = dashed ? ' stroke-dasharray="6 4"' : '';
-      const textFill = unlocked || isCurrent ? '#f5efe4' : '#959da9';
-      const subFill = isCurrent ? '#f2d8a2' : unlocked ? '#a9c1d4' : '#747c8a';
+      const textFill = unlocked || isCurrent ? '#f5efe4' : '#B8B3A8';
+      const subFill = isCurrent ? '#f2d8a2' : unlocked ? '#a9c1d4' : '#B8B3A8';
       const cx = x + w / 2;
 
       let titleY = y + h / 2 + (sub ? -3 : 4);
@@ -2392,7 +2657,7 @@ export function initFoyerApp(canvas) {
       }
 
       const cornerLock = !unlocked && showCornerLock
-        ? lockGlyph(x + w - 13, y + 13, { size: 0.85, color: '#8f96a3' })
+        ? lockGlyph(x + w - 13, y + 13, { size: 0.85, color: '#B8B3A8' })
         : '';
 
       const subSvg = sub
@@ -2869,6 +3134,37 @@ export function initFoyerApp(canvas) {
   }
 
   const onGlobalKeyDown = (event) => {
+    if (event.key === 'Tab') {
+      const container = puzzleModalOpen
+        ? puzzleModalShell
+        : modalOpen
+          ? modalShell
+          : pauseOverlay && !pauseOverlay.classList.contains('hidden')
+            ? pauseOverlay
+            : null;
+      if (container) {
+        const focusables = getFocusableElements(container);
+        if (focusables.length === 0) {
+          event.preventDefault();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+        if (!container.contains(active)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus({ preventScroll: true });
+        } else if (event.shiftKey && active === first) {
+          event.preventDefault();
+          last.focus({ preventScroll: true });
+        } else if (!event.shiftKey && active === last) {
+          event.preventDefault();
+          first.focus({ preventScroll: true });
+        }
+        return;
+      }
+    }
+
     if (event.code === 'Escape') {
       if (puzzleModalOpen) {
         event.preventDefault();
@@ -3277,6 +3573,8 @@ export function initFoyerApp(canvas) {
     }
     if (toastTimer) window.clearTimeout(toastTimer);
     if (subtitleTimer) window.clearTimeout(subtitleTimer);
+    puzzleGlyphObserver?.disconnect();
+    puzzleGlyphObserver = null;
     cancelRoomTransition();
     for (const id of scheduledTimers) window.clearTimeout(id);
     scheduledTimers.clear();
