@@ -5,6 +5,7 @@ import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import { SpotLight } from '@babylonjs/core/Lights/spotLight';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { createBoothStair } from './booth-stair.js';
 
 export const DEFAULT_HYSTERESIS_M = 0.25;
 
@@ -23,7 +24,7 @@ export const DRESSING_ROOM13_PORTAL = {
   antiTrapHalfWidth: 0.85,
 };
 
-export const SEAMLESS_ROOMS = new Set(['foyer', 'auditorium', 'office', 'backstage', 'dressing', 'room13']);
+export const SEAMLESS_ROOMS = new Set(['foyer', 'auditorium', 'office', 'backstage', 'booth', 'dressing', 'room13']);
 
 export const SEAMLESS_PORTALS = [
   {
@@ -105,6 +106,54 @@ export const SEAMLESS_PORTALS = [
     getDoor: (r) => r?.backstageDoor,
     setOwnerPlug: (r, plugged) => r?.setBackstageWallPlug?.(plugged),
     setOtherPlug: (r, plugged) => r?.setAudDoorPlug?.(plugged),
+  },
+  {
+    id: 'aud_booth',
+    ownerRoom: 'auditorium',
+    otherRoom: 'booth',
+    ownerDoorId: 'door_aud_to_booth',
+    otherDoorId: 'door_booth_to_aud',
+    offsetFromOwner: { x: -14.0, y: 3.5, z: 0.9, rotY: -Math.PI / 2 },
+    offsetFromOther: { x: -0.9, y: -3.5, z: -14.0, rotY: Math.PI / 2 },
+    localCenter: { x: -9.5, y: 1.75, z: 1.35 },
+    localNormal: { x: -1, y: 0, z: 0 },
+    localTangent: { x: 0, y: 0, z: 1 },
+    width: 1.4,
+    hysteresis: DEFAULT_HYSTERESIS_M,
+    antiTrapDepth: 5.05,
+    antiTrapHalfWidth: 0.95,
+    allowOwnerDoorPickFromOther: true,
+    bridgeLocalPos: { x: -5.1, y: 0, z: 1.35 },
+    otherDoorLabel: 'Lối xuống Khán phòng',
+    otherDoorOpenPrompt: 'Đóng lối xuống Khán phòng',
+    getDoor: (r) => r?.boothDoor,
+    setOwnerPlug: (r, plugged) => r?.setBoothWallPlug?.(plugged),
+    setOtherPlug: (r, plugged) => r?.setAudDoorPlug?.(plugged),
+    createBridge: (scene, opts) => createBoothStair(scene, opts),
+  },
+  {
+    id: 'bs_booth',
+    ownerRoom: 'backstage',
+    otherRoom: 'booth',
+    ownerDoorId: 'door_bs_to_booth',
+    otherDoorId: 'door_booth_to_bs',
+    offsetFromOwner: { x: -15.2, y: 3.5, z: 0.95, rotY: 0 },
+    offsetFromOther: { x: 15.2, y: -3.5, z: -0.95, rotY: 0 },
+    localCenter: { x: -8.3, y: 1.75, z: 2.4 },
+    localNormal: { x: -1, y: 0, z: 0 },
+    localTangent: { x: 0, y: 0, z: 1 },
+    width: 1.4,
+    hysteresis: DEFAULT_HYSTERESIS_M,
+    antiTrapDepth: 5.05,
+    antiTrapHalfWidth: 0.95,
+    allowOwnerDoorPickFromOther: true,
+    bridgeLocalPos: { x: -3.9, y: 0, z: 2.4 },
+    otherDoorLabel: 'Cửa về Hậu trường',
+    otherDoorOpenPrompt: 'Đóng cửa về Hậu trường',
+    getDoor: (r) => r?.boothDoor,
+    setOwnerPlug: (r, plugged) => r?.setBoothWallPlug?.(plugged),
+    setOtherPlug: (r, plugged) => r?.setBsDoorPlug?.(plugged),
+    createBridge: (scene, opts) => createBoothStair(scene, opts),
   },
   {
     id: 'bs_dressing',
@@ -310,6 +359,14 @@ const BS_WORK_SPEC = Color3.FromHexString('#261d12');
 const BS_STORAGE_DIFF = Color3.FromHexString('#d8b684');
 const BS_STORAGE_SPEC = Color3.FromHexString('#1c150f');
 
+const BOOTH_FOG = Color3.FromHexString('#0B0C10');
+const BOOTH_AMB_DIFF = Color3.FromHexString('#4b5460');
+const BOOTH_AMB_GROUND = Color3.FromHexString('#15161a');
+const BOOTH_CONSOLE_DIFF = Color3.FromHexString('#e8be7d');
+const BOOTH_CONSOLE_SPEC = Color3.FromHexString('#241c12');
+const BOOTH_PANEL_DIFF = Color3.FromHexString('#a8bfd0');
+const BOOTH_PANEL_SPEC = Color3.FromHexString('#182028');
+
 const DR_FOG = Color3.FromHexString('#0D0A0A');
 const DR_AMB_DIFF = Color3.FromHexString('#5c5048');
 const DR_AMB_GROUND = Color3.FromHexString('#1a1513');
@@ -506,6 +563,7 @@ export function createSeamlessWorldManager(scene, options = {}) {
   const {
     createRoom = null,
     getCamera = null,
+    getReducedMotion = null,
     onRoomMounted = null,
     onRoomDisposed = null,
     onActiveRoomChange = null,
@@ -518,6 +576,7 @@ export function createSeamlessWorldManager(scene, options = {}) {
   let activeRoomId = null;
   let neighborRoomId = null;
   let activePortal = null;
+  let activeBridge = null;
   let pendingUnloadOnClose = false;
   let rig = null;
   let pairKey = null;
@@ -713,6 +772,7 @@ export function createSeamlessWorldManager(scene, options = {}) {
     const audRoom = getRoomById('auditorium');
     const officeRoom = getRoomById('office');
     const bsRoom = getRoomById('backstage');
+    const boothRoom = getRoomById('booth');
     const drRoom = getRoomById('dressing');
     const r13Room = getRoomById('room13');
 
@@ -724,6 +784,8 @@ export function createSeamlessWorldManager(scene, options = {}) {
       else if (nextPairKey === 'foyer+office') pairBlend = activeRoomId === 'office' ? 1 : 0;
       else if (nextPairKey === 'dressing+office') pairBlend = activeRoomId === 'dressing' ? 1 : 0;
       else if (nextPairKey === 'auditorium+backstage') pairBlend = activeRoomId === 'backstage' ? 1 : 0;
+      else if (nextPairKey === 'auditorium+booth') pairBlend = activeRoomId === 'booth' ? 1 : 0;
+      else if (nextPairKey === 'backstage+booth') pairBlend = activeRoomId === 'booth' ? 1 : 0;
       else if (nextPairKey === 'backstage+dressing') pairBlend = activeRoomId === 'dressing' ? 1 : 0;
       dt = 0;
     }
@@ -805,6 +867,90 @@ export function createSeamlessWorldManager(scene, options = {}) {
         primaryRoom: primaryDr,
         neighborRoom: neighborR13,
       });
+      return;
+    }
+
+    if (audRoom && boothRoom) {
+      const blend = stepBlend(activeRoomId === 'booth' ? 1 : 0);
+      const echo = audRoom.getEchoState?.() || { factor: 0, peakSpotBoost: 0 };
+      const echoFactor = echo.factor || 0;
+      const audEchoAmb = echoFactor * (1 - blend);
+      const localAudP = worldToRoomLocal(audRoom, playerPos || { x: 0, y: 1.65, z: 0 });
+      const stairT = clamp((-5.1 - localAudP.x) / 8.8, 0, 1);
+
+      const footW = roomLocalToWorld(audRoom, { x: -4.6, y: 2.55, z: 2.15 });
+      const boothW = roomLocalToWorld(boothRoom, { x: -0.35, y: 2.58, z: 2.75 });
+      currentRig.keyLight.position.set(
+        lerp(footW.x, boothW.x, stairT),
+        lerp(footW.y, boothW.y, stairT),
+        lerp(footW.z, boothW.z, stairT)
+      );
+      currentRig.keyLight.range = lerp(9.5, 8.5, stairT);
+      currentRig.keyLight.intensity = lerp(1.35, 1.45, stairT);
+      currentRig.keyLight.diffuse.copyFrom(BOOTH_CONSOLE_DIFF);
+      currentRig.keyLight.specular.copyFrom(BOOTH_CONSOLE_SPEC);
+
+      const sw = roomLocalToWorld(audRoom, { x: 0, y: 5.45, z: 9.6 });
+      const sd = roomLocalDirToWorld(audRoom, SPOT_BASE_DIR);
+      currentRig.fillLight.position.set(sw.x, sw.y, sw.z);
+      currentRig.fillLight.direction?.set?.(sd.x, sd.y, sd.z);
+      currentRig.fillLight.angle = Math.PI * 0.72;
+      currentRig.fillLight.exponent = 2.2;
+      currentRig.fillLight.range = 16.0;
+      currentRig.fillLight.intensity = lerp(2.55, 1.55, blend) + (echo.peakSpotBoost || 0) * echoFactor;
+      lerpColor3ToRef(AUD_WARM_SPOT_DIFF, AUD_COLD_SPOT_DIFF, echoFactor, currentRig.fillLight.diffuse);
+      currentRig.fillLight.specular.copyFrom(AUD_SPOT_SPEC);
+
+      currentRig.ambient.direction.set(0.08, 1, -0.16);
+      currentRig.ambient.intensity = 0.24;
+      lerpColor3ToRef(AUD_WARM_AMB_DIFF, BOOTH_AMB_DIFF, blend, currentRig.ambient.diffuse);
+      lerpColor3ToRef(AUD_WARM_AMB_GROUND, BOOTH_AMB_GROUND, blend, currentRig.ambient.groundColor);
+      if (audEchoAmb > 0) {
+        lerpColor3ToRef(currentRig.ambient.diffuse, AUD_COLD_AMB_DIFF, audEchoAmb, currentRig.ambient.diffuse);
+        lerpColor3ToRef(currentRig.ambient.groundColor, AUD_COLD_AMB_GROUND, audEchoAmb, currentRig.ambient.groundColor);
+      }
+
+      scene.fogDensity = 0.026;
+      lerpColor3ToRef(AUD_WARM_FOG, BOOTH_FOG, blend, scene.fogColor);
+      if (audEchoAmb > 0) {
+        lerpColor3ToRef(scene.fogColor, AUD_COLD_FOG, audEchoAmb, scene.fogColor);
+      }
+      scene.clearColor.set(scene.fogColor.r, scene.fogColor.g, scene.fogColor.b, 1);
+      return;
+    }
+
+    if (bsRoom && boothRoom) {
+      const blend = stepBlend(activeRoomId === 'booth' ? 1 : 0);
+      const localBsP = worldToRoomLocal(bsRoom, playerPos || { x: 0, y: 1.65, z: 0 });
+      const stairT = clamp((-3.9 - localBsP.x) / 8.8, 0, 1);
+
+      const kw = roomLocalToWorld(bsRoom, { x: -1.5, y: 3.35, z: 3.1 });
+      currentRig.keyLight.position.set(kw.x, kw.y, kw.z);
+      currentRig.keyLight.range = 9.5;
+      currentRig.keyLight.intensity = lerp(1.55, 0.95, blend);
+      currentRig.keyLight.diffuse.copyFrom(BS_WORK_DIFF);
+      currentRig.keyLight.specular.copyFrom(BS_WORK_SPEC);
+
+      const stairMidW = roomLocalToWorld(bsRoom, { x: -5.6, y: 2.8, z: 2.4 });
+      const boothW = roomLocalToWorld(boothRoom, { x: -0.35, y: 2.58, z: 2.75 });
+      currentRig.fillLight.position.set(
+        lerp(stairMidW.x, boothW.x, stairT),
+        lerp(stairMidW.y, boothW.y, stairT),
+        lerp(stairMidW.z, boothW.z, stairT)
+      );
+      currentRig.fillLight.range = 9.0;
+      currentRig.fillLight.intensity = lerp(1.25, 1.45, stairT);
+      currentRig.fillLight.diffuse.copyFrom(BOOTH_CONSOLE_DIFF);
+      currentRig.fillLight.specular.copyFrom(BOOTH_CONSOLE_SPEC);
+
+      currentRig.ambient.direction.set(0.08, 1, -0.15);
+      currentRig.ambient.intensity = lerp(0.25, 0.24, blend);
+      lerpColor3ToRef(BS_AMB_DIFF, BOOTH_AMB_DIFF, blend, currentRig.ambient.diffuse);
+      lerpColor3ToRef(BS_AMB_GROUND, BOOTH_AMB_GROUND, blend, currentRig.ambient.groundColor);
+
+      scene.fogDensity = lerp(0.028, 0.026, blend);
+      lerpColor3ToRef(BS_FOG, BOOTH_FOG, blend, scene.fogColor);
+      scene.clearColor.set(scene.fogColor.r, scene.fogColor.g, scene.fogColor.b, 1);
       return;
     }
 
@@ -1033,10 +1179,43 @@ export function createSeamlessWorldManager(scene, options = {}) {
       scene.fogDensity = 0.028;
       scene.fogColor.copyFrom(OFFICE_FOG);
       scene.clearColor.set(OFFICE_FOG.r, OFFICE_FOG.g, OFFICE_FOG.b, 1);
+      return;
+    }
+
+    if (boothRoom) {
+      currentRig.ambient.direction.set(0.05, 1, -0.15);
+      currentRig.ambient.intensity = 0.24;
+      currentRig.ambient.diffuse.copyFrom(BOOTH_AMB_DIFF);
+      currentRig.ambient.groundColor.copyFrom(BOOTH_AMB_GROUND);
+
+      const kw = roomLocalToWorld(boothRoom, { x: -0.35, y: 2.58, z: 2.75 });
+      currentRig.keyLight.position.set(kw.x, kw.y, kw.z);
+      currentRig.keyLight.range = 7.0;
+      currentRig.keyLight.intensity = 1.35;
+      currentRig.keyLight.diffuse.copyFrom(BOOTH_CONSOLE_DIFF);
+      currentRig.keyLight.specular.copyFrom(BOOTH_CONSOLE_SPEC);
+
+      const fw = roomLocalToWorld(boothRoom, { x: -1.35, y: 2.52, z: 2.05 });
+      currentRig.fillLight.position.set(fw.x, fw.y, fw.z);
+      currentRig.fillLight.range = 6.5;
+      currentRig.fillLight.intensity = 0.78;
+      currentRig.fillLight.diffuse.copyFrom(BOOTH_PANEL_DIFF);
+      currentRig.fillLight.specular.copyFrom(BOOTH_PANEL_SPEC);
+
+      scene.fogDensity = 0.026;
+      scene.fogColor.copyFrom(BOOTH_FOG);
+      scene.clearColor.set(BOOTH_FOG.r, BOOTH_FOG.g, BOOTH_FOG.b, 1);
     }
   };
 
+  const disposeActiveBridge = () => {
+    const bridge = activeBridge;
+    activeBridge = null;
+    bridge?.dispose?.();
+  };
+
   const unmountNeighborImmediate = () => {
+    disposeActiveBridge();
     const oldPortal = activePortal;
     const oldId = neighborRoomId;
     const oldRoom = neighborRoom;
@@ -1066,6 +1245,7 @@ export function createSeamlessWorldManager(scene, options = {}) {
 
   const unload = () => {
     pendingUnloadOnClose = false;
+    disposeActiveBridge();
     if (neighborRoom) {
       const oldId = neighborRoomId;
       const oldRoom = neighborRoom;
@@ -1120,6 +1300,7 @@ export function createSeamlessWorldManager(scene, options = {}) {
       portal.setOwnerPlug?.(ownerRoom, false);
       portal.setOtherPlug?.(otherRoom, false);
       portal.getDoor?.(ownerRoom)?.setOpen?.(true, { immediate });
+      activeBridge?.upperDoor?.setOpen?.(true, { immediate });
       return true;
     }
 
@@ -1148,8 +1329,21 @@ export function createSeamlessWorldManager(scene, options = {}) {
     portal.setOwnerPlug?.(ownerRoom, false);
     portal.setOtherPlug?.(otherRoom, false);
 
+    if (portal.createBridge) {
+      activeBridge = portal.createBridge(scene, {
+        parent: ownerRoom.root,
+        position: portal.bridgeLocalPos,
+        reducedMotion: Boolean(getReducedMotion?.()),
+        upperDoorId: portal.otherDoorId,
+        upperDoorLabel: portal.otherDoorLabel,
+        upperDoorPrompt: portal.otherDoorOpenPrompt,
+        namePrefix: `stair_${portal.id}`,
+      });
+    }
+
     syncRoomBounds(activeRoom);
     syncRoomBounds(neighborRoom);
+    if (activeBridge) syncRoomBounds(activeBridge);
     onRoomMounted?.(targetId, nextRoom);
 
     const door = portal.getDoor?.(ownerRoom);
@@ -1158,6 +1352,10 @@ export function createSeamlessWorldManager(scene, options = {}) {
         door.setOpen?.(false, { immediate: true });
       }
       door.setOpen?.(true, { immediate });
+    }
+    if (activeBridge?.upperDoor) {
+      activeBridge.upperDoor.setOpen?.(false, { immediate: true });
+      activeBridge.upperDoor.setOpen?.(true, { immediate });
     }
 
     applyLighting(immediate ? 0 : 0.001, playerPos || getCamera?.()?.position || { x: 0, y: 1.65, z: 0 });
@@ -1175,6 +1373,7 @@ export function createSeamlessWorldManager(scene, options = {}) {
     const ownerRoom = getRoomById(activePortal.ownerRoom);
     const door = activePortal.getDoor?.(ownerRoom);
     door?.setOpen?.(false, { immediate });
+    activeBridge?.upperDoor?.setOpen?.(false, { immediate });
     if (immediate) {
       unmountNeighborImmediate();
       rebaseActiveRoomToOrigin();
@@ -1212,7 +1411,8 @@ export function createSeamlessWorldManager(scene, options = {}) {
     if (pendingUnloadOnClose && activePortal) {
       const ownerRoom = getRoomById(activePortal.ownerRoom);
       const door = activePortal.getDoor?.(ownerRoom);
-      if ((door?.getProgress?.() ?? 0) <= 0.001) {
+      const upperDone = (activeBridge?.upperDoor?.getProgress?.() ?? 0) <= 0.001;
+      if ((door?.getProgress?.() ?? 0) <= 0.001 && upperDone) {
         unmountNeighborImmediate();
         rebaseActiveRoomToOrigin();
         playerPos = getCamera?.()?.position || playerPos;
@@ -1245,6 +1445,7 @@ export function createSeamlessWorldManager(scene, options = {}) {
     activeRoomId,
     neighborRoomId,
     activePortalId: activePortal?.id || null,
+    hasBridge: Boolean(activeBridge),
     pendingUnloadOnClose,
     fillType: rig?.fillType || null,
     lastFillSwap,
@@ -1286,6 +1487,7 @@ export function createSeamlessWorldManager(scene, options = {}) {
     getNeighborRoomId: () => neighborRoomId,
     getNeighborRoom: () => neighborRoom,
     getActivePortalId: () => activePortal?.id || null,
+    getActiveBridge: () => activeBridge,
     getRigLights: () => rig,
     getDebugInfo,
     isActive: () => Boolean(activeRoom),

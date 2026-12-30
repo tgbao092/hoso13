@@ -255,6 +255,7 @@ export function createBackstageRoom(scene, options = {}) {
   const atmosphere = !externalLighting ? saveRoomAtmosphere(scene) : null;
   let disposed = false;
   let dressingDoorAnimObserver = null;
+  let boothDoorAnimObserver = null;
 
   const dispose = () => {
     if (disposed) return;
@@ -263,6 +264,10 @@ export function createBackstageRoom(scene, options = {}) {
       scene.onBeforeRenderObservable.remove(dressingDoorAnimObserver);
       dressingDoorAnimObserver = null;
     }
+    if (boothDoorAnimObserver) {
+      scene.onBeforeRenderObservable.remove(boothDoorAnimObserver);
+      boothDoorAnimObserver = null;
+    }
     atmosphere?.restore();
     disposeResources();
   };
@@ -270,8 +275,10 @@ export function createBackstageRoom(scene, options = {}) {
   let ambient = null;
   let workLight = null;
   let storageLight = null;
+  let boothDoor = null;
   let dressingDoor = null;
   let setAudDoorPlug = () => {};
+  let setBoothWallPlug = () => {};
   let setDressingWallPlug = () => {};
   let syncState = () => {};
 
@@ -543,10 +550,10 @@ export function createBackstageRoom(scene, options = {}) {
     doorAudMat.diffuseTexture = doorPanelTex;
     const doorAudBrassMat = makeMaterial('bs_door_aud_brass_mat', '#a88446', null, [0.18, 0.14, 0.08]);
 
-    const doorBoothFrameMat = makeMaterial('bs_door_booth_frame_mat', '#171210');
     const doorBoothMat = makeMaterial('bs_door_booth_mat', '#9aa2ad', null, [0.03, 0.03, 0.035]);
     doorBoothMat.diffuseTexture = darkMetalTex;
     const doorBoothBrassMat = makeMaterial('bs_door_booth_brass_mat', '#a88446', null, [0.18, 0.14, 0.08]);
+    const bsBoothPlugMat = makeMaterial('bs_booth_door_plug_mat', '#2e333c', null, [0.02, 0.02, 0.025]);
 
     const doorDressingMat = makeMaterial('bs_door_dressing_mat', '#96745c', null, [0.01, 0.008, 0.006]);
     doorDressingMat.diffuseTexture = doorPanelTex;
@@ -575,14 +582,15 @@ export function createBackstageRoom(scene, options = {}) {
       wrap: true,
     });
 
-    // Khoét tường Nam (cửa về Khán phòng x ∈ [-0.525, +0.525]) & tường Đông (cửa sang Hóa trang z ∈ [2.325, 3.275])
+    // Khoét tường Nam (Khán phòng), tường Đông (Hóa trang), và tường Tây (Phòng điều khiển)
     const southDepth = 0.1;
     const southZ = zMin - southDepth / 2;
     const eastDepth = 0.1;
     const eastX = xMax + eastDepth / 2;
-    const snXStart = xMin - t;
+    const westDepth = 0.1;
+    const westX = xMin - westDepth / 2;
+    const snXStart = xMin - westDepth;
     const snXEnd = xMax + eastDepth;
-    const weSize = { x: t, y: height, z: depth };
 
     {
       const audCfg = BACKSTAGE_CONFIG.doors.auditorium;
@@ -630,11 +638,45 @@ export function createBackstageRoom(scene, options = {}) {
       wrap: true,
       faceUV: wallUV(northTrimmedSize, 0.47),
     });
-    makeBox('bs_wall_west', weSize, { x: xMin - t / 2, y: cy, z: cz }, wallMat, {
-      checkCollisions: true,
-      wrap: true,
-      faceUV: wallUV(weSize, 0.29),
-    });
+    {
+      const btCfg = BACKSTAGE_CONFIG.doors.booth;
+      const btZ0 = btCfg.z - btCfg.width / 2;
+      const btZ1 = btCfg.z + btCfg.width / 2;
+      const westSegUV = (segZ0, segZ1, segY0, segY1) =>
+        makeWorldBoxUVs(
+          { x: westDepth, y: segY1 - segY0, z: segZ1 - segZ0 },
+          2.8,
+          height - wh,
+          {
+            vMin: (segY0 - wh) / (height - wh),
+            vMax: (segY1 - wh) / (height - wh),
+            uOffset: 0.29 + (segZ0 - zMin) / 2.8,
+          }
+        );
+
+      makeBox(
+        'bs_wall_west_south',
+        { x: westDepth, y: height, z: btZ0 - zMin },
+        { x: westX, y: cy, z: (zMin + btZ0) / 2 },
+        wallMat,
+        { checkCollisions: true, wrap: true, faceUV: westSegUV(zMin, btZ0, yMin, yMax) }
+      );
+      makeBox(
+        'bs_wall_west_north',
+        { x: westDepth, y: height, z: zMax - btZ1 },
+        { x: westX, y: cy, z: (btZ1 + zMax) / 2 },
+        wallMat,
+        { checkCollisions: true, wrap: true, faceUV: westSegUV(btZ1, zMax, yMin, yMax) }
+      );
+      const btLintelH = yMax - btCfg.height;
+      makeBox(
+        'bs_wall_west_lintel',
+        { x: westDepth, y: btLintelH, z: btCfg.width },
+        { x: westX, y: btCfg.height + btLintelH / 2, z: btCfg.z },
+        wallMat,
+        { checkCollisions: true, wrap: true, faceUV: westSegUV(btZ0, btZ1, btCfg.height, yMax) }
+      );
+    }
 
     {
       const drCfg = BACKSTAGE_CONFIG.doors.dressing;
@@ -1086,19 +1128,132 @@ export function createBackstageRoom(scene, options = {}) {
       interactables.push({ id, label });
     }
 
-    // --- Cửa 2: door_bs_to_booth (Tây, fade-only, bật va chạm trên lá cửa) ---
-    const doorMeshesById = {
-      door_bs_to_booth: buildDoor(makeBox, interactables, {
-        id: 'door_bs_to_booth',
-        label: 'Cửa Phòng điều khiển',
-        promptText: 'Cửa Phòng điều khiển (Đang khóa)',
-        cfg: BACKSTAGE_CONFIG.doors.booth,
-        mats: { frame: doorBoothFrameMat, leaf: doorBoothMat, brass: doorBoothBrassMat },
-        wall: 'west',
-        handleOffset: -0.32,
-      }),
-    };
-    if (doorMeshesById.door_bs_to_booth[1]) doorMeshesById.door_bs_to_booth[1].checkCollisions = true;
+    // --- Cửa 2: door_bs_to_booth (Tây, bản lề Bắc mở +PI/2 vào -X chiếu nghỉ cầu thang kỹ thuật) ---
+    {
+      const id = 'door_bs_to_booth';
+      const label = 'Cửa Phòng điều khiển';
+      const cfg = BACKSTAGE_CONFIG.doors.booth;
+      const halfW = cfg.width / 2;
+
+      makeBox(`${id}_jamb_s`, { x: 0.24, y: cfg.height, z: 0.032 }, { x: -3.9, y: cfg.height / 2, z: cfg.z - halfW - 0.014 }, trimMat, { isPickable: false, inkEdges: 0.7 });
+      makeBox(`${id}_jamb_n`, { x: 0.24, y: cfg.height, z: 0.032 }, { x: -3.9, y: cfg.height / 2, z: cfg.z + halfW + 0.014 }, trimMat, { isPickable: false, inkEdges: 0.7 });
+      makeBox(`${id}_jamb_t`, { x: 0.24, y: 0.036, z: cfg.width + 0.064 }, { x: -3.9, y: cfg.height + 0.016, z: cfg.z }, trimMat, { isPickable: false, inkEdges: 0.7 });
+      makeBox(`${id}_sill`, { x: 0.22, y: 0.008, z: cfg.width }, { x: -3.9, y: 0.004, z: cfg.z }, trimMat, { checkCollisions: false, isPickable: false });
+
+      makeBox(`${id}_trim_s`, { x: 0.05, y: cfg.height + 0.1, z: 0.095 }, { x: -3.775, y: (cfg.height + 0.1) / 2, z: cfg.z - halfW - 0.0475 }, trimMat, { isPickable: false, checkCollisions: false, inkEdges: 0.72 });
+      makeBox(`${id}_trim_n`, { x: 0.05, y: cfg.height + 0.1, z: 0.095 }, { x: -3.775, y: (cfg.height + 0.1) / 2, z: cfg.z + halfW + 0.0475 }, trimMat, { isPickable: false, checkCollisions: false, inkEdges: 0.72 });
+      makeBox(`${id}_trim_t`, { x: 0.06, y: 0.1, z: cfg.width + 0.19 }, { x: -3.77, y: cfg.height + 0.05, z: cfg.z }, trimMat, { isPickable: false, checkCollisions: false, inkEdges: 0.72 });
+
+      const floorBridge = makeBox(
+        `${id}_floor_bridge`,
+        { x: 0.36, y: 0.2, z: 1.25 },
+        { x: -3.9, y: -0.1, z: cfg.z },
+        trimMat,
+        { checkCollisions: true, isPickable: false }
+      );
+      floorBridge.isVisible = false;
+      floorBridge.metadata = { isCollider: true };
+
+      const doorMeshes = [];
+      const registerDoorMesh = (mesh) => {
+        tagInteractable(mesh, id, label, 'Cửa Phòng điều khiển (Đang khóa)');
+        doorMeshes.push(mesh);
+        return mesh;
+      };
+
+      const leafW = 0.93;
+      const leafH = 2.08;
+      const leafD = 0.044;
+      const hingePivot = new TransformNode(`${id}_hinge`, scene);
+      hingePivot.parent = root;
+      hingePivot.position.set(-3.9, 0, 2.865);
+      childNodes.push(hingePivot);
+
+      registerDoorMesh(
+        makeBox(
+          id,
+          { x: leafD, y: leafH, z: leafW },
+          { x: leafD / 2, y: leafH / 2, z: -leafW / 2 },
+          doorBoothMat,
+          { parent: hingePivot, wrap: true, checkCollisions: false, inkEdges: 0.65 }
+        )
+      );
+      // Tay nắm sau x ∈ [-3.938, -3.900], chừa khe 10 mm trước bs_booth_door_plug (x ∈ [-3.964, -3.948]).
+      registerDoorMesh(makeBox(`${id}_handle_front`, { x: 0.038, y: 0.05, z: 0.05 }, { x: 0.063, y: 1.0, z: -0.785 }, doorBoothBrassMat, { parent: hingePivot, checkCollisions: false }));
+      registerDoorMesh(makeBox(`${id}_handle_back`, { x: 0.038, y: 0.05, z: 0.05 }, { x: -0.019, y: 1.0, z: -0.785 }, doorBoothBrassMat, { parent: hingePivot, checkCollisions: false }));
+
+      const doorCollider = makeBox(
+        `${id}_collider`,
+        { x: 0.16, y: cfg.height, z: 0.99 },
+        { x: -3.88, y: cfg.height / 2, z: cfg.z },
+        trimMat,
+        { checkCollisions: true, isPickable: false }
+      );
+      doorCollider.isVisible = false;
+      doorCollider.metadata = { isCollider: true };
+
+      const btWallPlug = makeBox(
+        'bs_booth_door_plug',
+        { x: 0.016, y: cfg.height, z: cfg.width },
+        { x: -3.956, y: cfg.height / 2, z: cfg.z },
+        bsBoothPlugMat,
+        { checkCollisions: true, isPickable: true }
+      );
+      tagInteractable(btWallPlug, id, label, 'Cửa Phòng điều khiển (Đang khóa)');
+
+      setBoothWallPlug = (enabled) => {
+        const on = Boolean(enabled);
+        btWallPlug.setEnabled(on);
+        btWallPlug.checkCollisions = on;
+        btWallPlug.isPickable = on;
+      };
+      setBoothWallPlug(true);
+
+      let targetOpen = false;
+      let progress = 0;
+      const duration = reducedMotion ? 0.15 : 0.85;
+      const applyAngle = (p) => {
+        const eased = p * p * (3 - 2 * p);
+        hingePivot.rotation.y = (Math.PI / 2) * eased;
+      };
+      applyAngle(0);
+
+      boothDoorAnimObserver = scene.onBeforeRenderObservable.add(() => {
+        const target = targetOpen ? 1 : 0;
+        if (progress === target) return;
+        const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05);
+        const step = dt / duration;
+        progress = target > progress ? Math.min(1, progress + step) : Math.max(0, progress - step);
+        applyAngle(progress);
+      });
+
+      boothDoor = {
+        setOpen: (open, { immediate = false } = {}) => {
+          targetOpen = Boolean(open);
+          if (targetOpen) {
+            doorCollider.checkCollisions = false;
+            doorCollider.setEnabled(false);
+          } else {
+            doorCollider.setEnabled(true);
+            doorCollider.checkCollisions = true;
+          }
+          if (immediate) {
+            progress = targetOpen ? 1 : 0;
+            applyAngle(progress);
+          }
+        },
+        isOpen: () => targetOpen,
+        getProgress: () => progress,
+        setPrompt: (promptText) => {
+          const meta = { interactId: id, label, ...(promptText ? { promptText } : {}) };
+          for (const mesh of doorMeshes) mesh.metadata = { ...meta };
+          btWallPlug.metadata = { ...meta };
+        },
+        hinge: hingePivot,
+        collider: doorCollider,
+      };
+      interactables.push({ id, label });
+    }
 
     // --- Cửa 3: door_bs_to_dressing (Đông, bản lề Bắc mở -X vào Hậu trường, tay nắm Nam) ---
     {
@@ -1234,10 +1389,12 @@ export function createBackstageRoom(scene, options = {}) {
       }
       if (storagePadlock) storagePadlock.setEnabled(!storageUnlocked);
 
-      const boothPrompt = boothUnlocked ? 'Mở cửa Phòng điều khiển' : 'Cửa Phòng điều khiển (Đang khóa)';
-      for (const mesh of doorMeshesById.door_bs_to_booth) {
-        if (mesh.metadata) mesh.metadata.promptText = boothPrompt;
-      }
+      const boothPrompt = boothDoor?.isOpen?.()
+        ? 'Đóng cửa Phòng điều khiển'
+        : boothUnlocked
+          ? 'Mở cửa Phòng điều khiển'
+          : 'Cửa Phòng điều khiển (Đang khóa)';
+      boothDoor?.setPrompt?.(boothPrompt);
 
       const dressingPrompt = dressingDoor?.isOpen?.()
         ? 'Đóng cửa Phòng hóa trang'
@@ -1261,8 +1418,10 @@ export function createBackstageRoom(scene, options = {}) {
       workLight,
       storageLight,
     },
+    boothDoor,
     dressingDoor,
     setAudDoorPlug,
+    setBoothWallPlug,
     setDressingWallPlug,
     syncState,
     dispose,
