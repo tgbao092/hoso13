@@ -135,9 +135,10 @@ export function createBoothStair(scene, options = {}) {
     const stepMat = makeMaterial(`${namePrefix}_step_mat`, '#7d838e', '#1a1b20', [0.02, 0.02, 0.024]);
     stepMat.diffuseTexture = treadTex;
 
-    const nosingMat = makeMaterial(`${namePrefix}_nosing_mat`, '#c49c56', '#332613', [0.14, 0.11, 0.05]);
+    const nosingMat = makeMaterial(`${namePrefix}_nosing_mat`, '#a38750', '#1d160b', [0.06, 0.048, 0.024]);
     const trimMat = makeMaterial(`${namePrefix}_trim_mat`, '#171518', '#080709', [0, 0, 0]);
     const railMat = makeMaterial(`${namePrefix}_rail_mat`, '#7d8694', '#16181e', [0.08, 0.09, 0.1]);
+    const railPostMat = makeMaterial(`${namePrefix}_rail_post_mat`, '#72706c', '#1a1918', [0.06, 0.06, 0.06]);
     const fixtureMat = makeMaterial(`${namePrefix}_fixture_mat`, '#23262c', '#0b0c0f', [0.02, 0.02, 0.02]);
     const bulbMat = makeMaterial(`${namePrefix}_bulb_mat`, '#f5d694', '#d8a654', [0, 0, 0], 1, {
       skipEmissiveBoost: true,
@@ -293,8 +294,8 @@ export function createBoothStair(scene, options = {}) {
       );
       makeBox(
         `${namePrefix}_nosing_${i}`,
-        { x: 0.045, y: 0.016, z: W - 0.06 },
-        { x: -landingLen - i * stepDx - 0.02, y: yTop - 0.004, z: 0 },
+        { x: 0.024, y: 0.012, z: W - 0.06 },
+        { x: -landingLen - i * stepDx - 0.009, y: yTop - 0.0025, z: 0 },
         nosingMat,
         { checkCollisions: false, isPickable: false }
       );
@@ -349,9 +350,9 @@ export function createBoothStair(scene, options = {}) {
       ]) {
         makeBox(
           `${namePrefix}_rail_post_${tag}_${Math.round(Math.abs(bx) * 100)}`,
-          { x: 0.035, y: 0.035, z: 0.09 },
+          { x: 0.04, y: 0.04, z: 0.09 },
           { x: bx, y: by, z: side * (halfW - 0.04) },
-          trimMat,
+          railPostMat,
           { checkCollisions: false, isPickable: false }
         );
       }

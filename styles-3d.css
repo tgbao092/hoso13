@@ -457,8 +457,27 @@ body.mode-3d #game-screen.active {
   pointer-events: none;
 }
 
+body.mode-3d .top-hud {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
 body.mode-3d .hud-left {
+  flex: 0 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
   max-width: min(560px, calc(100vw - 440px));
+}
+
+@media (min-width: 1141px) {
+  body.mode-3d .top-hud:has(#hud-echo-timer:not(.hidden)) .hud-left {
+    max-width: min(490px, calc(100vw - 640px));
+  }
+}
+
+body.mode-3d .hud-right {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
 }
 
 body.mode-3d .hud-goal {
@@ -521,15 +540,70 @@ body.mode-3d .puzzle-modal-shell .note-item {
   margin-top: 2px;
 }
 
+@media (max-width: 1140px) and (min-width: 769px) {
+  body.mode-3d .top-hud:has(#hud-echo-timer:not(.hidden)) .hud-left {
+    max-width: min(460px, calc(100vw - 420px));
+  }
+
+  body.mode-3d .top-hud:has(#hud-echo-timer:not(.hidden)) .hud-right {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 400px;
+  }
+
+  body.mode-3d .top-hud:has(#hud-echo-timer:not(.hidden)) #hud-echo-timer {
+    order: 10;
+  }
+
+  body.mode-3d #game-screen:has(#hud-echo-timer:not(.hidden)) .hud-audio-indicator {
+    top: 106px;
+  }
+}
+
 @media (max-width: 768px) {
+  body.mode-3d .top-hud {
+    flex-wrap: wrap;
+  }
+
   body.mode-3d .hud-left {
     max-width: 100%;
+    flex-wrap: nowrap;
+  }
+
+  body.mode-3d .hud-right {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
   }
 
   body.mode-3d .top-hud .btn-sm {
-    min-height: 36px;
-    padding: 0.28rem 0.48rem;
+    min-height: 34px;
+    padding: 0.22rem 0.42rem;
+    font-size: 0.72rem;
+  }
+
+  body.mode-3d #hud-echo-timer {
+    order: 10;
+    flex: 1 0 100%;
+    justify-content: center;
+    padding: 0.2rem 0.5rem;
     font-size: 0.74rem;
+  }
+
+  body.mode-3d .hud-audio-indicator {
+    top: 96px;
+    padding: 6px 11px;
+    gap: 7px;
+    font-size: 0.78rem;
+    max-width: calc(100vw - 16px);
+  }
+
+  body.mode-3d #game-screen:has(#hud-echo-timer:not(.hidden)) .hud-audio-indicator {
+    top: 132px;
+  }
+
+  body.mode-3d #game-screen:has(#hud-echo-timer:not(.hidden)) ~ #toast {
+    top: 132px;
   }
 
   body.mode-3d .dock-btn {
@@ -572,12 +646,13 @@ body.mode-3d #game-screen .scene-exits button {
 
 .hud-audio-indicator {
   position: fixed;
-  top: 76px;
+  top: 78px;
   left: 50%;
   transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  max-width: calc(100vw - 24px);
   padding: 7px 14px;
   border-radius: 999px;
   background: rgba(14, 15, 22, 0.88);
@@ -627,6 +702,9 @@ body.mode-3d #game-screen .scene-exits button {
 }
 
 .audio-indicator-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   letter-spacing: 0.01em;
 }
 
@@ -1671,6 +1749,8 @@ body.mode-3d #hud-echo-timer {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.03em;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 body.mode-3d #hud-echo-timer.is-urgent {
