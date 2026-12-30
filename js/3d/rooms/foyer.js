@@ -1205,6 +1205,7 @@ export function createFoyerRoom(scene, options = {}) {
 
   // --- 2. Cửa đôi Khán phòng door_foyer_to_aud (2 cánh bản lề thật xoay mở +Z vào Khán phòng) ---
   let auditoriumDoor = null;
+  let syncAudDoorSeamHit = null;
   let officeDoorHinge = null;
   let officeDoor = null;
   let doorAnimObserver = null;
@@ -1335,6 +1336,26 @@ export function createFoyerRoom(scene, options = {}) {
     doorCollider.isVisible = false;
     doorCollider.metadata = { isCollider: true };
 
+    // Hit-proxy vô hình che khe hở 8 mm tại tâm x = 0 (interaction.js lọc visibility <= 0 nên dùng alpha = 0).
+    // Đặt mặt trước tại z = hingeZ - leafD - 0.0015 (sau mặt art_front 0.5 mm) để giữ nguyên tầm pick 3 m và góc sát mép trên/dưới.
+    const matSeamHit = makeMaterial(`${id}_seam_hit_mat`, [0, 0, 0], null, [0, 0, 0], 0, {
+      skipEmissiveBoost: true,
+    });
+    matSeamHit.disableLighting = true;
+    matSeamHit.disableDepthWrite = true;
+    matSeamHit.disableColorWrite = true;
+    matSeamHit.fogEnabled = false;
+    const seamHitDepth = 0.02;
+    const audDoorSeamHit = registerDoorMesh(
+      makeBox(
+        'foyer_aud_door_seam_hit',
+        { x: 0.06, y: leafH, z: seamHitDepth },
+        { x: cfg.x, y: leafH / 2, z: hingeZ - leafD - 0.0015 + seamHitDepth / 2 },
+        matSeamHit,
+        { checkCollisions: false, isPickable: true }
+      )
+    );
+
     let doorTargetOpen = false;
     let doorProgress = 0;
     let officeDoorTargetOpen = false;
@@ -1352,7 +1373,19 @@ export function createFoyerRoom(scene, options = {}) {
       const eased = progress * progress * (3 - 2 * progress);
       officeDoorHingeRef.rotation.y = officeDoorAjarAngle * (1 - eased) + (-Math.PI / 2) * eased;
     };
+    syncAudDoorSeamHit = () => {
+      const closed = !doorTargetOpen && doorProgress <= 0.001 && Boolean(audWallPlug?.isPlugged());
+      if (audDoorSeamHit.isEnabled() !== closed) {
+        audDoorSeamHit.setEnabled(closed);
+        if (closed) {
+          audDoorSeamHit.computeWorldMatrix(true);
+          audDoorSeamHit.refreshBoundingInfo(true);
+        }
+      }
+      audDoorSeamHit.isPickable = closed;
+    };
     applyDoorAngles(0);
+    syncAudDoorSeamHit();
 
     doorAnimObserver = scene.onBeforeRenderObservable.add(() => {
       const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05);
@@ -1361,6 +1394,7 @@ export function createFoyerRoom(scene, options = {}) {
       if (doorProgress !== target) {
         doorProgress = target > doorProgress ? Math.min(1, doorProgress + step) : Math.max(0, doorProgress - step);
         applyDoorAngles(doorProgress);
+        syncAudDoorSeamHit();
       }
       const offTarget = officeDoorTargetOpen ? 1 : 0;
       if (officeDoorProgress !== offTarget) {
@@ -1385,6 +1419,7 @@ export function createFoyerRoom(scene, options = {}) {
         doorProgress = doorTargetOpen ? 1 : 0;
         applyDoorAngles(doorProgress);
       }
+      syncAudDoorSeamHit();
     };
 
     const setPrompt = (promptText) => {
@@ -1844,7 +1879,10 @@ export function createFoyerRoom(scene, options = {}) {
     },
     setLampFactor,
     getLampFactor: () => lampFactor,
-    setAudWallPlug: (plugged) => audWallPlug?.setPlugged(plugged),
+    setAudWallPlug: (plugged) => {
+      audWallPlug?.setPlugged(plugged);
+      syncAudDoorSeamHit?.();
+    },
     isAudWallPlugged: () => Boolean(audWallPlug?.isPlugged()),
     setOfficeWallPlug: (plugged) => officeWallPlug?.setPlugged(plugged),
     isOfficeWallPlugged: () => Boolean(officeWallPlug?.isPlugged()),
