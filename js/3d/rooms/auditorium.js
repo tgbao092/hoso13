@@ -188,11 +188,15 @@ function smoothstep(t) {
 
 export function createAuditoriumRoom(scene, options = {}) {
   const seamlessFoyer = Boolean(options.seamlessFoyer);
+  const externalLighting = Boolean(options.externalLighting);
   const sharedAmbient = options.sharedAmbient || null;
+  const reducedMotion = Boolean(options.reducedMotion);
+  const useExternalLights = externalLighting || Boolean(sharedAmbient);
   const offset = options.offset || { x: 0, y: 0, z: 0 };
   const root = new TransformNode('room_auditorium', scene);
   root.position.set(offset.x || 0, offset.y || 0, offset.z || 0);
   const {
+    childNodes,
     textures,
     lights,
     interactables,
@@ -206,49 +210,54 @@ export function createAuditoriumRoom(scene, options = {}) {
 
   let disposed = false;
   let echoObserver = null;
+  let bsDoorAnimObserver = null;
+  let boothDoorAnimObserver = null;
   let echoFactor = 0;
   let echoPeakSpotBoost = 0;
 
   // Lưu khí quyển cũ để khôi phục khi rời Khán phòng (chỉ khi Khán phòng tự quản khí quyển)
-  const atmosphere = !sharedAmbient ? saveRoomAtmosphere(scene) : null;
+  const atmosphere = !useExternalLights ? saveRoomAtmosphere(scene) : null;
   atmosphere?.apply({ fogDensity: 0.026, fogColor: WARM_FOG, clearColor: WARM_CLEAR });
 
-  // --- Ánh sáng: shared mode dùng lại sharedAmbient + 1 aud_stage_spot (tổng scene <= 4 đèn) ---
+  // --- Ánh sáng: externalLighting/shared mode nhường đèn cho rig 4 đèn ---
   let ambient = sharedAmbient;
-  if (!ambient) {
-    ambient = new HemisphericLight('aud_ambient', new Vector3(0.08, 1, -0.18), scene);
-    ambient.intensity = 0.24;
-    ambient.diffuse = WARM_AMBIENT_DIFFUSE.clone();
-    ambient.groundColor = WARM_AMBIENT_GROUND.clone();
-    lights.push(ambient);
-  }
-
-  const stageSpotPos = new Vector3(0, 5.45, 9.6);
-  const stageSpotTarget = new Vector3(0, 0.85, 9.5);
-  const stageSpot = new SpotLight(
-    'aud_stage_spot',
-    stageSpotPos,
-    stageSpotTarget.subtract(stageSpotPos).normalize(),
-    sharedAmbient ? Math.PI * 0.56 : Math.PI * 0.48,
-    sharedAmbient ? 3.2 : 4.5,
-    scene
-  );
-  stageSpot.intensity = 2.4;
-  stageSpot.range = sharedAmbient ? 14.0 : 10.5;
-  stageSpot.diffuse = WARM_SPOT_DIFFUSE.clone();
-  stageSpot.specular = new Color3(0.08, 0.06, 0.04);
-  stageSpot.parent = root;
-  lights.push(stageSpot);
-
+  let stageSpot = null;
   let aislePoint = null;
-  if (!sharedAmbient) {
-    aislePoint = new PointLight('aud_aisle_point', new Vector3(-0.45, 2.35, 3.35), scene);
-    aislePoint.intensity = 0.85;
-    aislePoint.range = 7.0;
-    aislePoint.diffuse = Color3.FromHexString('#dfb982');
-    aislePoint.specular = new Color3(0.04, 0.03, 0.02);
-    aislePoint.parent = root;
-    lights.push(aislePoint);
+  if (!externalLighting) {
+    if (!ambient) {
+      ambient = new HemisphericLight('aud_ambient', new Vector3(0.08, 1, -0.18), scene);
+      ambient.intensity = 0.24;
+      ambient.diffuse = WARM_AMBIENT_DIFFUSE.clone();
+      ambient.groundColor = WARM_AMBIENT_GROUND.clone();
+      lights.push(ambient);
+    }
+
+    const stageSpotPos = new Vector3(0, 5.45, 9.6);
+    const stageSpotTarget = new Vector3(0, 0.85, 9.5);
+    stageSpot = new SpotLight(
+      'aud_stage_spot',
+      stageSpotPos,
+      stageSpotTarget.subtract(stageSpotPos).normalize(),
+      sharedAmbient ? Math.PI * 0.56 : Math.PI * 0.48,
+      sharedAmbient ? 3.2 : 4.5,
+      scene
+    );
+    stageSpot.intensity = 2.4;
+    stageSpot.range = sharedAmbient ? 14.0 : 10.5;
+    stageSpot.diffuse = WARM_SPOT_DIFFUSE.clone();
+    stageSpot.specular = new Color3(0.08, 0.06, 0.04);
+    stageSpot.parent = root;
+    lights.push(stageSpot);
+
+    if (!sharedAmbient) {
+      aislePoint = new PointLight('aud_aisle_point', new Vector3(-0.45, 2.35, 3.35), scene);
+      aislePoint.intensity = 0.85;
+      aislePoint.range = 7.0;
+      aislePoint.diffuse = Color3.FromHexString('#dfb982');
+      aislePoint.specular = new Color3(0.04, 0.03, 0.02);
+      aislePoint.parent = root;
+      lights.push(aislePoint);
+    }
   }
 
   // --- Textures nét mực từ public/3d/auditorium/ (cache dùng chung qua texture-utils) ---
@@ -402,14 +411,18 @@ export function createAuditoriumRoom(scene, options = {}) {
   const northSize = { x: width + t * 2, y: height, z: t };
   const sideSize = { x: t, y: height, z: depth };
 
-  if (seamlessFoyer) {
-    // Khoét tường Nam khớp lỗ cửa đôi đỏ Sảnh x ∈ [-0.75, +0.75], y ∈ [0, 2.10]
+  // Luôn khoét tường Nam (cửa đôi đỏ Sảnh), tường Đông (Hậu trường), và tường Tây (Phòng điều khiển)
+  const eastDepth = 0.1;
+  const eastX = xMax + eastDepth / 2;
+  const westDepth = 0.1;
+  const westX = xMin - westDepth / 2;
+  {
     const southDepth = 0.1;
     const southZ = zMin - southDepth / 2;
     const doorHalfW = AUDITORIUM_CONFIG.doors.foyer.width / 2;
     const doorH = AUDITORIUM_CONFIG.doors.foyer.height;
-    const southXStart = xMin - t;
-    const southXEnd = xMax + t;
+    const southXStart = xMin - westDepth;
+    const southXEnd = xMax + eastDepth;
     const southSegmentUV = (segX0, segX1, segY0, segY1) =>
       makeWorldBoxUVs(
         { x: segX1 - segX0, y: segY1 - segY0, z: southDepth },
@@ -444,28 +457,93 @@ export function createAuditoriumRoom(scene, options = {}) {
       wallMat,
       { checkCollisions: true, wrap: true, faceUV: southSegmentUV(-doorHalfW, doorHalfW, doorH, yMax) }
     );
-  } else {
-    makeBox('aud_wall_south', southSize, { x: cx, y: cy, z: zMin - t / 2 }, wallMat, {
-      checkCollisions: true,
-      wrap: true,
-      faceUV: wallUV(southSize, 0.22),
-    });
   }
-  makeBox('aud_wall_north', northSize, { x: cx, y: cy, z: zMax + t / 2 }, backStageWallMat, {
+  const northTrimmedSize = { x: width + westDepth + eastDepth, y: height, z: t };
+  makeBox('aud_wall_north', northTrimmedSize, { x: (xMin - westDepth + xMax + eastDepth) / 2, y: cy, z: zMax + t / 2 }, backStageWallMat, {
     checkCollisions: true,
     wrap: true,
-    faceUV: wallUV(northSize, 0.45),
+    faceUV: wallUV(northTrimmedSize, 0.45),
   });
-  makeBox('aud_wall_west', sideSize, { x: xMin - t / 2, y: cy, z: cz }, wallMat, {
-    checkCollisions: true,
-    wrap: true,
-    faceUV: wallUV(sideSize, 0.11),
-  });
-  makeBox('aud_wall_east', sideSize, { x: xMax + t / 2, y: cy, z: cz }, wallMat, {
-    checkCollisions: true,
-    wrap: true,
-    faceUV: wallUV(sideSize, 0.63),
-  });
+  {
+    const btCfg = AUDITORIUM_CONFIG.doors.booth;
+    const btZ0 = btCfg.z - btCfg.width / 2;
+    const btZ1 = btCfg.z + btCfg.width / 2;
+    const btH = btCfg.height;
+    const westSegmentUV = (segZ0, segZ1, segY0, segY1) =>
+      makeWorldBoxUVs(
+        { x: westDepth, y: segY1 - segY0, z: segZ1 - segZ0 },
+        3.6,
+        height - wh,
+        {
+          vMin: (segY0 - wh) / (height - wh),
+          vMax: (segY1 - wh) / (height - wh),
+          uOffset: 0.11 + (segZ0 - zMin) / 3.6,
+        }
+      );
+
+    makeBox(
+      'aud_wall_west_south',
+      { x: westDepth, y: height, z: btZ0 - zMin },
+      { x: westX, y: cy, z: (zMin + btZ0) / 2 },
+      wallMat,
+      { checkCollisions: true, wrap: true, faceUV: westSegmentUV(zMin, btZ0, yMin, yMax) }
+    );
+    makeBox(
+      'aud_wall_west_north',
+      { x: westDepth, y: height, z: zMax - btZ1 },
+      { x: westX, y: cy, z: (btZ1 + zMax) / 2 },
+      wallMat,
+      { checkCollisions: true, wrap: true, faceUV: westSegmentUV(btZ1, zMax, yMin, yMax) }
+    );
+    const btLintelH = yMax - btH;
+    makeBox(
+      'aud_wall_west_lintel',
+      { x: westDepth, y: btLintelH, z: btCfg.width },
+      { x: westX, y: btH + btLintelH / 2, z: btCfg.z },
+      wallMat,
+      { checkCollisions: true, wrap: true, faceUV: westSegmentUV(btZ0, btZ1, btH, yMax) }
+    );
+  }
+  {
+    const bsCfg = AUDITORIUM_CONFIG.doors.backstage;
+    const bsZ0 = bsCfg.z - bsCfg.width / 2;
+    const bsZ1 = bsCfg.z + bsCfg.width / 2;
+    const bsH = bsCfg.height;
+    const eastSegmentUV = (segZ0, segZ1, segY0, segY1) =>
+      makeWorldBoxUVs(
+        { x: eastDepth, y: segY1 - segY0, z: segZ1 - segZ0 },
+        3.6,
+        height - wh,
+        {
+          vMin: (segY0 - wh) / (height - wh),
+          vMax: (segY1 - wh) / (height - wh),
+          uOffset: 0.63 + (segZ0 - zMin) / 3.6,
+        }
+      );
+
+    makeBox(
+      'aud_wall_east_south',
+      { x: eastDepth, y: height, z: bsZ0 - zMin },
+      { x: eastX, y: cy, z: (zMin + bsZ0) / 2 },
+      wallMat,
+      { checkCollisions: true, wrap: true, faceUV: eastSegmentUV(zMin, bsZ0, yMin, yMax) }
+    );
+    makeBox(
+      'aud_wall_east_north',
+      { x: eastDepth, y: height, z: zMax - bsZ1 },
+      { x: eastX, y: cy, z: (bsZ1 + zMax) / 2 },
+      wallMat,
+      { checkCollisions: true, wrap: true, faceUV: eastSegmentUV(bsZ1, zMax, yMin, yMax) }
+    );
+    const bsLintelH = yMax - bsH;
+    makeBox(
+      'aud_wall_east_lintel',
+      { x: eastDepth, y: bsLintelH, z: bsCfg.width },
+      { x: eastX, y: bsH + bsLintelH / 2, z: bsCfg.z },
+      wallMat,
+      { checkCollisions: true, wrap: true, faceUV: eastSegmentUV(bsZ0, bsZ1, bsH, yMax) }
+    );
+  }
 
   // Lam gỗ chân tường (y=0..1.35) + phào trên/dưới (ngắt tại các khoảng cửa)
   const { addWainscot: addWainscotStrip } = createWainscotBuilder(makeBox, {
@@ -786,111 +864,362 @@ export function createAuditoriumRoom(scene, options = {}) {
   };
   setProgramCollected(Boolean(options.programCollected));
 
-  // --- Cửa 1: door_aud_to_foyer (seamless: khung rỗng thông thẳng cửa đôi thật của Sảnh) ---
+  // --- Cửa 1: door_aud_to_foyer (khung rỗng + aud_foyer_door_plug_root tắt hoàn toàn khi foyer đang gắn) ---
+  let setFoyerDoorPlug = () => {};
   {
     const id = 'door_aud_to_foyer';
     const label = 'Cửa về Sảnh';
-    const promptText = 'Quay về Sảnh';
+    const promptText = 'Mở cửa về Sảnh';
     const cfg = AUDITORIUM_CONFIG.doors.foyer;
 
-    if (seamlessFoyer) {
-      makeBox(`${id}_trim_l`, { x: 0.1, y: cfg.height + 0.12, z: 0.06 }, { x: cfg.x - cfg.width / 2 - 0.05, y: (cfg.height + 0.12) / 2, z: 0.03 }, darkWoodMat, {
-        isPickable: false,
-        checkCollisions: false,
-        inkEdges: 0.72,
-      });
-      makeBox(`${id}_trim_r`, { x: 0.1, y: cfg.height + 0.12, z: 0.06 }, { x: cfg.x + cfg.width / 2 + 0.05, y: (cfg.height + 0.12) / 2, z: 0.03 }, darkWoodMat, {
-        isPickable: false,
-        checkCollisions: false,
-        inkEdges: 0.72,
-      });
-      makeBox(`${id}_trim_t`, { x: cfg.width + 0.22, y: 0.12, z: 0.06 }, { x: cfg.x, y: cfg.height + 0.06, z: 0.03 }, darkWoodMat, {
-        isPickable: false,
-        checkCollisions: false,
-        inkEdges: 0.72,
-      });
-    } else {
-      const foyerDoorDiff = loadTex('./3d/foyer/aud_door_padded.webp', {
-        wrapU: Texture.CLAMP_ADDRESSMODE,
-        wrapV: Texture.CLAMP_ADDRESSMODE,
-      });
-      const foyerDoorNorm = loadTex('./3d/foyer/aud_door_padded_normal.webp', {
-        wrapU: Texture.CLAMP_ADDRESSMODE,
-        wrapV: Texture.CLAMP_ADDRESSMODE,
-      });
-      const matFrame = cloneMaterial(darkWoodMat, `${id}_frame_mat`);
-      const matHandle = cloneMaterial(brassMat, `${id}_brass_mat`);
-      const matLeafArt = makeMaterial(`${id}_art_mat`, [0.92, 0.9, 0.86]);
-      matLeafArt.diffuseTexture = foyerDoorDiff;
-      matLeafArt.bumpTexture = foyerDoorNorm;
-      matLeafArt.bumpTexture.level = 0.2;
+    makeBox(`${id}_trim_l`, { x: 0.1, y: cfg.height + 0.12, z: 0.06 }, { x: cfg.x - cfg.width / 2 - 0.05, y: (cfg.height + 0.12) / 2, z: 0.03 }, darkWoodMat, {
+      isPickable: false,
+      checkCollisions: false,
+      inkEdges: 0.72,
+    });
+    makeBox(`${id}_trim_r`, { x: 0.1, y: cfg.height + 0.12, z: 0.06 }, { x: cfg.x + cfg.width / 2 + 0.05, y: (cfg.height + 0.12) / 2, z: 0.03 }, darkWoodMat, {
+      isPickable: false,
+      checkCollisions: false,
+      inkEdges: 0.72,
+    });
+    makeBox(`${id}_trim_t`, { x: cfg.width + 0.22, y: 0.12, z: 0.06 }, { x: cfg.x, y: cfg.height + 0.06, z: 0.03 }, darkWoodMat, {
+      isPickable: false,
+      checkCollisions: false,
+      inkEdges: 0.72,
+    });
 
-      tagInteractable(
-        makeBox(`${id}_frame`, { x: cfg.width + 0.22, y: cfg.height + 0.12, z: 0.08 }, { x: cfg.x, y: (cfg.height + 0.12) / 2, z: cfg.z }, matFrame, {
-          isPickable: true,
-          inkEdges: 0.72,
-        }),
-        id,
-        label,
-        promptText
-      );
+    const audFoyerDoorPlugRoot = new TransformNode('aud_foyer_door_plug_root', scene);
+    audFoyerDoorPlugRoot.parent = root;
+    childNodes.push(audFoyerDoorPlugRoot);
 
-      const doorArt = CreatePlane(`${id}_art`, { width: cfg.width, height: cfg.height }, scene);
-      doorArt.position.set(cfg.x, cfg.y, cfg.z + 0.048);
-      doorArt.rotation.y = Math.PI;
-      doorArt.material = matLeafArt;
-      doorArt.checkCollisions = false;
-      tagInteractable(track(doorArt), id, label, promptText);
+    const foyerDoorDiff = loadTex('./3d/foyer/aud_door_padded.webp', {
+      wrapU: Texture.CLAMP_ADDRESSMODE,
+      wrapV: Texture.CLAMP_ADDRESSMODE,
+    });
+    const foyerDoorNorm = loadTex('./3d/foyer/aud_door_padded_normal.webp', {
+      wrapU: Texture.CLAMP_ADDRESSMODE,
+      wrapV: Texture.CLAMP_ADDRESSMODE,
+    });
+    const matPlugFrame = cloneMaterial(darkWoodMat, `${id}_plug_frame_mat`);
+    const matPlugHandle = cloneMaterial(brassMat, `${id}_plug_brass_mat`);
+    const matPlugArt = makeMaterial(`${id}_plug_art_mat`, [0.92, 0.9, 0.86]);
+    matPlugArt.diffuseTexture = foyerDoorDiff;
+    matPlugArt.bumpTexture = foyerDoorNorm;
+    matPlugArt.bumpTexture.level = 0.2;
 
-      tagInteractable(makeBox(`${id}_handle_l`, { x: 0.032, y: 0.2, z: 0.03 }, { x: cfg.x - 0.158, y: 1.0, z: cfg.z + 0.064 }, matHandle, { isPickable: true }), id, label, promptText);
-      tagInteractable(makeBox(`${id}_handle_r`, { x: 0.032, y: 0.2, z: 0.03 }, { x: cfg.x + 0.158, y: 1.0, z: cfg.z + 0.064 }, matHandle, { isPickable: true }), id, label, promptText);
-      interactables.push({ id, label });
-    }
+    const plugBacking = makeBox(
+      'aud_foyer_door_plug_backing',
+      { x: cfg.width, y: cfg.height, z: 0.1 },
+      { x: cfg.x, y: cfg.height / 2, z: -0.05 },
+      matPlugFrame,
+      { parent: audFoyerDoorPlugRoot, checkCollisions: true, isPickable: true }
+    );
+    tagInteractable(plugBacking, id, label, promptText);
+
+    const plugArt = CreatePlane('aud_foyer_door_plug_art', { width: cfg.width, height: cfg.height }, scene);
+    plugArt.position.set(cfg.x, cfg.y, 0.004);
+    plugArt.rotation.y = Math.PI;
+    plugArt.material = matPlugArt;
+    plugArt.checkCollisions = false;
+    tagInteractable(track(plugArt, audFoyerDoorPlugRoot), id, label, promptText);
+
+    const plugHandleL = makeBox(
+      'aud_foyer_door_plug_handle_l',
+      { x: 0.032, y: 0.2, z: 0.03 },
+      { x: cfg.x - 0.158, y: 1.0, z: 0.02 },
+      matPlugHandle,
+      { parent: audFoyerDoorPlugRoot, isPickable: true }
+    );
+    tagInteractable(plugHandleL, id, label, promptText);
+
+    const plugHandleR = makeBox(
+      'aud_foyer_door_plug_handle_r',
+      { x: 0.032, y: 0.2, z: 0.03 },
+      { x: cfg.x + 0.158, y: 1.0, z: 0.02 },
+      matPlugHandle,
+      { parent: audFoyerDoorPlugRoot, isPickable: true }
+    );
+    tagInteractable(plugHandleR, id, label, promptText);
+
+    const plugMeshes = [plugBacking, plugArt, plugHandleL, plugHandleR];
+    setFoyerDoorPlug = (enabled) => {
+      const on = Boolean(enabled);
+      audFoyerDoorPlugRoot.setEnabled(on);
+      for (const m of plugMeshes) {
+        m.setEnabled(on);
+        m.isPickable = on;
+        m.checkCollisions = on && m === plugBacking;
+      }
+    };
+    setFoyerDoorPlug(!seamlessFoyer);
+    interactables.push({ id, label });
   }
 
-  // --- Cửa 2 & 3: door_aud_to_bs (Đông, KHÔNG gắn biển CÁNH GÀ) & door_aud_to_booth (Tây) ---
-  const audSideDoorOpts = {
-    framePadW: 0.24,
-    framePadH: 0.14,
-    frameDepth: 0.12,
-    frameOffset: 0.01,
-    frameInkEdges: 0.78,
-    leafDepth: 0.08,
-    leafOffset: 0.04,
-    leafWrap: false,
-    leafInkEdges: 0,
-    handleY: 0.98,
-    handleDepthOffset: 0.095,
-    handleSize: { x: 0.04, y: 0.06, z: 0.06 },
-  };
-  buildDoor(makeBox, interactables, {
-    ...audSideDoorOpts,
-    id: 'door_aud_to_bs',
-    label: 'Lối cánh gà → Hậu trường',
-    promptText: 'Mở lối cánh gà',
-    cfg: AUDITORIUM_CONFIG.doors.backstage,
-    mats: {
-      frame: cloneMaterial(darkWoodMat, 'door_aud_to_bs_frame_mat'),
-      leaf: makeMaterial('door_aud_to_bs_leaf_mat', [0.06, 0.045, 0.042]),
-      brass: cloneMaterial(brassMat, 'door_aud_to_bs_brass_mat'),
-    },
-    wall: 'east',
-    handleOffset: -0.36,
-  });
-  buildDoor(makeBox, interactables, {
-    ...audSideDoorOpts,
-    id: 'door_aud_to_booth',
-    label: 'Cửa Phòng điều khiển',
-    promptText: 'Mở cửa Phòng điều khiển',
-    cfg: AUDITORIUM_CONFIG.doors.booth,
-    mats: {
-      frame: cloneMaterial(darkWoodMat, 'door_aud_to_booth_frame_mat'),
-      leaf: makeMaterial('door_aud_to_booth_leaf_mat', [0.2, 0.14, 0.1]),
-      brass: cloneMaterial(brassMat, 'door_aud_to_booth_brass_mat'),
-    },
-    wall: 'west',
-    handleOffset: 0.32,
-  });
+  // --- Cửa 2: door_aud_to_bs (Đông, bản lề thật mở +X vào Hậu trường, KHÔNG gắn biển CÁNH GÀ) ---
+  let backstageDoor = null;
+  let setBackstageWallPlug = () => {};
+  {
+    const id = 'door_aud_to_bs';
+    const label = 'Lối cánh gà → Hậu trường';
+    const cfg = AUDITORIUM_CONFIG.doors.backstage;
+    const halfW = cfg.width / 2;
+
+    makeBox(`${id}_jamb_s`, { x: 0.24, y: cfg.height, z: 0.032 }, { x: 5.1, y: cfg.height / 2, z: cfg.z - halfW - 0.014 }, darkWoodMat, { isPickable: false, inkEdges: 0.72 });
+    makeBox(`${id}_jamb_n`, { x: 0.24, y: cfg.height, z: 0.032 }, { x: 5.1, y: cfg.height / 2, z: cfg.z + halfW + 0.014 }, darkWoodMat, { isPickable: false, inkEdges: 0.72 });
+    makeBox(`${id}_jamb_t`, { x: 0.24, y: 0.036, z: cfg.width + 0.064 }, { x: 5.1, y: cfg.height + 0.016, z: cfg.z }, darkWoodMat, { isPickable: false, inkEdges: 0.72 });
+    makeBox(`${id}_sill`, { x: 0.22, y: 0.008, z: cfg.width }, { x: 5.1, y: 0.004, z: cfg.z }, darkWoodMat, { checkCollisions: false, isPickable: false });
+
+    makeBox(`${id}_trim_s`, { x: 0.06, y: cfg.height + 0.08, z: 0.075 }, { x: 4.97, y: (cfg.height + 0.08) / 2, z: cfg.z - halfW - 0.0375 }, darkWoodMat, { isPickable: false, checkCollisions: false, inkEdges: 0.72 });
+    makeBox(`${id}_trim_n`, { x: 0.06, y: cfg.height + 0.08, z: 0.075 }, { x: 4.97, y: (cfg.height + 0.08) / 2, z: cfg.z + halfW + 0.0375 }, darkWoodMat, { isPickable: false, checkCollisions: false, inkEdges: 0.72 });
+    makeBox(`${id}_trim_t`, { x: 0.06, y: 0.08, z: cfg.width + 0.15 }, { x: 4.97, y: cfg.height + 0.04, z: cfg.z }, darkWoodMat, { isPickable: false, checkCollisions: false, inkEdges: 0.72 });
+
+    const floorBridge = makeBox(
+      `${id}_floor_bridge`,
+      { x: 0.36, y: 0.2, z: 1.35 },
+      { x: 5.1, y: -0.1, z: cfg.z },
+      darkWoodMat,
+      { checkCollisions: true, isPickable: false }
+    );
+    floorBridge.isVisible = false;
+    floorBridge.metadata = { isCollider: true };
+
+    const doorBsLeafMat = makeMaterial('door_aud_to_bs_leaf_mat', [0.06, 0.045, 0.042]);
+    const doorBsBrassMat = cloneMaterial(brassMat, 'door_aud_to_bs_brass_mat');
+    const doorBsPlugMat = makeMaterial('door_aud_to_bs_plug_mat', [0.05, 0.04, 0.038]);
+
+    const doorMeshes = [];
+    const registerDoorMesh = (mesh) => {
+      tagInteractable(mesh, id, label, 'Mở lối cánh gà');
+      doorMeshes.push(mesh);
+      return mesh;
+    };
+
+    const leafW = 1.03;
+    const leafH = 2.08;
+    const leafD = 0.044;
+    const hingePivot = new TransformNode(`${id}_hinge`, scene);
+    hingePivot.parent = root;
+    hingePivot.position.set(5.1, 0, 7.765);
+    childNodes.push(hingePivot);
+
+    registerDoorMesh(
+      makeBox(
+        id,
+        { x: leafD, y: leafH, z: leafW },
+        { x: -leafD / 2, y: leafH / 2, z: -leafW / 2 },
+        doorBsLeafMat,
+        { parent: hingePivot, wrap: false, checkCollisions: false, inkEdges: 0 }
+      )
+    );
+    // Tay nắm sau x ∈ [5.100, 5.140], chừa khe 12 mm trước aud_backstage_door_plug (x ∈ [5.152, 5.168]).
+    registerDoorMesh(makeBox(`${id}_handle_front`, { x: 0.04, y: 0.06, z: 0.06 }, { x: -0.064, y: 0.98, z: -0.88 }, doorBsBrassMat, { parent: hingePivot }));
+    registerDoorMesh(makeBox(`${id}_handle_back`, { x: 0.04, y: 0.06, z: 0.06 }, { x: 0.02, y: 0.98, z: -0.88 }, doorBsBrassMat, { parent: hingePivot }));
+
+    const doorCollider = makeBox(
+      `${id}_collider`,
+      { x: 0.16, y: cfg.height, z: 1.09 },
+      { x: 5.08, y: cfg.height / 2, z: cfg.z },
+      darkWoodMat,
+      { checkCollisions: true, isPickable: false }
+    );
+    doorCollider.isVisible = false;
+    doorCollider.metadata = { isCollider: true };
+
+    const bsWallPlug = makeBox(
+      'aud_backstage_door_plug',
+      { x: 0.016, y: cfg.height, z: cfg.width },
+      { x: 5.16, y: cfg.height / 2, z: cfg.z },
+      doorBsPlugMat,
+      { checkCollisions: true, isPickable: true }
+    );
+    tagInteractable(bsWallPlug, id, label, 'Mở lối cánh gà');
+
+    setBackstageWallPlug = (enabled) => {
+      const on = Boolean(enabled);
+      bsWallPlug.setEnabled(on);
+      bsWallPlug.checkCollisions = on;
+      bsWallPlug.isPickable = on;
+    };
+    setBackstageWallPlug(true);
+
+    let targetOpen = false;
+    let progress = 0;
+    const duration = reducedMotion ? 0.15 : 0.85;
+    const applyAngle = (p) => {
+      const eased = p * p * (3 - 2 * p);
+      hingePivot.rotation.y = (-Math.PI / 2) * eased;
+    };
+    applyAngle(0);
+
+    bsDoorAnimObserver = scene.onBeforeRenderObservable.add(() => {
+      const target = targetOpen ? 1 : 0;
+      if (progress === target) return;
+      const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05);
+      const step = dt / duration;
+      progress = target > progress ? Math.min(1, progress + step) : Math.max(0, progress - step);
+      applyAngle(progress);
+    });
+
+    backstageDoor = {
+      setOpen: (open, { immediate = false } = {}) => {
+        targetOpen = Boolean(open);
+        if (targetOpen) {
+          doorCollider.checkCollisions = false;
+          doorCollider.setEnabled(false);
+        } else {
+          doorCollider.setEnabled(true);
+          doorCollider.checkCollisions = true;
+        }
+        if (immediate) {
+          progress = targetOpen ? 1 : 0;
+          applyAngle(progress);
+        }
+      },
+      isOpen: () => targetOpen,
+      getProgress: () => progress,
+      setPrompt: (promptText) => {
+        const meta = { interactId: id, label, ...(promptText ? { promptText } : {}) };
+        for (const mesh of doorMeshes) mesh.metadata = { ...meta };
+        bsWallPlug.metadata = { ...meta };
+      },
+      hinge: hingePivot,
+      collider: doorCollider,
+    };
+    interactables.push({ id, label });
+  }
+
+  // --- Cửa 3: door_aud_to_booth (Tây, bản lề thật mở -X vào chiếu nghỉ cầu thang kỹ thuật) ---
+  let boothDoor = null;
+  let setBoothWallPlug = () => {};
+  {
+    const id = 'door_aud_to_booth';
+    const label = 'Cửa Phòng điều khiển';
+    const cfg = AUDITORIUM_CONFIG.doors.booth;
+    const halfW = cfg.width / 2;
+
+    makeBox(`${id}_jamb_s`, { x: 0.24, y: cfg.height, z: 0.032 }, { x: -5.1, y: cfg.height / 2, z: cfg.z - halfW - 0.014 }, darkWoodMat, { isPickable: false, inkEdges: 0.72 });
+    makeBox(`${id}_jamb_n`, { x: 0.24, y: cfg.height, z: 0.032 }, { x: -5.1, y: cfg.height / 2, z: cfg.z + halfW + 0.014 }, darkWoodMat, { isPickable: false, inkEdges: 0.72 });
+    makeBox(`${id}_jamb_t`, { x: 0.24, y: 0.036, z: cfg.width + 0.064 }, { x: -5.1, y: cfg.height + 0.016, z: cfg.z }, darkWoodMat, { isPickable: false, inkEdges: 0.72 });
+    makeBox(`${id}_sill`, { x: 0.22, y: 0.008, z: cfg.width }, { x: -5.1, y: 0.004, z: cfg.z }, darkWoodMat, { checkCollisions: false, isPickable: false });
+
+    makeBox(`${id}_trim_s`, { x: 0.06, y: cfg.height + 0.08, z: 0.075 }, { x: -4.97, y: (cfg.height + 0.08) / 2, z: cfg.z - halfW - 0.0375 }, darkWoodMat, { isPickable: false, checkCollisions: false, inkEdges: 0.72 });
+    makeBox(`${id}_trim_n`, { x: 0.06, y: cfg.height + 0.08, z: 0.075 }, { x: -4.97, y: (cfg.height + 0.08) / 2, z: cfg.z + halfW + 0.0375 }, darkWoodMat, { isPickable: false, checkCollisions: false, inkEdges: 0.72 });
+    makeBox(`${id}_trim_t`, { x: 0.06, y: 0.08, z: cfg.width + 0.15 }, { x: -4.97, y: cfg.height + 0.04, z: cfg.z }, darkWoodMat, { isPickable: false, checkCollisions: false, inkEdges: 0.72 });
+
+    const floorBridge = makeBox(
+      `${id}_floor_bridge`,
+      { x: 0.36, y: 0.2, z: 1.25 },
+      { x: -5.1, y: -0.1, z: cfg.z },
+      darkWoodMat,
+      { checkCollisions: true, isPickable: false }
+    );
+    floorBridge.isVisible = false;
+    floorBridge.metadata = { isCollider: true };
+
+    const doorBoothLeafMat = makeMaterial('door_aud_to_booth_leaf_mat', [0.2, 0.14, 0.1]);
+    const doorBoothBrassMat = cloneMaterial(brassMat, 'door_aud_to_booth_brass_mat');
+    const doorBoothPlugMat = makeMaterial('door_aud_to_booth_plug_mat', [0.1, 0.075, 0.058]);
+
+    const doorMeshes = [];
+    const registerDoorMesh = (mesh) => {
+      tagInteractable(mesh, id, label, 'Mở cửa Phòng điều khiển');
+      doorMeshes.push(mesh);
+      return mesh;
+    };
+
+    const leafW = 0.93;
+    const leafH = 2.08;
+    const leafD = 0.044;
+    const hingePivot = new TransformNode(`${id}_hinge`, scene);
+    hingePivot.parent = root;
+    hingePivot.position.set(-5.1, 0, 0.885);
+    childNodes.push(hingePivot);
+
+    registerDoorMesh(
+      makeBox(
+        id,
+        { x: leafD, y: leafH, z: leafW },
+        { x: leafD / 2, y: leafH / 2, z: leafW / 2 },
+        doorBoothLeafMat,
+        { parent: hingePivot, wrap: false, checkCollisions: false, inkEdges: 0 }
+      )
+    );
+    // Tay nắm sau x ∈ [-5.138, -5.100], chừa khe 10 mm trước aud_booth_door_plug (x ∈ [-5.164, -5.148]).
+    registerDoorMesh(makeBox(`${id}_handle_front`, { x: 0.038, y: 0.06, z: 0.06 }, { x: 0.063, y: 0.98, z: 0.785 }, doorBoothBrassMat, { parent: hingePivot, checkCollisions: false }));
+    registerDoorMesh(makeBox(`${id}_handle_back`, { x: 0.038, y: 0.06, z: 0.06 }, { x: -0.019, y: 0.98, z: 0.785 }, doorBoothBrassMat, { parent: hingePivot, checkCollisions: false }));
+
+    const doorCollider = makeBox(
+      `${id}_collider`,
+      { x: 0.16, y: cfg.height, z: 0.99 },
+      { x: -5.08, y: cfg.height / 2, z: cfg.z },
+      darkWoodMat,
+      { checkCollisions: true, isPickable: false }
+    );
+    doorCollider.isVisible = false;
+    doorCollider.metadata = { isCollider: true };
+
+    const btWallPlug = makeBox(
+      'aud_booth_door_plug',
+      { x: 0.016, y: cfg.height, z: cfg.width },
+      { x: -5.156, y: cfg.height / 2, z: cfg.z },
+      doorBoothPlugMat,
+      { checkCollisions: true, isPickable: true }
+    );
+    tagInteractable(btWallPlug, id, label, 'Mở cửa Phòng điều khiển');
+
+    setBoothWallPlug = (enabled) => {
+      const on = Boolean(enabled);
+      btWallPlug.setEnabled(on);
+      btWallPlug.checkCollisions = on;
+      btWallPlug.isPickable = on;
+    };
+    setBoothWallPlug(true);
+
+    let targetOpen = false;
+    let progress = 0;
+    const duration = reducedMotion ? 0.15 : 0.85;
+    const applyAngle = (p) => {
+      const eased = p * p * (3 - 2 * p);
+      hingePivot.rotation.y = (-Math.PI / 2) * eased;
+    };
+    applyAngle(0);
+
+    boothDoorAnimObserver = scene.onBeforeRenderObservable.add(() => {
+      const target = targetOpen ? 1 : 0;
+      if (progress === target) return;
+      const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05);
+      const step = dt / duration;
+      progress = target > progress ? Math.min(1, progress + step) : Math.max(0, progress - step);
+      applyAngle(progress);
+    });
+
+    boothDoor = {
+      setOpen: (open, { immediate = false } = {}) => {
+        targetOpen = Boolean(open);
+        if (targetOpen) {
+          doorCollider.checkCollisions = false;
+          doorCollider.setEnabled(false);
+        } else {
+          doorCollider.setEnabled(true);
+          doorCollider.checkCollisions = true;
+        }
+        if (immediate) {
+          progress = targetOpen ? 1 : 0;
+          applyAngle(progress);
+        }
+      },
+      isOpen: () => targetOpen,
+      getProgress: () => progress,
+      setPrompt: (promptText) => {
+        const meta = { interactId: id, label, ...(promptText ? { promptText } : {}) };
+        for (const mesh of doorMeshes) mesh.metadata = { ...meta };
+        btWallPlug.metadata = { ...meta };
+      },
+      hinge: hingePivot,
+      collider: doorCollider,
+    };
+    interactables.push({ id, label });
+  }
 
   // --- 2 dải sương alpha mờ sát sàn sân khấu cho hiệu ứng echo lạnh 2.0 s ---
   const mistTex = createMistTexture(scene, 'aud_echo_mist_tex');
@@ -924,14 +1253,18 @@ export function createAuditoriumRoom(scene, options = {}) {
     echoFactor = 0;
     echoPeakSpotBoost = 0;
     if (disposed) return;
-    if (!sharedAmbient) {
+    if (!useExternalLights) {
       scene.fogColor.copyFrom(WARM_FOG);
       scene.clearColor.copyFrom(WARM_CLEAR);
-      ambient.diffuse.copyFrom(WARM_AMBIENT_DIFFUSE);
-      ambient.groundColor.copyFrom(WARM_AMBIENT_GROUND);
-      ambient.intensity = 0.24;
-      stageSpot.diffuse.copyFrom(WARM_SPOT_DIFFUSE);
-      stageSpot.intensity = 2.4;
+      if (ambient) {
+        ambient.diffuse.copyFrom(WARM_AMBIENT_DIFFUSE);
+        ambient.groundColor.copyFrom(WARM_AMBIENT_GROUND);
+        ambient.intensity = 0.24;
+      }
+      if (stageSpot) {
+        stageSpot.diffuse.copyFrom(WARM_SPOT_DIFFUSE);
+        stageSpot.intensity = 2.4;
+      }
     }
     mistMat.alpha = 0;
     for (const p of mistPlanes) p.setEnabled(false);
@@ -972,7 +1305,7 @@ export function createAuditoriumRoom(scene, options = {}) {
       }
 
       echoFactor = factor;
-      if (!sharedAmbient) {
+      if (!useExternalLights) {
         scene.fogColor.copyFrom(lerpColor3(WARM_FOG, COLD_FOG, factor));
         scene.clearColor = new Color4(
           WARM_CLEAR.r + (COLD_CLEAR.r - WARM_CLEAR.r) * factor,
@@ -980,10 +1313,14 @@ export function createAuditoriumRoom(scene, options = {}) {
           WARM_CLEAR.b + (COLD_CLEAR.b - WARM_CLEAR.b) * factor,
           1
         );
-        ambient.diffuse.copyFrom(lerpColor3(WARM_AMBIENT_DIFFUSE, COLD_AMBIENT_DIFFUSE, factor));
-        ambient.groundColor.copyFrom(lerpColor3(WARM_AMBIENT_GROUND, COLD_AMBIENT_GROUND, factor));
-        stageSpot.diffuse.copyFrom(lerpColor3(WARM_SPOT_DIFFUSE, COLD_SPOT_DIFFUSE, factor));
-        stageSpot.intensity = 2.4 + peakSpotBoost * factor;
+        if (ambient) {
+          ambient.diffuse.copyFrom(lerpColor3(WARM_AMBIENT_DIFFUSE, COLD_AMBIENT_DIFFUSE, factor));
+          ambient.groundColor.copyFrom(lerpColor3(WARM_AMBIENT_GROUND, COLD_AMBIENT_GROUND, factor));
+        }
+        if (stageSpot) {
+          stageSpot.diffuse.copyFrom(lerpColor3(WARM_SPOT_DIFFUSE, COLD_SPOT_DIFFUSE, factor));
+          stageSpot.intensity = 2.4 + peakSpotBoost * factor;
+        }
       }
       mistMat.alpha = peakMistAlpha * factor;
       mistPlanes[1].position.x = Math.sin(elapsed * 1.4) * 0.14;
@@ -996,6 +1333,14 @@ export function createAuditoriumRoom(scene, options = {}) {
     if (echoObserver) {
       scene.onBeforeRenderObservable.remove(echoObserver);
       echoObserver = null;
+    }
+    if (bsDoorAnimObserver) {
+      scene.onBeforeRenderObservable.remove(bsDoorAnimObserver);
+      bsDoorAnimObserver = null;
+    }
+    if (boothDoorAnimObserver) {
+      scene.onBeforeRenderObservable.remove(boothDoorAnimObserver);
+      boothDoorAnimObserver = null;
     }
     atmosphere?.restore();
     disposeResources();
@@ -1012,6 +1357,11 @@ export function createAuditoriumRoom(scene, options = {}) {
       aislePoint,
     },
     getEchoState: () => ({ factor: echoFactor, peakSpotBoost: echoPeakSpotBoost }),
+    backstageDoor,
+    setBackstageWallPlug,
+    boothDoor,
+    setBoothWallPlug,
+    setFoyerDoorPlug,
     setProgramCollected,
     triggerStageEcho,
     dispose,

@@ -39,25 +39,30 @@ export const SPAWN_POINTS = {
 export const DOORS = [
   { doorId: 'door_ext_to_foyer', fromRoom: 'exterior', toRoom: 'foyer', targetSpawnId: 'foyer_from_exterior', facingYaw: 0, lockedCondition: 'none' },
   { doorId: 'door_foyer_to_ext', fromRoom: 'foyer', toRoom: 'exterior', targetSpawnId: 'ext_from_foyer', facingYaw: 180, lockedCondition: 'none' },
-  { doorId: 'door_foyer_to_aud', fromRoom: 'foyer', toRoom: 'auditorium', targetSpawnId: 'aud_from_foyer', facingYaw: 0, lockedCondition: 'talked_to_khoa' },
-  { doorId: 'door_aud_to_foyer', fromRoom: 'auditorium', toRoom: 'foyer', targetSpawnId: 'foyer_from_auditorium', facingYaw: 180, lockedCondition: 'none' },
-  { doorId: 'door_foyer_to_office', fromRoom: 'foyer', toRoom: 'office', targetSpawnId: 'office_from_foyer', facingYaw: 0, lockedCondition: 'unlocked_backstage' },
-  { doorId: 'door_office_to_foyer', fromRoom: 'office', toRoom: 'foyer', targetSpawnId: 'foyer_from_office', facingYaw: 180, lockedCondition: 'none' },
-  { doorId: 'door_aud_to_bs', fromRoom: 'auditorium', toRoom: 'backstage', targetSpawnId: 'bs_from_auditorium', facingYaw: 0, lockedCondition: 'talked_to_khoa_and_heard_first_echo' },
-  { doorId: 'door_bs_to_aud', fromRoom: 'backstage', toRoom: 'auditorium', targetSpawnId: 'aud_from_backstage', facingYaw: 270, lockedCondition: 'none' },
-  { doorId: 'door_aud_to_booth', fromRoom: 'auditorium', toRoom: 'booth', targetSpawnId: 'booth_from_auditorium', facingYaw: 0, lockedCondition: 'unlocked_backstage' },
-  { doorId: 'door_booth_to_aud', fromRoom: 'booth', toRoom: 'auditorium', targetSpawnId: 'aud_from_booth', facingYaw: 45, lockedCondition: 'none' },
-  { doorId: 'door_bs_to_booth', fromRoom: 'backstage', toRoom: 'booth', targetSpawnId: 'booth_from_backstage', facingYaw: 270, lockedCondition: 'unlocked_backstage' },
-  { doorId: 'door_booth_to_bs', fromRoom: 'booth', toRoom: 'backstage', targetSpawnId: 'bs_from_booth', facingYaw: 90, lockedCondition: 'none' },
-  { doorId: 'door_bs_to_dressing', fromRoom: 'backstage', toRoom: 'dressing', targetSpawnId: 'dressing_from_backstage', facingYaw: 90, lockedCondition: 'unlocked_backstage' },
-  { doorId: 'door_dressing_to_bs', fromRoom: 'dressing', toRoom: 'backstage', targetSpawnId: 'bs_from_dressing', facingYaw: 270, lockedCondition: 'none' },
-  { doorId: 'door_office_to_dressing', fromRoom: 'office', toRoom: 'dressing', targetSpawnId: 'dressing_from_office', facingYaw: 0, lockedCondition: 'unlocked_backstage' },
-  { doorId: 'door_dressing_to_office', fromRoom: 'dressing', toRoom: 'office', targetSpawnId: 'office_from_dressing', facingYaw: 180, lockedCondition: 'none' },
-  { doorId: 'door_dressing_to_room13', fromRoom: 'dressing', toRoom: 'room13', targetSpawnId: 'room13_from_dressing', facingYaw: 90, lockedCondition: 'can_open_hidden_door' },
-  { doorId: 'door_room13_to_dressing', fromRoom: 'room13', toRoom: 'dressing', targetSpawnId: 'dressing_from_room13', facingYaw: 270, lockedCondition: 'none' },
+  { doorId: 'door_foyer_to_aud', fromRoom: 'foyer', toRoom: 'auditorium', targetSpawnId: 'aud_from_foyer', facingYaw: 0, lockedCondition: 'talked_to_khoa', seamless: true },
+  { doorId: 'door_aud_to_foyer', fromRoom: 'auditorium', toRoom: 'foyer', targetSpawnId: 'foyer_from_auditorium', facingYaw: 180, lockedCondition: 'none', seamless: true },
+  { doorId: 'door_foyer_to_office', fromRoom: 'foyer', toRoom: 'office', targetSpawnId: 'office_from_foyer', facingYaw: 0, lockedCondition: 'unlocked_backstage', seamless: true },
+  { doorId: 'door_office_to_foyer', fromRoom: 'office', toRoom: 'foyer', targetSpawnId: 'foyer_from_office', facingYaw: 180, lockedCondition: 'none', seamless: true },
+  { doorId: 'door_aud_to_bs', fromRoom: 'auditorium', toRoom: 'backstage', targetSpawnId: 'bs_from_auditorium', facingYaw: 0, lockedCondition: 'talked_to_khoa_and_heard_first_echo', seamless: true },
+  { doorId: 'door_bs_to_aud', fromRoom: 'backstage', toRoom: 'auditorium', targetSpawnId: 'aud_from_backstage', facingYaw: 270, lockedCondition: 'none', seamless: true },
+  { doorId: 'door_aud_to_booth', fromRoom: 'auditorium', toRoom: 'booth', targetSpawnId: 'booth_from_auditorium', facingYaw: 0, lockedCondition: 'unlocked_backstage', seamless: true },
+  { doorId: 'door_booth_to_aud', fromRoom: 'booth', toRoom: 'auditorium', targetSpawnId: 'aud_from_booth', facingYaw: 45, lockedCondition: 'none', seamless: true },
+  { doorId: 'door_bs_to_booth', fromRoom: 'backstage', toRoom: 'booth', targetSpawnId: 'booth_from_backstage', facingYaw: 270, lockedCondition: 'unlocked_backstage', seamless: true },
+  { doorId: 'door_booth_to_bs', fromRoom: 'booth', toRoom: 'backstage', targetSpawnId: 'bs_from_booth', facingYaw: 90, lockedCondition: 'none', seamless: true },
+  { doorId: 'door_bs_to_dressing', fromRoom: 'backstage', toRoom: 'dressing', targetSpawnId: 'dressing_from_backstage', facingYaw: 90, lockedCondition: 'unlocked_backstage', seamless: true },
+  { doorId: 'door_dressing_to_bs', fromRoom: 'dressing', toRoom: 'backstage', targetSpawnId: 'bs_from_dressing', facingYaw: 270, lockedCondition: 'none', seamless: true },
+  { doorId: 'door_office_to_dressing', fromRoom: 'office', toRoom: 'dressing', targetSpawnId: 'dressing_from_office', facingYaw: 0, lockedCondition: 'unlocked_backstage', seamless: true },
+  { doorId: 'door_dressing_to_office', fromRoom: 'dressing', toRoom: 'office', targetSpawnId: 'office_from_dressing', facingYaw: 180, lockedCondition: 'none', seamless: true },
+  { doorId: 'door_dressing_to_room13', fromRoom: 'dressing', toRoom: 'room13', targetSpawnId: 'room13_from_dressing', facingYaw: 90, lockedCondition: 'can_open_hidden_door', seamless: true },
+  { doorId: 'door_room13_to_dressing', fromRoom: 'room13', toRoom: 'dressing', targetSpawnId: 'dressing_from_room13', facingYaw: 270, lockedCondition: 'none', seamless: true },
 ];
 
 export const DOORS_BY_ID = Object.fromEntries(DOORS.map((door) => [door.doorId, door]));
+
+export function isSeamlessDoor(doorOrId) {
+  const door = typeof doorOrId === 'string' ? DOORS_BY_ID[doorOrId] : doorOrId;
+  return Boolean(door?.seamless);
+}
 
 export function getDoorsFromRoom(roomId) {
   return DOORS.filter((door) => door.fromRoom === roomId);

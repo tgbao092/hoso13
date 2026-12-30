@@ -375,6 +375,8 @@ function createCrackedMirrorTexture(scene, name, trackList) {
 }
 
 export function createRoom13(scene, options = {}) {
+  const externalLighting = Boolean(options.externalLighting);
+  const seamlessDressing = Boolean(options.seamlessDressing);
   const root = new TransformNode('room_room13', scene);
   const {
     childNodes,
@@ -394,27 +396,54 @@ export function createRoom13(scene, options = {}) {
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    atmosphere.restore();
+    if (!externalLighting) atmosphere.restore();
     disposeResources();
   };
 
   let normalExitRoot = null;
   let echoSeamRoot = null;
+  let beat3SealWall = null;
+  let westUnmountedCollider = null;
+  let westUnmountedPlug = null;
+  let dressingMounted = Boolean(options.dressingMounted ?? false);
   let phucSilhouetteRoot = null;
   let deskLight = null;
   let portalLight = null;
   let ambient = null;
+  let currentBeat = Math.min(3, Math.max(1, Number(options.beat) || 1));
+  let currentReducedFlash = Boolean(options.reducedFlash);
   const tapeMeshes = [];
   const deckMeshes = [];
+
+  const syncWestBarrier = () => {
+    const blocked = !dressingMounted;
+    if (westUnmountedCollider) {
+      westUnmountedCollider.setEnabled(blocked);
+      westUnmountedCollider.checkCollisions = blocked;
+    }
+    if (westUnmountedPlug) {
+      westUnmountedPlug.setEnabled(blocked && currentBeat < 3);
+    }
+  };
+
+  const setDressingMounted = (mounted) => {
+    if (disposed) return;
+    dressingMounted = Boolean(mounted);
+    syncWestBarrier();
+  };
 
   const setBeat = (beat = 1, { reducedFlash = false } = {}) => {
     if (disposed) return;
     const b = Math.min(3, Math.max(1, Number(beat) || 1));
+    currentBeat = b;
+    currentReducedFlash = Boolean(reducedFlash);
     normalExitRoot?.setEnabled(b < 3);
+    beat3SealWall?.setEnabled(b >= 3);
     echoSeamRoot?.setEnabled(b >= 3);
     phucSilhouetteRoot?.setEnabled(b === 2);
+    syncWestBarrier();
 
-    if (!deskLight || !portalLight) return;
+    if (externalLighting || !deskLight || !portalLight) return;
     if (b === 1) {
       deskLight.intensity = 1.35;
       portalLight.intensity = 0.85;
@@ -456,46 +485,48 @@ export function createRoom13(scene, options = {}) {
   };
 
   try {
-    atmosphere.apply({ fogDensity: 0.04, fogColor: ROOM13_FOG, clearColor: ROOM13_CLEAR });
+    if (!externalLighting) {
+      atmosphere.apply({ fogDensity: 0.04, fogColor: ROOM13_FOG, clearColor: ROOM13_CLEAR });
 
-    // Đúng 3 đèn phòng (+ player_flashlight = 4 đèn toàn scene, giữ <= 4).
-    ambient = new HemisphericLight('room13_ambient', new Vector3(0.05, 1, -0.08), scene);
-    ambient.intensity = 0.3;
-    ambient.diffuse = Color3.FromHexString('#2c4e64');
-    ambient.groundColor = Color3.FromHexString('#08131d');
-    lights.push(ambient);
+      // Đúng 3 đèn phòng (+ player_flashlight = 4 đèn toàn scene, giữ <= 4).
+      ambient = new HemisphericLight('room13_ambient', new Vector3(0.05, 1, -0.08), scene);
+      ambient.intensity = 0.3;
+      ambient.diffuse = Color3.FromHexString('#2c4e64');
+      ambient.groundColor = Color3.FromHexString('#08131d');
+      lights.push(ambient);
 
-    deskLight = new PointLight(
-      'room13_desk_light',
-      new Vector3(
-        ROOM13_CONFIG.lights.deskLight.x,
-        ROOM13_CONFIG.lights.deskLight.y,
-        ROOM13_CONFIG.lights.deskLight.z
-      ),
-      scene
-    );
-    deskLight.intensity = 1.35;
-    deskLight.range = 6.5;
-    deskLight.diffuse = Color3.FromHexString('#9bd4eb');
-    deskLight.specular = Color3.FromHexString('#1a3342');
-    deskLight.parent = root;
-    lights.push(deskLight);
+      deskLight = new PointLight(
+        'room13_desk_light',
+        new Vector3(
+          ROOM13_CONFIG.lights.deskLight.x,
+          ROOM13_CONFIG.lights.deskLight.y,
+          ROOM13_CONFIG.lights.deskLight.z
+        ),
+        scene
+      );
+      deskLight.intensity = 1.35;
+      deskLight.range = 6.5;
+      deskLight.diffuse = Color3.FromHexString('#9bd4eb');
+      deskLight.specular = Color3.FromHexString('#1a3342');
+      deskLight.parent = root;
+      lights.push(deskLight);
 
-    portalLight = new PointLight(
-      'room13_portal_light',
-      new Vector3(
-        ROOM13_CONFIG.lights.portalLight.x,
-        ROOM13_CONFIG.lights.portalLight.y,
-        ROOM13_CONFIG.lights.portalLight.z
-      ),
-      scene
-    );
-    portalLight.intensity = 0.85;
-    portalLight.range = 5.2;
-    portalLight.diffuse = Color3.FromHexString('#6eb8d8');
-    portalLight.specular = Color3.FromHexString('#122634');
-    portalLight.parent = root;
-    lights.push(portalLight);
+      portalLight = new PointLight(
+        'room13_portal_light',
+        new Vector3(
+          ROOM13_CONFIG.lights.portalLight.x,
+          ROOM13_CONFIG.lights.portalLight.y,
+          ROOM13_CONFIG.lights.portalLight.z
+        ),
+        scene
+      );
+      portalLight.intensity = 0.85;
+      portalLight.range = 5.2;
+      portalLight.diffuse = Color3.FromHexString('#6eb8d8');
+      portalLight.specular = Color3.FromHexString('#122634');
+      portalLight.parent = root;
+      lights.push(portalLight);
+    }
 
     // --- Texture tái dùng từ public/3d/auditorium/ + DynamicTexture (tất cả vào textures[]) ---
     const floorDiffTex = loadTex(
@@ -687,23 +718,98 @@ export function createRoom13(scene, options = {}) {
     });
 
     const weSize = { x: t, y: height, z: depth };
-    const snSize = { x: width + t * 2, y: height, z: t };
-    makeBox('r13_wall_west', weSize, { x: xMin - t / 2, y: cy, z: cz }, wallMat, {
-      checkCollisions: true,
-      wrap: true,
-      faceUV: wallUV(weSize, 0.13),
-    });
+    const westDepth = seamlessDressing ? 0.1 : t;
+    const westX = xMin - westDepth / 2;
+    const snSize = { x: seamlessDressing ? width + westDepth + t : width + t * 2, y: height, z: t };
+    const snCx = seamlessDressing ? (xMin - westDepth + xMax + t) / 2 : cx;
+    if (seamlessDressing) {
+      const doorCfg = ROOM13_CONFIG.door;
+      const doorW = doorCfg.width;
+      const doorHalfW = doorW / 2;
+      const doorH = doorCfg.height;
+      const westSegmentUV = (segZ0, segZ1, segY0, segY1) =>
+        makeWorldBoxUVs(
+          { x: westDepth, y: segY1 - segY0, z: segZ1 - segZ0 },
+          2.4,
+          height - wh,
+          {
+            vMin: (segY0 - wh) / (height - wh),
+            vMax: (segY1 - wh) / (height - wh),
+            uOffset: 0.13 + (segZ0 - zMin) / 2.4,
+          }
+        );
+
+      makeBox(
+        'r13_wall_west_south',
+        { x: westDepth, y: height, z: -doorHalfW - zMin },
+        { x: westX, y: cy, z: (zMin - doorHalfW) / 2 },
+        wallMat,
+        { checkCollisions: true, wrap: true, faceUV: westSegmentUV(zMin, -doorHalfW, yMin, yMax) }
+      );
+      makeBox(
+        'r13_wall_west_north',
+        { x: westDepth, y: height, z: zMax - doorHalfW },
+        { x: westX, y: cy, z: (doorHalfW + zMax) / 2 },
+        wallMat,
+        { checkCollisions: true, wrap: true, faceUV: westSegmentUV(doorHalfW, zMax, yMin, yMax) }
+      );
+      const lintelH = yMax - doorH;
+      makeBox(
+        'r13_wall_west_lintel',
+        { x: westDepth, y: lintelH, z: doorW },
+        { x: westX, y: doorH + lintelH / 2, z: 0 },
+        wallMat,
+        { checkCollisions: true, wrap: true, faceUV: westSegmentUV(-doorHalfW, doorHalfW, doorH, yMax) }
+      );
+
+      // Vách bịt Nhịp 3: che kín lối về dressing nhưng giữ checkCollisions=false để thoát qua khe tiếng vọng.
+      beat3SealWall = makeBox(
+        'r13_beat3_seal_wall',
+        { x: westDepth, y: doorH, z: doorW },
+        { x: westX, y: doorH / 2, z: 0 },
+        wallMat,
+        { checkCollisions: false, wrap: true, faceUV: westSegmentUV(-doorHalfW, doorHalfW, yMin, doorH) }
+      );
+      beat3SealWall.setEnabled(false);
+
+      // Ràng buộc 1: khi !dressingMounted, giữ collider chặn phía Tây ở MỌI Nhịp 1, 2 và 3.
+      westUnmountedCollider = makeBox(
+        'r13_west_unmounted_collider',
+        { x: 0.16, y: doorH, z: doorW + 0.04 },
+        { x: xMin - 0.08, y: doorH / 2, z: 0 },
+        trimMat,
+        { checkCollisions: true, isPickable: false }
+      );
+      westUnmountedCollider.isVisible = false;
+      westUnmountedCollider.metadata = { isCollider: true };
+
+      const westPlugMat = makeMaterial('r13_west_plug_mat', '#04090f', '#040c14', [0, 0, 0]);
+      westUnmountedPlug = makeBox(
+        'r13_west_unmounted_plug',
+        { x: 0.04, y: doorH, z: doorW },
+        { x: westX, y: doorH / 2, z: 0 },
+        westPlugMat,
+        { checkCollisions: false, isPickable: false }
+      );
+      syncWestBarrier();
+    } else {
+      makeBox('r13_wall_west', weSize, { x: xMin - t / 2, y: cy, z: cz }, wallMat, {
+        checkCollisions: true,
+        wrap: true,
+        faceUV: wallUV(weSize, 0.13),
+      });
+    }
     makeBox('r13_wall_east', weSize, { x: xMax + t / 2, y: cy, z: cz }, wallMat, {
       checkCollisions: true,
       wrap: true,
       faceUV: wallUV(weSize, 0.57),
     });
-    makeBox('r13_wall_south', snSize, { x: cx, y: cy, z: zMin - t / 2 }, wallMat, {
+    makeBox('r13_wall_south', snSize, { x: snCx, y: cy, z: zMin - t / 2 }, wallMat, {
       checkCollisions: true,
       wrap: true,
       faceUV: wallUV(snSize, 0.31),
     });
-    makeBox('r13_wall_north', snSize, { x: cx, y: cy, z: zMax + t / 2 }, wallMat, {
+    makeBox('r13_wall_north', snSize, { x: snCx, y: cy, z: zMax + t / 2 }, wallMat, {
       checkCollisions: true,
       wrap: true,
       faceUV: wallUV(snSize, 0.79),
@@ -713,7 +819,12 @@ export function createRoom13(scene, options = {}) {
     const dampY = (wh + yMax) / 2;
     const dampH = yMax - wh - 0.14;
     const dampSpecs = [
-      { name: 'r13_damp_wall_west', w: depth - 0.08, x: xMin + 0.004, z: cz, rotY: -Math.PI / 2 },
+      ...(seamlessDressing
+        ? [
+            { name: 'r13_damp_wall_west_s', w: 1.1, x: xMin + 0.004, z: -1.11, rotY: -Math.PI / 2 },
+            { name: 'r13_damp_wall_west_n', w: 1.1, x: xMin + 0.004, z: 1.11, rotY: -Math.PI / 2 },
+          ]
+        : [{ name: 'r13_damp_wall_west', w: depth - 0.08, x: xMin + 0.004, z: cz, rotY: -Math.PI / 2 }]),
       { name: 'r13_damp_wall_east', w: depth - 0.08, x: xMax - 0.004, z: cz, rotY: Math.PI / 2 },
       { name: 'r13_damp_wall_south', w: width - 0.08, x: cx, z: zMin + 0.004, rotY: Math.PI },
       { name: 'r13_damp_wall_north', w: width - 0.08, x: cx, z: zMax - 0.004, rotY: 0 },
@@ -1002,36 +1113,77 @@ export function createRoom13(scene, options = {}) {
       const label = 'Lối ra Phòng hóa trang';
       const cfg = ROOM13_CONFIG.door;
 
-      const frame = makeBox(
-        `${id}_frame`,
-        { x: 0.06, y: cfg.height + 0.08, z: cfg.width + 0.16 },
-        { x: cfg.x, y: (cfg.height + 0.08) / 2, z: cfg.z },
-        exitFrameMat,
-        { parent: normalExitRoot, inkEdges: 0.75 }
-      );
-      tagInteractable(frame, id, label, 'Quay lại Phòng hóa trang');
+      if (seamlessDressing) {
+        const frameH = cfg.height + 0.08;
+        const frameS = makeBox(
+          `${id}_frame_s`,
+          { x: 0.04, y: frameH, z: 0.08 },
+          { x: 0.03, y: frameH / 2, z: cfg.z - cfg.width / 2 - 0.04 },
+          exitFrameMat,
+          { parent: normalExitRoot, inkEdges: 0.72 }
+        );
+        tagInteractable(frameS, id, label, 'Quay lại Phòng hóa trang');
 
-      const voidDoor = makeBox(
-        id,
-        { x: 0.04, y: cfg.height, z: cfg.width },
-        { x: cfg.x + 0.02, y: cfg.height / 2, z: cfg.z },
-        exitVoidMat,
-        { parent: normalExitRoot, inkEdges: 0.65 }
-      );
-      tagInteractable(voidDoor, id, label, 'Quay lại Phòng hóa trang');
+        const frameN = makeBox(
+          `${id}_frame_n`,
+          { x: 0.04, y: frameH, z: 0.08 },
+          { x: 0.03, y: frameH / 2, z: cfg.z + cfg.width / 2 + 0.04 },
+          exitFrameMat,
+          { parent: normalExitRoot, inkEdges: 0.72 }
+        );
+        tagInteractable(frameN, id, label, 'Quay lại Phòng hóa trang');
 
-      const sill = makeBox(
-        `${id}_sill`,
-        { x: 0.09, y: 0.024, z: cfg.width },
-        { x: cfg.x + 0.03, y: 0.012, z: cfg.z },
-        exitThresholdMat,
-        { parent: normalExitRoot }
-      );
-      tagInteractable(sill, id, label, 'Quay lại Phòng hóa trang');
+        const frameT = makeBox(
+          `${id}_frame_t`,
+          { x: 0.04, y: 0.08, z: cfg.width },
+          { x: 0.03, y: cfg.height + 0.04, z: cfg.z },
+          exitFrameMat,
+          { parent: normalExitRoot, inkEdges: 0.72 }
+        );
+        tagInteractable(frameT, id, label, 'Quay lại Phòng hóa trang');
+
+        const sill = makeBox(
+          `${id}_sill`,
+          { x: 0.05, y: 0.008, z: cfg.width },
+          { x: 0.03, y: 0.004, z: cfg.z },
+          exitThresholdMat,
+          { parent: normalExitRoot }
+        );
+        tagInteractable(sill, id, label, 'Quay lại Phòng hóa trang');
+      } else {
+        const frame = makeBox(
+          `${id}_frame`,
+          { x: 0.06, y: cfg.height + 0.08, z: cfg.width + 0.16 },
+          { x: cfg.x, y: (cfg.height + 0.08) / 2, z: cfg.z },
+          exitFrameMat,
+          { parent: normalExitRoot, inkEdges: 0.75 }
+        );
+        tagInteractable(frame, id, label, 'Quay lại Phòng hóa trang');
+
+        const voidDoor = makeBox(
+          id,
+          { x: 0.04, y: cfg.height, z: cfg.width },
+          { x: cfg.x + 0.02, y: cfg.height / 2, z: cfg.z },
+          exitVoidMat,
+          { parent: normalExitRoot, inkEdges: 0.65 }
+        );
+        tagInteractable(voidDoor, id, label, 'Quay lại Phòng hóa trang');
+
+        const sill = makeBox(
+          `${id}_sill`,
+          { x: 0.09, y: 0.024, z: cfg.width },
+          { x: cfg.x + 0.03, y: 0.012, z: cfg.z },
+          exitThresholdMat,
+          { parent: normalExitRoot }
+        );
+        tagInteractable(sill, id, label, 'Quay lại Phòng hóa trang');
+      }
 
       // Nhịp 3: cửa biến mất thành tường kín, giữ khe sáng mờ viền mềm và vùng trigger thoát an toàn.
+      const veilX = seamlessDressing ? 0.018 : cfg.x + 0.006;
+      const stripX = seamlessDressing ? 0.026 : cfg.x + 0.014;
       const veil = CreatePlane(`${id}_echo_veil`, { width: 1.06, height: 2.08 }, scene);
-      veil.position.set(cfg.x + 0.006, 1.04, cfg.z);
+      veil.position.set(veilX, 1.04, cfg.z);
       veil.rotation.y = -Math.PI / 2;
       veil.material = echoVeilMat;
       veil.checkCollisions = false;
@@ -1040,7 +1192,7 @@ export function createRoom13(scene, options = {}) {
 
       for (const dz of [-0.42, 0.42]) {
         const strip = CreatePlane(`${id}_echo_strip_${dz < 0 ? 's' : 'n'}`, { width: 0.28, height: 2.04 }, scene);
-        strip.position.set(cfg.x + 0.014, 1.02, cfg.z + dz);
+        strip.position.set(stripX, 1.02, cfg.z + dz);
         strip.rotation.y = -Math.PI / 2;
         strip.material = echoSeamMat;
         strip.checkCollisions = false;
@@ -1065,6 +1217,9 @@ export function createRoom13(scene, options = {}) {
       deskLight,
       portalLight,
     },
+    getBeatState: () => ({ beat: currentBeat, reducedFlash: currentReducedFlash }),
+    setDressingMounted,
+    isDressingMounted: () => dressingMounted,
     setBeat,
     syncState,
     dispose,

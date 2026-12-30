@@ -64,7 +64,7 @@ export function createPlayerController(scene, canvas, options = {}) {
   syncCameraEllipsoid();
   camera.checkCollisions = true;
   camera.applyGravity = true;
-  camera.needMoveForGravity = true;
+  camera.needMoveForGravity = false;
   camera.inputs.clear();
 
   let yaw = (initialSpawn.facingYaw * Math.PI) / 180;
@@ -156,6 +156,12 @@ export function createPlayerController(scene, canvas, options = {}) {
     bobPhase = 0;
     bobOffset = 0;
     appliedBob = 0;
+    applyRotation();
+  };
+
+  const adjustYaw = (deltaRad) => {
+    if (!deltaRad) return;
+    yaw += deltaRad;
     applyRotation();
   };
 
@@ -325,6 +331,8 @@ export function createPlayerController(scene, canvas, options = {}) {
     detachControl() {},
     checkInputs() {
       const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05);
+      const safeDt = Math.min(Math.max(dt, 0), 0.033);
+      scene.gravity.y = -4.5 * safeDt;
       if (!isActive) {
         camera.cameraDirection.setAll(0);
         bobOffset *= Math.max(0, 1 - dt * 12);
@@ -488,6 +496,7 @@ export function createPlayerController(scene, canvas, options = {}) {
     camera,
     config,
     spawnAt,
+    adjustYaw,
     setActive,
     setConfig,
     triggerShake,

@@ -10,7 +10,7 @@ const SPEAKER_WIRE_NOTE_TEXT =
   'Dây điện mới sau rèm trái dẫn tới chiếc loa nhỏ trong hộp đạo cụ, phát ba tiếng gõ khô, đều, cố định một hướng.';
 const PROGRAM_NOTE_TEXT =
   'Đêm diễn cuối: hạ màn 23:58. Ghi chú lề: “ánh trăng / cửa mở / còi tàu / cắt toàn bộ”.';
-const BACKSTAGE_OPEN_NOTE_TEXT =
+export const BACKSTAGE_OPEN_NOTE_TEXT =
   'Dùng chìa khóa khu công cộng Khoa đã đưa trước đó để mở lối hậu trường, văn phòng, phòng hóa trang và phòng điều khiển.';
 
 function el(tag, className, text) {
@@ -24,6 +24,7 @@ export function createAuditoriumInteractions({
   getState,
   getSettings,
   getActiveRoom,
+  getActiveRoomId = null,
   onStateChange,
   audio,
   player,
@@ -37,6 +38,13 @@ export function createAuditoriumInteractions({
   let echoRestoreTimer = null;
   let stageEchoCardTimer = null;
   let disposed = false;
+
+  const cancelStageEchoCardTimer = () => {
+    if (stageEchoCardTimer) {
+      window.clearTimeout(stageEchoCardTimer);
+      stageEchoCardTimer = null;
+    }
+  };
 
   const createNoiseBuffer = (ctx, durationSec) => {
     const length = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
@@ -329,7 +337,7 @@ export function createAuditoriumInteractions({
             if (stageEchoCardTimer) window.clearTimeout(stageEchoCardTimer);
             stageEchoCardTimer = scheduleTimeout(() => {
               stageEchoCardTimer = null;
-              if (disposed || !getActiveRoom?.()) return;
+              if (disposed || !getActiveRoom?.() || (getActiveRoomId && getActiveRoomId() !== 'auditorium')) return;
               openStageEchoCard(true);
             }, 2050);
           }
@@ -370,10 +378,7 @@ export function createAuditoriumInteractions({
       }
 
       case 'door_aud_to_foyer': {
-        if (stageEchoCardTimer) {
-          window.clearTimeout(stageEchoCardTimer);
-          stageEchoCardTimer = null;
-        }
+        cancelStageEchoCardTimer();
         audio?.playUiClick?.();
         navigateToRoom?.('foyer', 'foyer_from_auditorium');
         return;
@@ -387,6 +392,7 @@ export function createAuditoriumInteractions({
           );
           return;
         }
+        cancelStageEchoCardTimer();
         audio?.playUiClick?.();
         if (!state.flags.unlocked_backstage) {
           state.flags.unlocked_backstage = true;
@@ -404,6 +410,7 @@ export function createAuditoriumInteractions({
           showToast?.('Cửa Phòng điều khiển còn khóa. Cần mở lối Hậu trường trước.');
           return;
         }
+        cancelStageEchoCardTimer();
         audio?.playUiClick?.();
         navigateToRoom?.('booth', 'booth_from_auditorium');
         return;
@@ -421,16 +428,14 @@ export function createAuditoriumInteractions({
       echoRestoreTimer = null;
       audio?.muteAmbientForEcho?.(false);
     }
-    if (stageEchoCardTimer) {
-      window.clearTimeout(stageEchoCardTimer);
-      stageEchoCardTimer = null;
-    }
+    cancelStageEchoCardTimer();
   };
 
   return {
     handleInteract,
     playStageEcho,
     playCurtainFakeKnock,
+    cancelStageEchoCardTimer,
     dispose,
   };
 }

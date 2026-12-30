@@ -56,6 +56,7 @@ export function createAudio3D({ getSettings = () => ({}), onSubtitle = null } = 
   };
 
   let activeCue = null;
+  const activePanners = new Set();
 
   const getNowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
@@ -92,7 +93,10 @@ export function createAudio3D({ getSettings = () => ({}), onSubtitle = null } = 
 
   const setCue = (mode, label, sourcePos, durationMs, subSource, subText) => {
     const now = getNowMs();
-    activeCue = { mode, label, sourcePos, startMs: now, endMs: now + durationMs };
+    const clonedPos = sourcePos
+      ? { x: sourcePos.x || 0, y: sourcePos.y || 0, z: sourcePos.z || 0 }
+      : null;
+    activeCue = { mode, label, sourcePos: clonedPos, startMs: now, endMs: now + durationMs };
     if (subSource && subText) {
       onSubtitle?.({ source: subSource, text: subText, mode, durationMs });
     }
@@ -180,24 +184,67 @@ export function createAudio3D({ getSettings = () => ({}), onSubtitle = null } = 
     updateVolumes();
   };
 
-  const createSpatialPanner = (pos, { refDistance = 5.5, rolloffFactor = 0.65, maxDistance = 24 } = {}) => {
-    const panner = ctx.createPanner();
-    panner.panningModel = 'HRTF';
-    panner.distanceModel = 'inverse';
-    panner.refDistance = refDistance;
-    panner.rolloffFactor = rolloffFactor;
-    panner.maxDistance = maxDistance;
+  const applyPannerPosition = (panner, pos) => {
     const mapped = toAudioCoords(pos);
     const now = ctx.currentTime;
-    if (panner.positionX) {
+    if (panner.positionX && typeof panner.positionX.setValueAtTime === 'function') {
       panner.positionX.setValueAtTime(mapped.x, now);
       panner.positionY.setValueAtTime(mapped.y, now);
       panner.positionZ.setValueAtTime(mapped.z, now);
     } else if (typeof panner.setPosition === 'function') {
       panner.setPosition(mapped.x, mapped.y, mapped.z);
     }
+  };
+
+  const pruneActivePanners = (nowMs = getNowMs()) => {
+    for (const entry of activePanners) {
+      if (nowMs >= entry.endMs) activePanners.delete(entry);
+    }
+  };
+
+  const createSpatialPanner = (
+    pos,
+    { refDistance = 5.5, rolloffFactor = 0.65, maxDistance = 24, durationMs = 2500 } = {}
+  ) => {
+    const panner = ctx.createPanner();
+    panner.panningModel = 'HRTF';
+    panner.distanceModel = 'inverse';
+    panner.refDistance = refDistance;
+    panner.rolloffFactor = rolloffFactor;
+    panner.maxDistance = maxDistance;
+    const worldPos = { x: pos.x || 0, y: pos.y || 0, z: pos.z || 0 };
+    applyPannerPosition(panner, worldPos);
     panner.connect(masterGain);
+    const nowMs = getNowMs();
+    pruneActivePanners(nowMs);
+    activePanners.add({ panner, worldPos, endMs: nowMs + durationMs });
     return panner;
+  };
+
+  const transformActiveCue = (invMatrix) => {
+    const m = invMatrix?.m || (typeof invMatrix?.asArray === 'function' ? invMatrix.asArray() : null);
+    if (!m || m.length < 16) return;
+    const transformPoint = (p) => {
+      const x = p.x || 0;
+      const y = p.y || 0;
+      const z = p.z || 0;
+      const w = x * m[3] + y * m[7] + z * m[11] + m[15];
+      const invW = w && w !== 1 ? 1 / w : 1;
+      return {
+        x: (x * m[0] + y * m[4] + z * m[8] + m[12]) * invW,
+        y: (x * m[1] + y * m[5] + z * m[9] + m[13]) * invW,
+        z: (x * m[2] + y * m[6] + z * m[10] + m[14]) * invW,
+      };
+    };
+    if (activeCue?.sourcePos != null) {
+      activeCue.sourcePos = transformPoint(activeCue.sourcePos);
+    }
+    pruneActivePanners();
+    if (!ctx) return;
+    for (const entry of activePanners) {
+      entry.worldPos = transformPoint(entry.worldPos);
+      applyPannerPosition(entry.panner, entry.worldPos);
+    }
   };
 
   const createNoiseBuffer = (durationSec) => {
@@ -252,7 +299,7 @@ export function createAudio3D({ getSettings = () => ({}), onSubtitle = null } = 
     const vol = getSfxGain() * 0.85;
     if (vol <= 0.001) return;
 
-    const panner = createSpatialPanner(pos, { refDistance: 5.5, rolloffFactor: 0.65, maxDistance: 24 });
+    const panner = createSpatialPanner(pos, { refDistance: 5.5, rolloffFactor: 0.65, maxDistance: 24, durationMs: 1700 });
     const wallFilter = ctx.createBiquadFilter();
     wallFilter.type = 'lowpass';
     wallFilter.frequency.value = 680;
@@ -343,7 +390,7 @@ export function createAudio3D({ getSettings = () => ({}), onSubtitle = null } = 
     if (vol <= 0.001) return;
 
     const now = ctx.currentTime;
-    const panner = createSpatialPanner(pos, { refDistance: 4.0, rolloffFactor: 0.75, maxDistance: 20 });
+    const panner = createSpatialPanner(pos, { refDistance: 4.0, rolloffFactor: 0.75, maxDistance: 20, durationMs: 1500 });
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.setValueAtTime(760, now);
@@ -391,7 +438,7 @@ export function createAudio3D({ getSettings = () => ({}), onSubtitle = null } = 
     if (vol <= 0.001) return;
 
     const now = ctx.currentTime;
-    const panner = createSpatialPanner(pos, { refDistance: 4.5, rolloffFactor: 0.65, maxDistance: 20 });
+    const panner = createSpatialPanner(pos, { refDistance: 4.5, rolloffFactor: 0.65, maxDistance: 20, durationMs: 1200 });
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
     bp.frequency.value = isOn ? 1450 : 980;
@@ -432,7 +479,7 @@ export function createAudio3D({ getSettings = () => ({}), onSubtitle = null } = 
     if (vol <= 0.001) return;
 
     const now = ctx.currentTime;
-    const panner = createSpatialPanner(pos, { refDistance: 5.0, rolloffFactor: 0.65, maxDistance: 22 });
+    const panner = createSpatialPanner(pos, { refDistance: 5.0, rolloffFactor: 0.65, maxDistance: 22, durationMs: 1600 });
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
@@ -565,6 +612,7 @@ export function createAudio3D({ getSettings = () => ({}), onSubtitle = null } = 
     }
     ambientOscs = [];
     ambientNodes = { low: null, hum: null };
+    activePanners.clear();
     if (ctx && typeof ctx.close === 'function') {
       ctx.close().catch(() => {});
     }
@@ -578,6 +626,7 @@ export function createAudio3D({ getSettings = () => ({}), onSubtitle = null } = 
     setRoomAmbience,
     muteAmbientForEcho,
     updateListener,
+    transformActiveCue,
     playThreeKnocks,
     playEcho0013,
     playDoorCreak,
