@@ -696,7 +696,7 @@ function getHotspots(sceneId) {
             audio.playFakeKnock(-0.8);
             showSubtitle('[loa sau rèm]', 'Ba tiếng gõ khô, đều nhau phát cố định từ phía rèm trái.');
             collectEvidence('ev_speaker_wire');
-            addNote(state, 'note_speaker_wire', 'Dây loa mới sau rèm trái phát ba tiếng gõ khô, đều, cố định một hướng. Xác nhận có trò dàn dựng hiện tại — không giải thích được tiếng vọng 00:13.', 'Thiết bị Khoa', 'confirmed');
+            addNote(state, 'note_speaker_wire', 'Dây điện mới sau rèm trái dẫn tới chiếc loa nhỏ trong hộp đạo cụ, phát ba tiếng gõ khô, đều, cố định một hướng.', 'Thiết bị hiện trường', 'confirmed');
             showLine('investigator', 'Bụi dưới rèm trái có vệt kéo mới. Lần theo sợi dây điện mới dọc rèm thấy dẫn thẳng ra hộp đạo cụ ở hậu trường.', [
               { label: 'So sánh loa giả & tiếng vọng', cls: 'btn-sm btn-primary', onClick: openSoundCompareModal },
             ]);
@@ -733,7 +733,7 @@ function getHotspots(sceneId) {
             }
             if (!f.unlocked_backstage) {
               state.flags.unlocked_backstage = true;
-              addNote(state, 'note_backstage_open', 'Khoa dùng chìa khóa khu công cộng mở lối hậu trường, văn phòng, phòng hóa trang và phòng điều khiển.', 'Tiến trình');
+              addNote(state, 'note_backstage_open', 'Dùng chìa khóa khu công cộng Khoa đã đưa trước đó để mở lối hậu trường, văn phòng, phòng hóa trang và phòng điều khiển.', 'Tiến trình');
               showToast('Đã mở khu Hậu trường, Văn phòng, Phòng hóa trang & Điều khiển.');
               maybeAutoSaveChapter();
             }
@@ -759,7 +759,7 @@ function getHotspots(sceneId) {
             showSubtitle('[loa sau rèm]', 'Ba tiếng gõ khô, đều phát từ chiếc loa giấu trong hộp đạo cụ.');
             collectEvidence('ev_prop_dust');
             collectEvidence('ev_speaker_wire');
-            addNote(state, 'note_prop_box', 'Trong hộp đạo cụ giấu loa nhỏ nối dây ra rèm trái. Trên nóc tủ có vệt vuông sạch bụi mới đặt thiết bị.', 'Thiết bị Khoa');
+            addNote(state, 'note_prop_box', 'Trong hộp đạo cụ có loa nhỏ nối dây ra rèm trái. Trên nóc tủ có một vệt vuông sạch bụi.', 'Thiết bị hiện trường');
             showLine('investigator', 'Trên tủ đạo cụ có dấu bụi mới. Bên trong hộp có loa nhỏ nối thẳng sang sợi dây sau rèm trái.', [
               { label: 'Mở bảng so sánh âm thanh', cls: 'btn-sm btn-primary', onClick: openSoundCompareModal },
             ]);
@@ -776,8 +776,8 @@ function getHotspots(sceneId) {
           done: has('ev_key_log'),
           onClick: () => {
             collectEvidence('ev_key_log');
-            addNote(state, 'note_key_log', 'Khoa ký mượn chìa khóa vào đúng những tối xảy ra tiếng gõ giả và đèn bật sớm.', 'Thiết bị Khoa');
-            showLine('investigator', 'Sổ giao chìa khóa cho thấy Khoa lấy chìa vào đúng các tối có tiếng gõ giả.');
+            addNote(state, 'note_key_log', 'Sổ giao chìa ghi Khoa ký mượn chìa khu sân khấu và phòng điều khiển vào các tối 07/11, 10/11 và 13/11/2026.', 'Hồ sơ lưu trữ');
+            showLine('investigator', 'Sổ giao chìa ghi Khoa ký mượn chìa khu sân khấu và phòng điều khiển vào nhiều tối trong tuần này.');
             renderScene();
           },
         },
@@ -795,7 +795,7 @@ function getHotspots(sceneId) {
               return;
             }
             const ev = collectEvidence('ev_khoa_note');
-            addNote(state, 'note_khoa_note', 'Ghi chú của Khoa: làm tiếng gõ giả để có người mở căn phòng về Phúc.', 'Thiết bị Khoa');
+            addNote(state, 'note_khoa_note', 'Ghi chú của Khoa: làm tiếng gõ giả để có người mở căn phòng về Phúc.', 'Hồ sơ lưu trữ');
             showLine('investigator', `Ghi chú trong kho: “${ev.text}”`);
             renderScene();
           },
@@ -841,7 +841,7 @@ function getHotspots(sceneId) {
           done: has('ev_timer'),
           onClick: () => {
             collectEvidence('ev_timer');
-            addNote(state, 'note_timer', 'Bộ hẹn giờ gắn sau bàn điều khiển còn vết lau bụi mới — chứng minh có người dựng đèn gần đây.', 'Thiết bị Khoa');
+            addNote(state, 'note_timer', 'Bộ hẹn giờ điện tử gắn sau bàn điều khiển, trên bề mặt còn dấu tay lau bụi mới.', 'Thiết bị hiện trường');
             showLine('investigator', 'Phía sau bàn điều khiển có bộ hẹn giờ mới được lau bụi.');
             renderScene();
           },
@@ -857,7 +857,7 @@ function getHotspots(sceneId) {
           onClick: () => {
             collectEvidence('ev_power_check');
             addNote(state, 'note_power', 'Phiếu kiểm tra xác nhận nguồn khu sân khấu đã ngắt khi đèn lúc 00:13 vẫn bật hai giây.', 'Kỹ thuật');
-            showLine('investigator', 'Ngay cả khi cầu dao sân khấu bị ngắt, ánh đèn 00:13 vẫn bật. Khoa không thể tạo ra điều này.');
+            showLine('investigator', 'Phiếu kiểm tra ghi rõ cầu dao sân khấu đã bị ngắt hoàn toàn, nhưng ánh đèn lúc 00:13 vẫn sáng trong hai giây.');
             renderScene();
           },
         },
@@ -909,7 +909,7 @@ function getHotspots(sceneId) {
           done: has('ev_rehearsal_schedule'),
           onClick: () => {
             collectEvidence('ev_rehearsal_schedule');
-            addNote(state, 'note_schedule', 'Lịch tập có chữ ký Vân lúc 00:10 — trái ngược lời khai rằng bà rời đi trước nửa đêm.', 'Nhân chứng');
+            addNote(state, 'note_schedule', 'Tờ lịch tập đêm 14 rạng sáng 15/11/2013 có chữ ký nháy của Vân bên cạnh mốc 00:10.', 'Nhân chứng');
             showLine('investigator', 'Lịch tập ghi tên Vân lúc 00:10. Có thể gọi bà ấy qua điện thoại trong Văn phòng giám đốc.', [
               { label: 'Sang Văn phòng', cls: 'btn-sm btn-primary', onClick: () => navigate('office') },
             ]);
@@ -989,7 +989,7 @@ function getHotspots(sceneId) {
             state.flags.found_hhoa_letter = true;
             const letter = collectEvidence('ev_hoa_letter');
             collectEvidence('ev_seal_record');
-            addNote(state, 'note_hoa_letter', 'Hòa ký lệnh xây kín cửa phụ sau phòng hóa trang và xóa ký hiệu phòng 13 khỏi hồ sơ công khai.', 'Che giấu');
+            addNote(state, 'note_hoa_letter', 'Hòa ký lệnh xây kín cửa phụ sau phòng hóa trang và xóa ký hiệu phòng 13 khỏi hồ sơ công khai.', 'Hồ sơ lưu trữ');
             showLine('investigator', `Thư của Hòa: “${letter.text}”`);
             renderScene();
           },
@@ -1034,7 +1034,7 @@ function getHotspots(sceneId) {
           onClick: () => {
             state.flags.inspected_unplugged_mic = true;
             showSubtitle('[tiếng vọng không rõ nguồn]', 'Không có dây nguồn hay pin — tiếng nói vẫn đi qua đường liên lạc.');
-            addNote(state, 'note_mic', 'Micro trong Phòng 13 không cắm điện hay gắn pin. Thiết bị của Khoa không giải thích được tín hiệu lúc 00:13.', 'Phòng 13', 'unknown');
+            addNote(state, 'note_mic', 'Micro trong Phòng 13 không cắm dây nguồn hay gắn pin, nhưng âm thanh vẫn đi qua đường liên lạc lúc 00:13.', 'Phòng 13', 'unknown');
             showLine('investigator', 'Chiếc micro đặt trên bàn không hề cắm điện. Vậy mà tiếng gọi lúc 00:13 vẫn vang lên.');
             renderScene();
           },
@@ -1052,7 +1052,7 @@ function getHotspots(sceneId) {
             state.flags.found_phuc_tape = true;
             audio.playCassetteClick();
             collectEvidence('ev_phuc_tape');
-            showSubtitle('[băng cassette]', 'Cuộn băng đề chữ “PHÚC • 2013”. Hãy xếp thứ tự A → B → C để nghe rõ.');
+            showSubtitle('[băng cassette]', 'Cuộn băng đề chữ “PHÚC • 2013”. Lắp vào máy phát để ghép lại các đoạn ghi âm.');
             addNote(state, 'note_tape_found', 'Tìm thấy băng ghi âm của Phúc trên bàn phòng 13.', 'Phòng 13');
             showLine('investigator', 'Tìm thấy cuộn băng của Phúc.', [
               { label: 'Lắp băng vào máy cassette', cls: 'btn-sm btn-accent', onClick: openCassetteModal },
@@ -1073,7 +1073,7 @@ function getHotspots(sceneId) {
           onClick: () => {
             state.flags.found_train_ticket = true;
             const ev = collectEvidence('ev_train_ticket');
-            addNote(state, 'note_ticket', 'Vé Vọng Lâm → Bạch Liễu (14/11/2013, chuyến cuối, ghế 13, tên bị cào, dấu 13 nét gạch khắc thủ công). Giả thuyết "Phúc đã lên tàu" chưa có bằng chứng.', 'Phòng 13', 'unknown');
+            addNote(state, 'note_ticket', 'Vé tàu Vọng Lâm → Bạch Liễu (14/11/2013, chuyến cuối, ghế 13), tên hành khách bị cào mất, góc vé khắc thủ công 13 nét gạch song song.', 'Phòng 13', 'unknown');
             showLine('investigator', ev.text);
             maybeAutoSaveChapter();
             renderScene();
@@ -1163,8 +1163,8 @@ function handleKhoaClick() {
   showLine(
     'khoa',
     state.flags.confronted_khoa
-      ? '“Tôi đã rút nguồn loa và nhận phần dàn dựng trong hồ sơ. Thứ vang lên lúc 00:13 không phải do tôi tạo ra — bạn cứ kiểm tra phòng hóa trang theo bản vẽ cũ.”'
-      : '“Tôi biết cách bật đèn. Tôi không biết cách làm một căn phòng xuất hiện.”',
+      ? '“Tôi đã rút nguồn loa và nhận phần dàn dựng trong hồ sơ. Phần còn lại lúc 00:13 không phải do tôi tạo ra — bạn cứ tự đối chiếu bằng vật chứng.”'
+      : '“Tôi đã giao chìa khóa khu công cộng rồi. Bạn cứ tự kiểm tra quanh nhà hát.”',
     actions
   );
 }
@@ -1466,7 +1466,7 @@ function openCassetteModal() {
         state.flags.solved_tape = true;
         audio.playRealEcho();
         showSubtitle('[băng cassette]', '“Vân, mọi người ra hết chưa? Có tiếng ở trong phòng cũ. Bạch Liễu. Chuyến cuối. Có một ghế không có tên.”');
-        addNote(state, 'note_tape_solved', 'Băng của Phúc (A → B → C): nhắc Bạch Liễu, chuyến cuối, và “một ghế không có tên”.', 'Phòng 13');
+        addNote(state, 'note_tape_solved', 'Băng của Phúc đã ghép hoàn chỉnh: nhắc Bạch Liễu, chuyến cuối, và “một ghế không có tên”.', 'Phòng 13');
         maybeAutoSaveChapter();
         updateHud();
         if (canOpenDeductionBoard(state) && !state.flags.submitted_final_deduction) {
@@ -1630,7 +1630,6 @@ function openEvidenceDetail(item) {
       <div style="max-width:300px;margin:0 auto 0.9rem;">${renderEvidenceSvg(item.id)}</div>
       <p><strong>Nơi tìm thấy:</strong> ${item.location}</p>
       <p><strong>Nội dung:</strong> ${item.text}</p>
-      <p class="puzzle-feedback ok"><strong>Ý nghĩa:</strong> ${item.proves}</p>
       <div class="row-actions">
         ${item.id === 'ev_phuc_tape' ? '<button id="ev-play-tape" class="btn btn-accent btn-sm" type="button">Lắp vào máy cassette</button>' : ''}
         ${item.id === 'ev_old_plan' ? '<button id="ev-open-bp" class="btn btn-primary btn-sm" type="button">Căn bản vẽ tìm cửa ẩn</button>' : ''}
@@ -1667,9 +1666,10 @@ function openMapModal() {
 function openHintModal() {
   const key = getActiveHintContext(state);
   const info = HINTS[key] || HINTS.chapter1;
+  const total = info.levels.length;
   openModal(`Gợi ý — ${info.title}`, (body) => {
     const opened = Number(state.openedHints[key] || 0);
-    body.innerHTML = `<p>Mỗi câu đố có 3 mức gợi ý tăng dần. Mở gợi ý không trừ điểm hay khóa tiến trình.</p>
+    body.innerHTML = `<p>Mỗi câu đố có ${total} mức gợi ý tăng dần. Mở gợi ý không trừ điểm hay khóa tiến trình.</p>
       <div id="hint-list"></div>
       <div class="row-actions"><button id="hint-next" class="btn btn-accent" type="button">Mở gợi ý tiếp theo</button></div>`;
     const list = body.querySelector('#hint-list');
@@ -1680,8 +1680,8 @@ function openHintModal() {
         .slice(0, count)
         .map((line, i) => `<div class="hint-level-box"><strong>Mức ${i + 1}:</strong> ${line}</div>`)
         .join('');
-      nextBtn.disabled = count >= 3;
-      nextBtn.textContent = count >= 3 ? 'Đã mở đủ 3 mức gợi ý' : `Mở gợi ý mức ${count + 1}/3`;
+      nextBtn.disabled = count >= total;
+      nextBtn.textContent = count >= total ? `Đã mở đủ ${total} mức gợi ý` : `Mở gợi ý mức ${count + 1}/${total}`;
     };
 
     if (opened === 0) {
@@ -1691,7 +1691,7 @@ function openHintModal() {
     draw(state.openedHints[key]);
 
     nextBtn.addEventListener('click', () => {
-      state.openedHints[key] = Math.min(3, (state.openedHints[key] || 0) + 1);
+      state.openedHints[key] = Math.min(total, (state.openedHints[key] || 0) + 1);
       saveGame(false);
       draw(state.openedHints[key]);
     });

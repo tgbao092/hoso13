@@ -103,7 +103,6 @@ export const EVIDENCE = [
     location: 'Sảnh',
     category: 'Thời gian',
     text: 'Đồng hồ treo tường dừng đúng 00:13. Lớp bụi phủ kín viền kính và không có dấu hiệu bị tháo kim hay chỉnh gần đây.',
-    proves: 'Mốc 00:13 trùng khớp thời điểm mất điện đêm 14 rạng sáng 15/11/2013.',
   },
   {
     id: 'ev_current_plan',
@@ -112,7 +111,6 @@ export const EVIDENCE = [
     location: 'Quầy vé — Sảnh',
     category: 'Hồ sơ',
     text: 'Mặt bằng hậu trường hiện hành: ghi 12 phòng hóa trang, chiều dài hành lang 12,8 m. Vết khung cũ còn hằn trên quầy vé.',
-    proves: 'Bản vẽ hiện hành đã rút ngắn hành lang so với kết cấu gốc.',
   },
   {
     id: 'ev_old_plan',
@@ -121,7 +119,6 @@ export const EVIDENCE = [
     location: 'Văn phòng giám đốc',
     category: 'Hồ sơ',
     text: 'Sơ đồ hậu trường — bản lưu 2009. Có 13 phòng hóa trang. Phòng 13 nằm sau phòng 12; cửa mở từ mặt tường gương. Chiều dài hành lang: 16 m.',
-    proves: 'Phòng 13 từng tồn tại thật và có độ sâu 3,2 m bị xóa khỏi bản mới.',
   },
   {
     id: 'ev_program',
@@ -130,7 +127,6 @@ export const EVIDENCE = [
     location: 'Hàng ghế 4 — Khán phòng',
     category: 'Sân khấu',
     text: 'Nhà Hát Màn Đen — Đêm diễn cuối. 23:10, Cảnh I. 23:32, Cảnh II. 23:58, hạ màn. Trang cuối bị xé, chỉ còn dòng viết tay: “Không phát cue số 13.” Bên lề ghi nhắc sân khấu: “ánh trăng / cửa mở / còi tàu / cắt toàn bộ”.',
-    proves: 'Buổi diễn kết thúc lúc 23:58 và gợi ý thứ tự 4 tín hiệu ánh sáng.',
   },
   {
     id: 'ev_light_log',
@@ -139,34 +135,30 @@ export const EVIDENCE = [
     location: 'Ngăn bàn điều khiển',
     category: 'Kỹ thuật',
     text: 'Đêm 14 rạng sáng 15/11/2013. 00:13 — mất nguồn chính. 00:17 — tín hiệu cue 13 nhận từ bàn số 2 dù bàn không có nguồn. 00:26 — nguồn trở lại. Không tìm thấy người gửi tín hiệu.',
-    proves: 'Có tín hiệu cue 13 bất thường xuất hiện khi toàn bộ nguồn điện đã mất.',
   },
   {
     id: 'ev_timer',
     num: 6,
     name: 'Bộ hẹn giờ',
     location: 'Sau bàn điều khiển',
-    category: 'Thiết bị Khoa',
-    text: 'Bộ hẹn giờ điện tử nhỏ gắn sau bàn điều khiển. Bề mặt còn dấu tay lau bụi mới, chứng tỏ vừa được sử dụng gần đây.',
-    proves: 'Một phần đợt bật đèn gần đây được kích hoạt bằng thiết bị hẹn giờ.',
+    category: 'Thiết bị hiện trường',
+    text: 'Bộ hẹn giờ điện tử nhỏ gắn sau bàn điều khiển. Bề mặt còn dấu tay lau bụi mới.',
   },
   {
     id: 'ev_speaker_wire',
     num: 7,
     name: 'Dây loa giấu sau rèm',
     location: 'Rèm trái & hộp đạo cụ',
-    category: 'Thiết bị Khoa',
-    text: 'Sợi dây điện mới màu đen giấu dọc rèm trái sân khấu, dẫn tới chiếc loa nhỏ nằm trong hộp đạo cụ hậu trường. Phát ra ba tiếng gõ khô, đều, cố định từ một hướng — khác hẳn tiếng vọng lan rộng, không xác định được hướng lúc 00:13.',
-    proves: 'Ba tiếng gõ khô, đều, có hướng gần đây là trò dàn dựng hiện tại của người sống; không giải thích được tiếng vọng 00:13.',
+    category: 'Thiết bị hiện trường',
+    text: 'Sợi dây điện mới màu đen giấu dọc rèm trái sân khấu, dẫn tới chiếc loa nhỏ nằm trong hộp đạo cụ hậu trường. Loa phát ra ba tiếng gõ khô, đều, cố định từ một hướng; còn âm thanh lúc 00:13 nghe lan rộng, không xác định được hướng.',
   },
   {
     id: 'ev_key_log',
     num: 8,
     name: 'Sổ giao chìa khóa',
     location: 'Tủ hậu trường',
-    category: 'Thiết bị Khoa',
-    text: 'Các đêm có tiếng gõ giả và dãy đèn đầu tiên tự bật đều trùng ngày Khoa ký mượn chìa khóa khu sân khấu và phòng điều khiển.',
-    proves: 'Khoa có mặt và tiếp cận thiết bị trong các lần dàn dựng gần đây.',
+    category: 'Hồ sơ lưu trữ',
+    text: 'Nhật ký mượn–trả chìa khu sân khấu & phòng điều khiển: 07/11/2026 (22:40–00:35) — Khoa ký; 10/11/2026 (22:55–00:30) — Khoa ký; 13/11/2026 (23:05–00:25) — Khoa ký.',
   },
   {
     id: 'ev_cast_photo',
@@ -175,7 +167,6 @@ export const EVIDENCE = [
     location: 'Phòng hóa trang',
     category: 'Nhân chứng',
     text: 'Bức ảnh chụp sau buổi diễn cuối ngày 14/11/2013. Phúc đứng cạnh một tấm gương có vết nứt hình chéo. Vân vẫn mặc áo diễn đứng sát cánh gà.',
-    proves: 'Gương nứt gắn với phòng 13, và Vân còn ở nhà hát sau khi hạ màn.',
   },
   {
     id: 'ev_rehearsal_schedule',
@@ -183,17 +174,15 @@ export const EVIDENCE = [
     name: 'Lịch tập có chữ Vân',
     location: 'Phòng hóa trang',
     category: 'Nhân chứng',
-    text: 'Tờ lịch tập đêm 14 rạng sáng 15/11/2013 có chữ ký nháy của Vân bên cạnh mốc giờ 00:10 — sau thời điểm bà khai đã rời nhà hát.',
-    proves: 'Mâu thuẫn với lời khai đầu tiên của Vân rằng bà rời đi trước nửa đêm.',
+    text: 'Tờ lịch tập đêm 14 rạng sáng 15/11/2013 có chữ ký nháy của Vân bên cạnh mốc giờ 00:10.',
   },
   {
     id: 'ev_hoa_letter',
     num: 11,
     name: 'Thư của Hòa',
     location: 'Tủ hồ sơ — Văn phòng',
-    category: 'Che giấu',
+    category: 'Hồ sơ lưu trữ',
     text: 'Gửi bộ phận sửa chữa: xây kín cửa phụ sau phòng hóa trang. Xóa ký hiệu phòng 13 khỏi bản sao sơ đồ mới. Không ghi lý do vào hồ sơ công khai. — Hòa',
-    proves: 'Bà Hòa chủ ý che giấu sự tồn tại của phòng 13.',
   },
   {
     id: 'ev_power_check',
@@ -202,7 +191,6 @@ export const EVIDENCE = [
     location: 'Phòng điều khiển',
     category: 'Kỹ thuật',
     text: 'Biên bản kiểm tra gần đây xác nhận nguồn điện khu sân khấu đã bị ngắt hoàn toàn, nhưng ánh đèn lúc 00:13 vẫn sáng trong hai giây.',
-    proves: 'Hiện tượng lúc 00:13 không dùng nguồn điện thông thường hay bàn điều khiển.',
   },
   {
     id: 'ev_phuc_tape',
@@ -210,8 +198,7 @@ export const EVIDENCE = [
     name: 'Bản ghi âm của Phúc',
     location: 'Phòng 13 (Tiếng vọng)',
     category: 'Phòng 13',
-    text: 'Nếu còn ai nghe được, đừng tin sơ đồ mới. Phòng vẫn ở đó. Bạch Liễu… chuyến cuối… có một ghế không có tên.',
-    proves: 'Phúc đã ghi âm trong phòng 13 và nhắc tới chuyến tàu cuối đi Ga Bạch Liễu.',
+    text: 'Cuộn băng cassette cũ trên bàn ghi âm, nhãn giấy viết tay mờ dòng “PHÚC • 2013”. Dải băng từ hơi rối và có vết nhiễu nhẹ, chưa nghe rõ nội dung cho tới khi lắp vào máy phát.',
   },
   {
     id: 'ev_train_ticket',
@@ -219,35 +206,31 @@ export const EVIDENCE = [
     name: 'Vé tàu',
     location: 'Dưới bàn ghi âm — Phòng 13',
     category: 'Phòng 13',
-    text: 'Vọng Lâm → Bạch Liễu. Ngày 14/11/2013. Chuyến cuối. Ghế 13. Tên hành khách bị cào mất. Ở góc vé khắc thủ công một dấu gồm 13 nét gạch song song — chi tiết chưa giải thích được, chưa đủ căn cứ coi là siêu nhiên.',
-    proves: 'Phúc có vé ghế 13 đi Ga Bạch Liễu (dự định rời đi), nhưng chưa chứng minh anh đã soát vé hay lên tàu.',
+    text: 'Vọng Lâm → Bạch Liễu. Ngày 14/11/2013. Chuyến cuối. Ghế 13. Tên hành khách bị cào mất. Ở góc vé khắc thủ công một dấu gồm 13 nét gạch song song.',
   },
   {
     id: 'ev_prop_dust',
     num: 15,
     name: 'Dấu bụi trên tủ đạo cụ',
     location: 'Hậu trường',
-    category: 'Thiết bị Khoa',
-    text: 'Trên nóc tủ đạo cụ có một vệt vuông sạch bụi, cho thấy một thiết bị nhỏ vừa được đặt ở đó rồi lấy đi trong thời gian gần đây.',
-    proves: 'Khẳng định có người đặt thiết bị phát tiếng động tại hậu trường.',
+    category: 'Thiết bị hiện trường',
+    text: 'Trên nóc tủ đạo cụ phủ bụi dày có một vệt vuông sạch bụi kích thước nhỏ, mép bụi còn sắc.',
   },
   {
     id: 'ev_khoa_note',
     num: 16,
     name: 'Ghi chú của Khoa',
     location: 'Kho hậu trường',
-    category: 'Thiết bị Khoa',
+    category: 'Hồ sơ lưu trữ',
     text: 'Tôi biết ba tiếng gõ qua loa là giả. Nếu chỉ kể chuyện Phúc mất tích trước đợt cải tạo, không ai chịu mở lại hồ sơ. Tôi đã chọn lừa người bên lưu trữ để kéo họ vào đây — tôi chấp nhận chịu trách nhiệm việc đó.',
-    proves: 'Khoa có động cơ thật (sợ mất dấu vết Phúc khi cải tạo), nhưng chủ động thao túng điều tra viên và vẫn phải chịu trách nhiệm.',
   },
   {
     id: 'ev_seal_record',
     num: 17,
     name: 'Biên bản niêm phong',
     location: 'Tủ hồ sơ — Văn phòng',
-    category: 'Che giấu',
-    text: 'Biên bản niêm phong khu phụ sau phòng hóa trang ngay sau đêm Phúc mất tích. Có chữ ký trực tiếp của giám đốc Hòa, không kèm lý do an toàn cụ thể — khiến hồ sơ công khai suốt 13 năm bỏ sót rủi ro ở khu vực sắp cải tạo.',
-    proves: 'Xác nhận trực tiếp vai trò của Hòa trong việc niêm phong phòng 13 và hệ quả né tránh trách nhiệm an toàn.',
+    category: 'Hồ sơ lưu trữ',
+    text: 'Biên bản niêm phong khu phụ sau phòng hóa trang ngay sau đêm Phúc mất tích. Có chữ ký trực tiếp của giám đốc Hòa, không kèm lý do an toàn cụ thể.',
   },
   {
     id: 'ev_chalk_marks',
@@ -255,8 +238,7 @@ export const EVIDENCE = [
     name: 'Vệt phấn trong phòng 13',
     location: 'Phòng 13 (Tiếng vọng)',
     category: 'Phòng 13',
-    text: 'Những vệt phấn trắng chạy từ bàn ghi âm về phía cửa sau sân khấu rồi đứt quãng đột ngột giữa hành lang trống — chỉ xuất hiện khi tiếng vọng xảy ra.',
-    proves: 'Dấu vết siêu nhiên thay đổi không gian mà thiết bị của Khoa không tạo ra được.',
+    text: 'Những vệt phấn trắng chạy từ chân bàn ghi âm hướng về phía lối mở sang phòng hóa trang rồi đứt quãng đột ngột sát bức tường cụt — chỉ hiện rõ khi tiếng vọng xảy ra.',
   },
 ];
 
@@ -265,17 +247,17 @@ export const EVIDENCE_BY_ID = Object.fromEntries(EVIDENCE.map((item) => [item.id
 export const TAPE_CLIPS = {
   A: {
     id: 'A',
-    label: 'Đoạn A',
+    label: 'Bản ghi 2',
     text: '“Vân, mọi người ra hết chưa?”',
   },
   B: {
     id: 'B',
-    label: 'Đoạn B',
+    label: 'Bản ghi 3',
     text: '“Có tiếng ở trong phòng cũ.”',
   },
   C: {
     id: 'C',
-    label: 'Đoạn C',
+    label: 'Bản ghi 1',
     text: '“Bạch Liễu. Chuyến cuối. Có một ghế không có tên.”',
   },
 };
@@ -298,12 +280,12 @@ export const TIMELINE_CARDS = [
 ];
 
 export const TIMELINE_SLOTS = [
-  { time: '23:58', expected: 'ev_end_show', note: 'Hạ màn theo chương trình diễn', evidenceIds: ['ev_program'] },
-  { time: '00:13', expected: 'ev_blackout', note: 'Đồng hồ sảnh dừng & nhật ký ánh sáng', evidenceIds: ['ev_clock', 'ev_light_log'] },
-  { time: '00:17', expected: 'ev_van_hears', note: 'Tín hiệu cue 13 và lời khai của Vân', evidenceIds: ['ev_light_log', 'ev_rehearsal_schedule'] },
-  { time: '00:20', expected: 'ev_phuc_enters', note: 'Vân nhìn thấy Phúc bước qua cánh cửa', evidenceIds: ['ev_cast_photo', 'ev_old_plan'] },
-  { time: '00:26', expected: 'ev_power_back', note: 'Nguồn trở lại theo nhật ký kỹ thuật', evidenceIds: ['ev_light_log'] },
-  { time: 'Sau 00:26', expected: 'ev_unknown', note: 'Điều gì thực sự xảy ra với Phúc?', evidenceIds: ['ev_train_ticket', 'ev_phuc_tape'] },
+  { time: '23:58', expected: 'ev_end_show', note: 'Đối chiếu tờ Chương trình diễn', evidenceIds: ['ev_program'] },
+  { time: '00:13', expected: 'ev_blackout', note: 'Đối chiếu Đồng hồ sảnh & Nhật ký ánh sáng', evidenceIds: ['ev_clock', 'ev_light_log'] },
+  { time: '00:17', expected: 'ev_van_hears', note: 'Đối chiếu Nhật ký ánh sáng & lời khai nhân chứng', evidenceIds: ['ev_light_log', 'ev_rehearsal_schedule'] },
+  { time: '00:20', expected: 'ev_phuc_enters', note: 'Đối chiếu lời khai nhân chứng, ảnh đội diễn & sơ đồ cũ', evidenceIds: ['ev_cast_photo', 'ev_old_plan'] },
+  { time: '00:26', expected: 'ev_power_back', note: 'Đối chiếu Nhật ký ánh sáng', evidenceIds: ['ev_light_log'] },
+  { time: 'Sau 00:26', expected: 'ev_unknown', note: 'Đối chiếu vật chứng trong Phòng 13', evidenceIds: ['ev_train_ticket', 'ev_phuc_tape'] },
 ];
 
 export const DEDUCTION_GROUPS = [
@@ -318,7 +300,7 @@ export const DEDUCTION_GROUPS = [
       { value: 'khoa_seal', label: 'Thư niêm phong + bản vẽ sửa → Khoa xây kín phòng 13' },
     ],
     expected: 'khoa_staged',
-    wrongHint: 'Bộ hẹn giờ sau bàn điều khiển và dây loa giấu sau rèm chỉ ra trò dàn dựng gần đây, không phải tiếng vọng 00:13.',
+    wrongHint: 'Hãy đối chiếu lại nhóm vật chứng thiết bị hiện trường cùng tab Lời khai của Khoa trong Sổ tay.',
   },
   {
     id: 'hoa',
@@ -331,7 +313,7 @@ export const DEDUCTION_GROUPS = [
       { value: 'hoa_train', label: 'Giấu vé tàu và đưa Phúc ra ga' },
     ],
     expected: 'hoa_hid',
-    wrongHint: 'Thư của Hòa yêu cầu xây kín cửa phụ và xóa ký hiệu phòng 13 khỏi sơ đồ mới; bà không biết về vé tàu.',
+    wrongHint: 'Hãy xem lại các giấy tờ lưu trữ trong Văn phòng giám đốc và đối chiếu hai bản vẽ.',
   },
   {
     id: 'van',
@@ -344,7 +326,7 @@ export const DEDUCTION_GROUPS = [
       { value: 'van_staged', label: 'Đặt bộ hẹn giờ để dọa người kiểm kê' },
     ],
     expected: 'van_stayed',
-    wrongHint: 'Lịch tập lúc 00:10 và ảnh đội diễn đặt Vân ở nhà hát sau nửa đêm.',
+    wrongHint: 'Hãy kiểm tra lại mốc giờ trên giấy tờ ở Phòng hóa trang và tab Lời khai của Vân trong Sổ tay.',
   },
   {
     id: 'phuc',
@@ -357,7 +339,7 @@ export const DEDUCTION_GROUPS = [
       { value: 'phuc_never', label: 'Phúc chưa từng vào phòng 13' },
     ],
     expected: 'phuc_intended',
-    wrongHint: 'Vé tàu và băng ghi âm chỉ chứng minh Phúc định đi Ga Bạch Liễu, không chứng minh anh đã lên tàu.',
+    wrongHint: 'Hãy xem lại các vật chứng tìm thấy trong Phòng 13 và kiểm tra mốc “Sau 00:26” trên Dòng thời gian.',
   },
 ];
 
@@ -372,7 +354,7 @@ export const FINAL_QUESTIONS = [
       { value: 'phuc', label: 'Phúc' },
     ],
     expected: 'khoa',
-    wrongHint: 'Vật chứng dây loa và bộ hẹn giờ chỉ ra Khoa.',
+    wrongHint: 'Hãy đối chiếu lại nhóm vật chứng thiết bị hiện trường và tab Lời khai trong Sổ tay.',
   },
   {
     id: 'q2',
@@ -383,7 +365,7 @@ export const FINAL_QUESTIONS = [
       { value: 'van', label: 'Vân' },
     ],
     expected: 'hoa',
-    wrongHint: 'Biên bản niêm phong có chữ ký Hòa.',
+    wrongHint: 'Hãy kiểm tra lại các hồ sơ lưu trữ và giấy tờ niêm phong trong Văn phòng giám đốc.',
   },
   {
     id: 'q3',
@@ -393,7 +375,7 @@ export const FINAL_QUESTIONS = [
       { value: 'no', label: 'Không' },
     ],
     expected: 'yes',
-    wrongHint: 'Lịch tập và ảnh đội diễn đặt Vân ở nhà hát sau nửa đêm.',
+    wrongHint: 'Hãy xem lại các vật chứng ở Phòng hóa trang cùng tab Lời khai trong Sổ tay.',
   },
   {
     id: 'q4',
@@ -404,7 +386,7 @@ export const FINAL_QUESTIONS = [
       { value: 'no', label: 'Không, anh vẫn còn trong rạp' },
     ],
     expected: 'insufficient',
-    wrongHint: 'Vé tàu chứng minh Phúc mua vé, không chứng minh anh đã lên tàu.',
+    wrongHint: 'Hãy kiểm tra lại vật chứng trong Phòng 13 và mốc cuối trên tab Dòng thời gian.',
   },
   {
     id: 'q5',
@@ -415,7 +397,7 @@ export const FINAL_QUESTIONS = [
       { value: 'archive', label: 'Kho lưu trữ thị trấn' },
     ],
     expected: 'bach_lieu',
-    wrongHint: 'Đoạn băng và tấm vé có dấu 13 nét gạch đều chỉ tới chuyến cuối đến Ga Bạch Liễu.',
+    wrongHint: 'Hãy đối chiếu lại nội dung bản ghi âm đã giải mã và chi tiết địa danh trên vật chứng trong Phòng 13.',
   },
 ];
 
@@ -431,14 +413,14 @@ export const DIALOGUES = {
     { speaker: 'khoa', text: '“Tôi. Bà Hòa có chìa khóa cũ. Còn Vân thì không muốn bước vào đây nữa.”' },
     { speaker: 'khoa', text: '“Tuần tới thợ sẽ vào đập vách. Nếu còn dấu vết nào của Phúc, chỉ vài ngày nữa sẽ bị chôn vùi cùng bức tường. Tôi không muốn hồ sơ đó biến mất lần nữa.”' },
     { speaker: 'investigator', text: '“Nghe hợp lý. Nhưng tôi cần kiểm tra cả thiết bị lẫn lời khai — không chỉ nghe một phía.”' },
-    { speaker: 'khoa', text: '“Tôi biết cách bật đèn. Tôi không biết cách làm một căn phòng tự xuất hiện.”' },
+    { speaker: 'khoa', text: '“Cứ kiểm tra tự nhiên. Đây là chìa khóa khu công cộng — bạn vào khán phòng xem trước đi.”' },
   ],
   khoa_confront: [
     { speaker: 'investigator', text: '“Dây loa mới sau rèm, bộ hẹn giờ sau bàn điều khiển và sổ mượn chìa khóa đều dẫn tới bạn.”' },
     { speaker: 'khoa', text: '“Tôi dựng ba tiếng gõ. Tôi bật dãy đèn đầu tiên.”' },
     { speaker: 'khoa', text: '“Tôi sợ tuần tới người ta phá tường, nên muốn ép bên lưu trữ cử người tới. Nếu chỉ nộp báo cáo suông, họ sẽ gạt đi như mọi lần.”' },
     { speaker: 'investigator', text: '“Mục tiêu đó không xóa được việc bạn tự dàn dựng và đánh lạc hướng điều tra viên. Tôi sẽ ghi rõ phần này vào hồ sơ.”' },
-    { speaker: 'khoa', text: '“Tôi nhận phần đó. Nhưng còn giọng nói lúc 00:13… tôi đã rút nguồn loa và ngắt điện bàn điều khiển. Đèn vẫn tự bật, còn tiếng vọng không có hướng cố định như cái loa của tôi.”' },
+    { speaker: 'khoa', text: '“Tôi nhận phần đó. Nhưng còn giọng nói lúc 00:13… tôi đã rút nguồn loa và ngắt điện bàn điều khiển rồi, mà đèn và giọng nói vẫn tự xuất hiện.”' },
     { speaker: 'investigator', text: '“Mở kho hậu trường. Từ giờ, mọi thứ bạn chỉ ra tôi đều tự kiểm chứng độc lập.”' },
     { speaker: 'khoa', text: '“Được. Hòa từng khiến cả thị trấn tin Phúc tự bỏ đi — nhưng đừng tin tôi suông, cứ đối chiếu bằng vật chứng.”' },
   ],
@@ -503,72 +485,72 @@ export const HINTS = {
     title: 'Chương 1 — Tiếng nói sau rèm',
     levels: [
       'Hãy khám phá Sảnh: nói chuyện với Khoa, kiểm tra đồng hồ 00:13 và quầy vé.',
-      'Vào Khán phòng, nhấp lên Sân khấu để nghe tiếng vọng đầu, rồi kiểm tra Rèm trái và Hàng ghế 4.',
-      'Sau khi nói với Khoa và nghe tiếng vọng, nhấp vào Lối cánh gà để Khoa mở cửa Hậu trường.',
+      'Vào Khán phòng để khảo sát khu vực Sân khấu, Rèm trái và Hàng ghế 4.',
+      'Kiểm tra xem bạn đã nói chuyện với người trông coi ở Sảnh và khảo sát Sân khấu chưa; sau đó dùng chìa khóa đã nhận để thử lại cửa lối cánh gà.',
     ],
   },
   chapter2: {
     title: 'Chương 2 — Lời khai không khớp',
     levels: [
-      'Mở Văn phòng giám đốc và Phòng hóa trang từ Bản đồ hoặc cửa nối.',
-      'Hỏi bà Hòa, tìm Bản vẽ cũ cùng Thư niêm phong trong tủ hồ sơ; ở Phòng hóa trang hãy lấy Ảnh đội diễn và Lịch tập của Vân.',
-      'Khi đã có lịch tập, gọi điện cho Vân trong văn phòng để mời bà đến nhà hát, rồi hỏi lại Vân về bức ảnh và lịch tập.',
+      'Mở Văn phòng giám đốc và Phòng hóa trang từ Bản đồ hoặc các cửa nối.',
+      'Gặp bà Hòa và rà soát giấy tờ trong Văn phòng giám đốc cùng các vật dụng lưu lại ở Phòng hóa trang.',
+      'Đối chiếu các mốc giờ trên giấy tờ, hình ảnh ở Văn phòng và Phòng hóa trang với lời khai ban đầu của bà Vân; khi thấy chi tiết lệch giờ, hãy liên hệ lại qua điện thoại trong Văn phòng.',
     ],
   },
   light_sequence: {
     title: 'Câu đố 2 — Chuỗi tín hiệu ánh sáng',
     levels: [
-      'Tìm thứ tự mô tả trong lời nhắc sân khấu.',
-      'Còi tàu chỉ vang sau khi cửa mở.',
-      'Trăng, Cửa, Tàu, rồi Tắt đèn.',
+      'Tìm ghi chú sân khấu còn sót lại từ đêm diễn cuối ở khu vực Khán phòng.',
+      'Kiểm tra phần ghi chú viết tay bên lề tờ Chương trình diễn (Hàng ghế 4) để xem chuỗi ký hiệu đi theo thứ tự nào.',
+      'Đối chiếu lần lượt từng cụm trong ghi chú bên lề tờ Chương trình diễn với 4 thẻ tín hiệu trên bàn đèn từ đầu đến cuối.',
     ],
   },
   speaker_trace: {
     title: 'Câu đố 3 — Phân biệt tiếng gõ giả và tiếng vọng thật',
     levels: [
-      'So sánh ba tiếng gõ khô, đều đặn từ một phía với tiếng vọng lan rộng không xác định được hướng.',
-      'Kiểm tra lần lượt sân khấu, loa tường, dây điện sau rèm trái và hộp đạo cụ ở hậu trường.',
-      'Thu đủ dây loa, bộ hẹn giờ và sổ giao chìa khóa, rồi đối chất Khoa ở sảnh hoặc phòng điều khiển.',
+      'So sánh đặc điểm âm thanh nghe được ở khu vực rèm/đạo cụ với âm thanh xuất hiện trên sân khấu.',
+      'Đối chiếu 3 nhóm dấu vết: khu vực rèm trái và hộp đạo cụ, thiết bị phía sau bàn điều khiển, và sổ mượn chìa khóa ở Hậu trường.',
+      'Khi đã thu đủ dấu vết ở cả ba khu vực (rèm/đạo cụ, Phòng điều khiển và Hậu trường), hãy quay lại Sảnh hỏi trực tiếp người liên quan.',
     ],
   },
   blueprint: {
     title: 'Câu đố 1 — Căn bản vẽ tìm cửa ẩn',
     levels: [
-      'So chiều dài hai hành lang (16 m trên bản cũ và 12,8 m trên bản mới).',
-      'Vị trí thiếu dài 3,2 m tương ứng với đúng một căn phòng bị xóa.',
-      'Chỉnh tọa độ bản cũ trùng khít 3 mốc (Lối vào, Góc sân khấu, Cầu thang), rồi nhấp vào điểm “Gương” và kiểm tra tường sau gương nứt trong Phòng hóa trang.',
+      'Đặt hai bản vẽ (hiện hành và bản lưu 2009) cạnh nhau để so sánh tổng chiều dài và số phòng ở khu hậu trường.',
+      'Dịch chuyển bản vẽ 2009 sao cho 3 mốc cố định (Lối vào, Góc sân khấu, Cầu thang) chồng khít lên sơ đồ hiện hành.',
+      'Khi 3 mốc đã khớp, quan sát xem phần chênh giữa hai bản vẽ nằm sát bức tường nào, rồi đọc lại ghi chú cửa mở trên bản vẽ cũ để kiểm tra vị trí tương ứng.',
     ],
   },
   echo_room13: {
     title: 'Khám phá tiếng vọng — Phòng 13',
     levels: [
-      'Phòng 13 có ba nhịp ánh sáng; bạn có 45 giây mỗi lần bước vào nhưng luôn có thể quay lại từ tấm gương.',
-      'Chụp và kiểm tra micro không cắm điện, cuộn băng ghi âm, vé tàu dưới bàn và vệt phấn chạy tới tường trống.',
-      'Đảm bảo bạn lấy được cả Cuộn băng của Phúc, Vé tàu và Vệt phấn trước khi hết nhịp; nếu lỡ hết giờ, nhấp lại vào gương để tiếp tục.',
+      'Phòng 13 có ba nhịp ánh sáng; mỗi lần bước vào có 45 giây và bạn luôn có thể quay lại từ Phòng hóa trang.',
+      'Rà soát kỹ các vị trí dễ bỏ sót trong phòng: trên mặt bàn, gầm bàn và trên mặt sàn.',
+      'Nếu hết 45 giây mà chưa kiểm tra xong các điểm quanh bàn và sàn, hãy quay lại từ Phòng hóa trang để tiếp tục thu thập.',
     ],
   },
   tape: {
     title: 'Băng cassette của Phúc',
     levels: [
-      'Đọc kỹ nội dung bản chép của ba đoạn A, B, C ngay bên dưới máy phát.',
-      'Phúc gọi Vân trước, sau đó nhắc tới tiếng động trong phòng cũ, rồi mới nhắc Bạch Liễu.',
-      'Sắp xếp đúng thứ tự A → B → C để nghe rõ câu cuối cùng.',
+      'Đọc kỹ nội dung bản chép của từng đoạn băng hiển thị bên dưới máy phát.',
+      'Xếp các đoạn theo diễn biến tự nhiên của cuộc ghi âm: câu mở đầu xác nhận không gian, rồi đến âm thanh phát sinh bất thường.',
+      'Kiểm tra lại mạch ba phần (mở đầu xác nhận không gian → âm thanh phát sinh → câu chốt cuối) rồi bấm phát để nghe liền mạch.',
     ],
   },
   timeline: {
     title: 'Câu đố 4 — Dựng dòng thời gian',
     levels: [
-      'Đối chiếu Chương trình diễn (23:58), Đồng hồ/Nhật ký ánh sáng (00:13, 00:26) và lời khai Vân.',
-      'Vân nghe Phúc gọi lúc 00:17 và thấy anh bước vào phòng 13 lúc 00:20.',
-      'Vị trí cuối (Sau 00:26) phải là “Chưa rõ — Phúc rời nhà hát hay biến mất”, không chọn “Phúc lên tàu”.',
+      'Đối chiếu các mốc giờ xuất hiện trong Chương trình diễn, Đồng hồ sảnh, Nhật ký ánh sáng và lời khai nhân chứng.',
+      'Đặt lần lượt từng mốc theo nguồn tương ứng: giấy tờ buổi diễn, nhật ký kỹ thuật và trình tự lời khai sau khi đối chiếu.',
+      'Ở mốc cuối, kiểm tra kỹ xem vật chứng hiện có xác nhận trực tiếp hành vi nào và còn thiếu bằng chứng gì trước khi chọn thẻ.',
     ],
   },
   deduction: {
     title: 'Câu đố 5 — Bảng suy luận cuối',
     levels: [
-      'Nhớ rằng cốt truyện có hai lớp: trò dàn dựng của người sống và hiện tượng 00:13 không giải thích được.',
-      'Khoa dựng tiếng gõ/dãy đèn đầu; Hòa bịt phòng 13; Vân ở lại sau nửa đêm; vé tàu chưa chứng minh Phúc lên tàu.',
-      'Đáp án 5 câu cuối: Khoa → Hòa → Có → Chưa đủ bằng chứng → Ga Bạch Liễu.',
+      'Tách riêng những hiện tượng có dấu vết thiết bị vật lý với những chi tiết chưa tìm được nguồn giải thích.',
+      'Với từng nhóm nhân vật ở Phần A, đối chiếu các chip vật chứng gắn kèm với ghi chú và tab Lời khai trong Sổ tay.',
+      'Ở Phần B, kiểm tra lại từng câu hỏi bằng cách đối chiếu trực tiếp với Dòng thời gian đã khớp, lời khai sửa đổi và vật chứng trong Sổ tay.',
     ],
   },
 };
