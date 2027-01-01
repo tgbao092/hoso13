@@ -13,9 +13,13 @@ import {
   boxFaceUV,
   createNoiseSurfaceTexture,
   createPaperTexture,
+  createPhucMirrorHaloTexture,
+  createRoom13MirrorBackingTexture,
+  createRoom13MirrorCrackGlassTexture,
   loadTex,
   makeWorldBoxUVs,
 } from '../texture-utils.js';
+import phucSilhouetteUrl from '../../../assets/3d/phuc-mirror-silhouette.webp';
 import {
   addPendant,
   addRoomCrown,
@@ -294,86 +298,6 @@ function drawChalkDecal(ctx, w, h, rand) {
   }
 }
 
-// Mặt gương bạc tối ẩm mốc có mạng vết nứt mảnh lan từ tâm va chạm (DynamicTexture).
-function createCrackedMirrorTexture(scene, name, trackList) {
-  const tex = new DynamicTexture(name, { width: 512, height: 440 }, scene, true);
-  tex.wrapU = Texture.CLAMP_ADDRESSMODE;
-  tex.wrapV = Texture.CLAMP_ADDRESSMODE;
-  trackList.push(tex);
-  const ctx = tex.getContext();
-  const w = 512;
-  const h = 440;
-
-  const bg = ctx.createRadialGradient(w * 0.46, h * 0.42, 24, w * 0.5, h * 0.5, w * 0.72);
-  bg.addColorStop(0, '#36586c');
-  bg.addColorStop(0.42, '#223b4d');
-  bg.addColorStop(0.78, '#142634');
-  bg.addColorStop(1, '#0b1620');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
-
-  // Vệt phản chiếu chéo mờ kiểu gương bạc cũ bị ố ẩm
-  ctx.save();
-  ctx.translate(w * 0.5, h * 0.5);
-  ctx.rotate(-0.42);
-  const sheen = ctx.createLinearGradient(-w, 0, w, 0);
-  sheen.addColorStop(0, 'rgba(180, 224, 242, 0)');
-  sheen.addColorStop(0.42, 'rgba(180, 224, 242, 0.04)');
-  sheen.addColorStop(0.5, 'rgba(200, 236, 250, 0.14)');
-  sheen.addColorStop(0.58, 'rgba(160, 206, 228, 0.03)');
-  sheen.addColorStop(1, 'rgba(180, 224, 242, 0)');
-  ctx.fillStyle = sheen;
-  ctx.fillRect(-w, -h, w * 2, h * 2);
-  ctx.restore();
-
-  // Bóng ố viền gương
-  ctx.strokeStyle = 'rgba(7, 16, 24, 0.72)';
-  ctx.lineWidth = 34;
-  ctx.strokeRect(0, 0, w, h);
-
-  // Mạng vết nứt mảnh xuất phát từ điểm (ix, iy)
-  const ix = w * 0.44;
-  const iy = h * 0.46;
-  const rays = [
-    [[0, 0], [-68, -56], [-134, -108], [-198, -196]],
-    [[0, 0], [58, -44], [142, -98], [268, -182]],
-    [[0, 0], [42, 62], [116, 134], [214, 232]],
-    [[0, 0], [-54, 48], [-128, 128], [-220, 198]],
-    [[-68, -56], [-108, 12], [-174, 44]],
-    [[58, -44], [46, -128], [88, -198]],
-    [[42, 62], [-18, 138], [-34, 226]],
-    [[116, 134], [220, 102], [292, 118]],
-  ];
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  for (let i = 0; i < rays.length; i++) {
-    const pts = rays[i];
-    ctx.strokeStyle = 'rgba(6, 14, 20, 0.78)';
-    ctx.lineWidth = i < 4 ? 4.2 : 2.6;
-    ctx.beginPath();
-    pts.forEach(([dx, dy], idx) => (idx === 0 ? ctx.moveTo(ix + dx, iy + dy) : ctx.lineTo(ix + dx, iy + dy)));
-    ctx.stroke();
-
-    ctx.strokeStyle = i < 4 ? 'rgba(208, 238, 250, 0.78)' : 'rgba(182, 222, 240, 0.5)';
-    ctx.lineWidth = i < 4 ? 1.8 : 1.1;
-    ctx.beginPath();
-    pts.forEach(([dx, dy], idx) => (idx === 0 ? ctx.moveTo(ix + dx - 1.2, iy + dy - 1) : ctx.lineTo(ix + dx - 1.2, iy + dy - 1)));
-    ctx.stroke();
-  }
-
-  const impact = ctx.createRadialGradient(ix, iy, 2, ix, iy, 28);
-  impact.addColorStop(0, 'rgba(220, 244, 255, 0.5)');
-  impact.addColorStop(0.35, 'rgba(120, 180, 208, 0.16)');
-  impact.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = impact;
-  ctx.beginPath();
-  ctx.arc(ix, iy, 28, 0, Math.PI * 2);
-  ctx.fill();
-
-  tex.update(true);
-  return tex;
-}
-
 export function createRoom13(scene, options = {}) {
   const externalLighting = Boolean(options.externalLighting);
   const seamlessDressing = Boolean(options.seamlessDressing);
@@ -392,10 +316,15 @@ export function createRoom13(scene, options = {}) {
   } = createRoomTracker(scene, root, { inkEdgeColor: '#09131CFF' });
   const atmosphere = saveRoomAtmosphere(scene);
   let disposed = false;
+  let phucAnimObserver = null;
 
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    if (phucAnimObserver) {
+      scene.onBeforeRenderObservable.remove(phucAnimObserver);
+      phucAnimObserver = null;
+    }
     if (!externalLighting) atmosphere.restore();
     disposeResources();
   };
@@ -407,6 +336,18 @@ export function createRoom13(scene, options = {}) {
   let westUnmountedPlug = null;
   let dressingMounted = Boolean(options.dressingMounted ?? false);
   let phucSilhouetteRoot = null;
+  let phucCoreMesh = null;
+  let phucCoreMat = null;
+  let phucHaloMat = null;
+  let phucVis = 0;
+  let phucTargetVis = 0;
+  let phucBreathTime = 0;
+  const PHUC_FADE_IN_SEC = 1.1;
+  const PHUC_FADE_OUT_SEC = 0.85;
+  const PHUC_BREATH_AMP_M = 0.003;
+  const PHUC_CORE_PEAK_ALPHA = 0.76;
+  const PHUC_HALO_PEAK_ALPHA = 0.44;
+  const PHUC_SILHOUETTE_ASPECT = 512 / 768;
   let deskLight = null;
   let portalLight = null;
   let ambient = null;
@@ -414,6 +355,27 @@ export function createRoom13(scene, options = {}) {
   let currentReducedFlash = Boolean(options.reducedFlash);
   const tapeMeshes = [];
   const deckMeshes = [];
+
+  const applyPhucVisuals = () => {
+    if (!phucSilhouetteRoot || !phucCoreMat || !phucHaloMat) return;
+    if (phucVis <= 0.0005 && phucTargetVis <= 0) {
+      phucVis = 0;
+      phucCoreMat.alpha = 0;
+      phucHaloMat.alpha = 0;
+      if (phucCoreMesh) phucCoreMesh.position.y = ROOM13_CONFIG.mirror.y;
+      phucSilhouetteRoot.setEnabled(false);
+      return;
+    }
+    phucSilhouetteRoot.setEnabled(true);
+    const eased = phucVis * phucVis * (3 - 2 * phucVis);
+    const coreBreath = 0.94 + 0.06 * Math.sin(phucBreathTime * 1.45 + 0.35);
+    const haloBreath = 0.88 + 0.12 * Math.sin(phucBreathTime * 1.05);
+    phucCoreMat.alpha = eased * PHUC_CORE_PEAK_ALPHA * coreBreath;
+    phucHaloMat.alpha = eased * PHUC_HALO_PEAK_ALPHA * haloBreath;
+    if (phucCoreMesh) {
+      phucCoreMesh.position.y = ROOM13_CONFIG.mirror.y + Math.sin(phucBreathTime * 1.45) * PHUC_BREATH_AMP_M;
+    }
+  };
 
   const syncWestBarrier = () => {
     const blocked = !dressingMounted;
@@ -432,7 +394,7 @@ export function createRoom13(scene, options = {}) {
     syncWestBarrier();
   };
 
-  const setBeat = (beat = 1, { reducedFlash = false } = {}) => {
+  const setBeat = (beat = 1, { reducedFlash = false, immediate = false } = {}) => {
     if (disposed) return;
     const b = Math.min(3, Math.max(1, Number(beat) || 1));
     currentBeat = b;
@@ -440,7 +402,14 @@ export function createRoom13(scene, options = {}) {
     normalExitRoot?.setEnabled(b < 3);
     beat3SealWall?.setEnabled(b >= 3);
     echoSeamRoot?.setEnabled(b >= 3);
-    phucSilhouetteRoot?.setEnabled(b === 2);
+    phucTargetVis = b === 2 ? 1 : 0;
+    if (immediate) {
+      phucVis = phucTargetVis;
+      if (phucVis === 0) phucBreathTime = 0;
+    } else if (phucTargetVis === 1 && phucVis <= 0.001) {
+      phucBreathTime = 0;
+    }
+    applyPhucVisuals();
     syncWestBarrier();
 
     if (externalLighting || !deskLight || !portalLight) return;
@@ -462,8 +431,8 @@ export function createRoom13(scene, options = {}) {
     }
   };
 
-  const syncState = ({ beat = 1, tapeFound = false, tapeSolved = false, reducedFlash = false } = {}) => {
-    setBeat(beat, { reducedFlash });
+  const syncState = ({ beat = 1, tapeFound = false, tapeSolved = false, reducedFlash = false, immediate = false } = {}) => {
+    setBeat(beat, { reducedFlash, immediate });
     const tapePrompt = tapeSolved
       ? 'Nghe lại băng của Phúc'
       : tapeFound
@@ -639,11 +608,37 @@ export function createRoom13(scene, options = {}) {
     const deckTrimMat = makeMaterial('r13_deck_trim_mat', '#4d6475', '#0f1c24', [0.05, 0.06, 0.08]);
     const lampStemMat = makeMaterial('r13_lamp_stem_mat', '#1a2733');
     const lampShadeMat = makeMaterial('r13_lamp_shade_mat', '#a3d3e8', '#4f91ad', [0, 0, 0]);
-    const mirrorFrameMat = makeMaterial('r13_mirror_frame_mat', '#101d28');
-    const mirrorGlassTex = createCrackedMirrorTexture(scene, 'r13_mirror_glass_tex', textures);
-    const mirrorGlassMat = makeMaterial('r13_mirror_glass_mat', '#d8eef7', '#1a3547', [0.14, 0.18, 0.22]);
-    mirrorGlassMat.diffuseTexture = mirrorGlassTex;
-    const silhouetteMat = makeMaterial('r13_silhouette_mat', '#070f16', '#03080d', [0, 0, 0]);
+    const mirrorFrameMat = makeMaterial('r13_mirror_frame_mat', '#27353f', null, [0.015, 0.018, 0.02]);
+    mirrorFrameMat.diffuseTexture = woodTex;
+    const mirrorBackingTex = createRoom13MirrorBackingTexture(scene, 'r13_mirror_backing_tex', textures);
+    const mirrorBackingMat = makeMaterial('r13_mirror_backing_mat', '#d8eef7', '#183040', [0.14, 0.18, 0.22]);
+    mirrorBackingMat.diffuseTexture = mirrorBackingTex;
+
+    const makeUnlitMirrorLayerMat = (name, tex, initialAlpha = 1) => {
+      const mat = makeMaterial(name, '#000000', '#000000', [0, 0, 0], initialAlpha, { skipEmissiveBoost: true });
+      mat.disableLighting = true;
+      mat.emissiveTexture = tex;
+      mat.opacityTexture = tex;
+      mat.disableDepthWrite = true;
+      mat.backFaceCulling = true;
+      return mat;
+    };
+
+    const mirrorGlassTex = createRoom13MirrorCrackGlassTexture(scene, 'r13_mirror_glass_tex', textures);
+    const mirrorGlassMat = makeUnlitMirrorLayerMat('r13_mirror_glass_mat', mirrorGlassTex, 1);
+
+    const phucHaloTex = createPhucMirrorHaloTexture(scene, 'r13_phuc_halo_tex', textures);
+    phucHaloMat = makeUnlitMirrorLayerMat('r13_phuc_halo_mat', phucHaloTex, 0);
+
+    const phucCorePlaneH = 1.01;
+    const phucCorePlaneW = phucCorePlaneH * PHUC_SILHOUETTE_ASPECT;
+    const phucCoreTex = new Texture(phucSilhouetteUrl, scene);
+    phucCoreTex.hasAlpha = true;
+    phucCoreTex.getAlphaFromRGB = false;
+    phucCoreTex.wrapU = Texture.CLAMP_ADDRESSMODE;
+    phucCoreTex.wrapV = Texture.CLAMP_ADDRESSMODE;
+    textures.push(phucCoreTex);
+    phucCoreMat = makeUnlitMirrorLayerMat('r13_phuc_core_mat', phucCoreTex, 0);
 
     // Vật liệu tách riêng cho từng điểm tương tác (matOverlaps = 0).
     const micMetalMat = makeMaterial('r13_mic_metal_mat', '#354957', '#0e1921', [0.18, 0.2, 0.22]);
@@ -863,43 +858,94 @@ export function createRoom13(scene, options = {}) {
       shadeBottom: 0.34,
     });
 
-    // --- Gương nứt trên vách cụt phía Đông + bóng Phúc (chỉ hiện Nhịp 2; giữ nguyên scaling đầu) ---
+    // --- Gương nứt hốc âm tường trên vách Đông + bóng Phúc 2 lớp phía SAU mặt kính nứt (chỉ hiện Nhịp 2) ---
+    // Pháp tuyến mặt kính hướng -X (về phía người chơi): càng tăng X càng sâu vào trong gương.
     const mc = ROOM13_CONFIG.mirror;
-    makeBox('r13_mirror_frame', { x: 0.06, y: mc.height, z: mc.width }, { x: mc.x, y: mc.y, z: mc.z }, mirrorFrameMat, {
-      inkEdges: 0.78,
-    });
-    const mirrorGlass = CreatePlane('r13_mirror_glass', { width: mc.width - 0.14, height: mc.height - 0.14 }, scene);
-    mirrorGlass.position.set(mc.x - 0.034, mc.y, mc.z);
-    mirrorGlass.rotation.y = Math.PI / 2;
-    mirrorGlass.material = mirrorGlassMat;
-    mirrorGlass.checkCollisions = false;
-    mirrorGlass.isPickable = false;
-    track(mirrorGlass);
-
-    phucSilhouetteRoot = new TransformNode('r13_phuc_silhouette_root', scene);
-    phucSilhouetteRoot.parent = root;
-    childNodes.push(phucSilhouetteRoot);
     {
-      const sx = mc.x - 0.035;
-      makeBox('r13_phuc_torso', { x: 0.02, y: 0.54, z: 0.4 }, { x: sx, y: mc.y - 0.24, z: mc.z }, silhouetteMat, {
-        parent: phucSilhouetteRoot,
+      const frameDepth = 0.08;
+      const frameCenterX = 3.152; // x ∈ [3.112, 3.192] bao trọn khoang gương, không chắn bóng bên trong
+      const border = 0.075;
+      const innerW = mc.width - border * 2; // 1.21 m
+      const innerH = mc.height - border * 2; // 1.03 m
+      const halfW = mc.width / 2;
+      const halfH = mc.height / 2;
+
+      makeBox('r13_mirror_frame_t', { x: frameDepth, y: border, z: mc.width }, { x: frameCenterX, y: mc.y + halfH - border / 2, z: mc.z }, mirrorFrameMat, {
+        wrap: true,
+        inkEdges: 0.78,
       });
-      makeBox('r13_phuc_shoulders', { x: 0.02, y: 0.14, z: 0.5 }, { x: sx, y: mc.y - 0.02, z: mc.z }, silhouetteMat, {
-        parent: phucSilhouetteRoot,
+      makeBox('r13_mirror_frame_b', { x: frameDepth, y: border, z: mc.width }, { x: frameCenterX, y: mc.y - halfH + border / 2, z: mc.z }, mirrorFrameMat, {
+        wrap: true,
+        inkEdges: 0.78,
       });
-      makeBox('r13_phuc_neck', { x: 0.02, y: 0.11, z: 0.12 }, { x: sx, y: mc.y + 0.09, z: mc.z }, silhouetteMat, {
-        parent: phucSilhouetteRoot,
+      makeBox('r13_mirror_frame_s', { x: frameDepth, y: innerH, z: border }, { x: frameCenterX, y: mc.y, z: mc.z - halfW + border / 2 }, mirrorFrameMat, {
+        wrap: true,
+        inkEdges: 0.78,
       });
-      const head = CreateCylinder('r13_phuc_head', { diameter: 0.22, height: 0.26, tessellation: 12 }, scene);
-      track(head, phucSilhouetteRoot);
-      head.rotation.z = Math.PI / 2;
-      head.scaling.set(1.0, 0.1, 0.88);
-      head.position.set(sx, mc.y + 0.24, mc.z);
-      head.material = silhouetteMat;
-      head.checkCollisions = false;
-      head.isPickable = false;
+      makeBox('r13_mirror_frame_n', { x: frameDepth, y: innerH, z: border }, { x: frameCenterX, y: mc.y, z: mc.z + halfW - border / 2 }, mirrorFrameMat, {
+        wrap: true,
+        inkEdges: 0.78,
+      });
+
+      const mirrorGlassX = 3.124; // mặt kính + vết nứt (trước nhất)
+      const phucCoreX = 3.146; // lùi sau mặt kính 0.022 m (trong khoảng 0.015–0.035 m)
+      const phucHaloX = 3.172; // lùi sâu hơn core 0.026 m tạo chiều sâu 2 lớp khi liếc ~30°
+      const mirrorBackingX = 3.188; // nền gương bạc tối opaque ở đáy hốc (trước tường Đông x=3.20)
+
+      const mirrorBacking = CreatePlane('r13_mirror_backing', { width: innerW, height: innerH }, scene);
+      mirrorBacking.position.set(mirrorBackingX, mc.y, mc.z);
+      mirrorBacking.rotation.y = Math.PI / 2;
+      mirrorBacking.material = mirrorBackingMat;
+      mirrorBacking.checkCollisions = false;
+      mirrorBacking.isPickable = false;
+      track(mirrorBacking);
+
+      phucSilhouetteRoot = new TransformNode('r13_phuc_silhouette_root', scene);
+      phucSilhouetteRoot.parent = root;
+      childNodes.push(phucSilhouetteRoot);
+
+      // Cả 2 lớp bóng đều gọn trong khung gỗ (< 1.06 m của dr_mirror và < 1.21 m khoang r13_mirror)
+      const phucHalo = CreatePlane('phuc_mirror_halo', { width: 1.02, height: 1.0 }, scene);
+      phucHalo.position.set(phucHaloX, mc.y, mc.z);
+      phucHalo.rotation.y = Math.PI / 2;
+      phucHalo.material = phucHaloMat;
+      phucHalo.alphaIndex = 10;
+      phucHalo.checkCollisions = false;
+      phucHalo.isPickable = false;
+      track(phucHalo, phucSilhouetteRoot);
+
+      phucCoreMesh = CreatePlane('phuc_mirror_core', { width: phucCorePlaneW, height: phucCorePlaneH }, scene);
+      phucCoreMesh.position.set(phucCoreX, mc.y, mc.z);
+      phucCoreMesh.rotation.y = Math.PI / 2;
+      phucCoreMesh.material = phucCoreMat;
+      phucCoreMesh.alphaIndex = 20;
+      phucCoreMesh.checkCollisions = false;
+      phucCoreMesh.isPickable = false;
+      track(phucCoreMesh, phucSilhouetteRoot);
+
+      const mirrorGlass = CreatePlane('r13_mirror_glass', { width: innerW, height: innerH }, scene);
+      mirrorGlass.position.set(mirrorGlassX, mc.y, mc.z);
+      mirrorGlass.rotation.y = Math.PI / 2;
+      mirrorGlass.material = mirrorGlassMat;
+      mirrorGlass.alphaIndex = 30;
+      mirrorGlass.checkCollisions = false;
+      mirrorGlass.isPickable = false;
+      track(mirrorGlass);
+
+      phucSilhouetteRoot.setEnabled(false);
+
+      phucAnimObserver = scene.onBeforeRenderObservable.add(() => {
+        if (disposed || (phucVis <= 0 && phucTargetVis <= 0)) return;
+        const dt = Math.min((scene.getEngine()?.getDeltaTime?.() || 16) / 1000, 0.05);
+        if (phucTargetVis > phucVis) {
+          phucVis = Math.min(1, phucVis + dt / PHUC_FADE_IN_SEC);
+        } else if (phucTargetVis < phucVis) {
+          phucVis = Math.max(0, phucVis - dt / PHUC_FADE_OUT_SEC);
+        }
+        phucBreathTime += dt;
+        applyPhucVisuals();
+      });
     }
-    phucSilhouetteRoot.setEnabled(false);
 
     // --- Bàn ghi âm (vách Đông, khoang gầm trống giữa z ∈ [-0.40, +0.40] để nhìn thấy vé tàu) ---
     const dk = ROOM13_CONFIG.desk;
@@ -1202,7 +1248,7 @@ export function createRoom13(scene, options = {}) {
       interactables.push({ id, label });
     }
 
-    syncState(options);
+    syncState({ ...options, immediate: currentBeat !== 2 });
   } catch (err) {
     dispose();
     throw err;
