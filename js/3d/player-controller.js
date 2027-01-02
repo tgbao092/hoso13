@@ -165,6 +165,11 @@ export function createPlayerController(scene, canvas, options = {}) {
     applyRotation();
   };
 
+  const setPitchDeg = (deg) => {
+    pitch = clamp(((Number(deg) || 0) * Math.PI) / 180, -maxPitchRad, maxPitchRad);
+    applyRotation();
+  };
+
   const setConfig = (patch = {}) => {
     Object.assign(config, patch);
     if (patch.fov !== undefined) {
@@ -497,6 +502,7 @@ export function createPlayerController(scene, canvas, options = {}) {
     config,
     spawnAt,
     adjustYaw,
+    setPitchDeg,
     setActive,
     setConfig,
     triggerShake,

@@ -5,6 +5,8 @@ import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
+import { CreateTube } from '@babylonjs/core/Meshes/Builders/tubeBuilder';
+import '@babylonjs/core/Particles/particleSystemComponent';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
@@ -20,7 +22,16 @@ import {
   createWainscotBuilder,
   saveRoomAtmosphere,
 } from '../room-utils.js';
+import { enhanceCharacterGlbMaterials } from '../pbr-materials.js';
 import { createWallPlug } from '../seamless-world.js';
+import {
+  addCatenaryCable,
+  addFloorContactShadow,
+  addVietnameseWallSwitch,
+  createGrimeStripTexture,
+  createRoomDustMotes,
+  createVolumetricCone,
+} from '../atmosphere.js';
 
 export const OFFICE_CONFIG = {
   bounds: {
@@ -326,6 +337,7 @@ export function createOfficeRoom(scene, options = {}) {
   let hoaGlb = null;
   let vanGlb = null;
   const vanGlbMeshes = [];
+  const extraDisposables = [];
   let vanArrivedState = Boolean(options.vanArrived);
 
   const clearVanColliderObserver = () => {
@@ -361,6 +373,8 @@ export function createOfficeRoom(scene, options = {}) {
     disposeGlb(vanGlb);
     vanGlb = null;
     vanGlbMeshes.length = 0;
+    for (const d of extraDisposables) d?.dispose?.();
+    extraDisposables.length = 0;
     atmosphere?.restore();
     disposeResources();
   };
@@ -523,31 +537,43 @@ export function createOfficeRoom(scene, options = {}) {
     woodDeskMat.bumpTexture = deskWoodNormTex;
     woodDeskMat.bumpTexture.level = 0.08;
 
-    const woodCabinetMat = makeMaterial('office_cabinet_mat', '#72503a', null, [0.01, 0.008, 0.006]);
+    const woodCabinetMat = makeMaterial('office_cabinet_mat', '#8a644a', null, [0.01, 0.008, 0.006]);
     woodCabinetMat.diffuseTexture = woodTex;
 
-    const cabinetDrawerMat = makeMaterial('office_cabinet_drawer_mat', '#6e503c', null, [0.01, 0.008, 0.006]);
+    const cabinetDrawerMat = makeMaterial('office_cabinet_drawer_mat', '#86624a', null, [0.01, 0.008, 0.006]);
     cabinetDrawerMat.diffuseTexture = deskWoodDiffTex;
 
     const doorFoyerPlugLeafMat = makeMaterial('office_foyer_door_plug_leaf_mat', '#c09a78', null, [0.01, 0.008, 0.006]);
     doorFoyerPlugLeafMat.diffuseTexture = doorPanelTex;
     const doorFoyerPlugBrassMat = makeMaterial('office_foyer_door_plug_brass_mat', '#a88446', null, [0.18, 0.14, 0.08]);
 
-    const doorDressingMat = makeMaterial('office_door_dressing_mat', '#9c7b60', null, [0.01, 0.008, 0.006]);
+    const doorDressingMat = makeMaterial('office_door_dressing_mat', '#b48f70', null, [0.01, 0.008, 0.006]);
     doorDressingMat.diffuseTexture = doorPanelTex;
     const doorDressingBrassMat = makeMaterial('office_door_dressing_brass_mat', '#a88446', null, [0.18, 0.14, 0.08]);
 
-    const chairLeatherMat = makeMaterial('office_chair_leather_mat', '#2b1b18');
-    const brassMat = makeMaterial('office_brass_mat', '#a88446', null, [0.18, 0.14, 0.08]);
+    const chairLeatherMat = makeMaterial('office_chair_leather_mat', '#382420');
+    const brassMat = makeMaterial('office_brass_mat', '#b8924d', null, [0.18, 0.14, 0.08]);
     const lampShadeMat = makeMaterial('office_lamp_shade_mat', '#d4b36e', '#9c783c', [0, 0, 0]);
-    const bankerShadeMat = makeMaterial('office_banker_shade_mat', '#6e5a3a', '#3a2c16', [0.02, 0.02, 0.01]);
-    const lampStemMat = makeMaterial('office_lamp_stem_mat', '#42331f', null, [0.15, 0.12, 0.07]);
-    const shutterMat = makeMaterial('office_shutter_mat', '#1a1513');
-    const windowVoidMat = makeMaterial('office_window_void_mat', '#0c1118', '#05080d', [0, 0, 0]);
+    // Authentic deep translucent antique dark-emerald glass banker's lampshade (tamed directIntensity so overhead key never turns it Kelly-green!)
+    const bankerShadeMat = makeMaterial('office_banker_emerald_mat', '#02150a', null, [0.02, 0.04, 0.02]);
+    bankerShadeMat.emissiveColor = new Color3(0.0006, 0.0048, 0.0018);
+    bankerShadeMat.metallic = 0.0;
+    bankerShadeMat.roughness = 0.24;
+    bankerShadeMat.directIntensity = 0.24;
+    bankerShadeMat.environmentIntensity = 0.28;
+    bankerShadeMat.clearCoat.isEnabled = true;
+    bankerShadeMat.clearCoat.intensity = 0.36;
+    bankerShadeMat.clearCoat.roughness = 0.14;
+    const bankerBulbMat = makeMaterial('office_banker_bulb_mat', '#ffdfa0', '#e6a84c', [0, 0, 0], 1, { skipEmissiveBoost: true });
+    bankerBulbMat.emissiveIntensity = 1.4;
+    const lampStemMat = makeMaterial('office_lamp_stem_mat', '#9c7a3e', null, [0.18, 0.14, 0.08]);
+    const shutterMat = makeMaterial('office_shutter_mat', '#211916');
+    const windowVoidMat = makeMaterial('office_window_void_mat', '#0e1824', '#081320', [0, 0, 0]);
 
-    // Vật liệu tách riêng từng interactable (matOverlaps = 0).
-    const planPaperMat = makeMaterial('office_old_plan_mat', '#f0e7d4', '#201a11', [0, 0, 0]);
-    const planRollMat = makeMaterial('office_old_plan_roll_mat', '#cbb689', '#1c160e', [0, 0, 0]);
+    // Vật liệu tách riêng từng interactable (matOverlaps = 0) — zero emissive so blueprint & scroll NEVER clip white!
+    const planPaperMat = makeMaterial('office_old_plan_mat', '#cfc3aa', null, [0, 0, 0]);
+    const planRollMat = makeMaterial('office_old_plan_roll_mat', '#8e7552', null, [0, 0, 0]);
+    const planRibbonMat = makeMaterial('office_old_plan_ribbon_mat', '#5c181d', null, [0, 0, 0]);
 
     const letterDrawerMat = makeMaterial('office_hoa_letter_drawer_mat', '#805c44', null, [0.012, 0.01, 0.007]);
     letterDrawerMat.diffuseTexture = deskWoodDiffTex;
@@ -560,8 +586,9 @@ export function createOfficeRoom(scene, options = {}) {
     sealDrawerMat.diffuseTexture = deskWoodDiffTex;
     const sealPullMat = makeMaterial('office_seal_record_pull_mat', '#a88446', null, [0.18, 0.14, 0.08]);
 
-    const phoneBodyMat = makeMaterial('office_phone_body_mat', '#1d1f24', null, [0.08, 0.08, 0.08]);
-    const phoneDialMat = makeMaterial('office_phone_dial_mat', '#d8cfb8', '#1e1a12', [0, 0, 0]);
+    const phoneBodyMat = makeMaterial('office_phone_bakelite_mat', '#0c0d10', null, [0.1, 0.1, 0.1]);
+    const phoneDialMat = makeMaterial('office_phone_brass_dial_mat', '#c6a256', '#2a2214', [0.18, 0.14, 0.08]);
+    const phoneCordMat = makeMaterial('office_phone_cord_mat', '#121316');
 
     const chairSeatWoodMat = makeMaterial('office_hoa_chair_seat_mat', '#6f4c34', null, [0.012, 0.01, 0.007]);
     chairSeatWoodMat.diffuseTexture = deskWoodDiffTex;
@@ -953,26 +980,236 @@ export function createOfficeRoom(scene, options = {}) {
       }
     }
 
-    // Đèn bàn phía trái sau mặt bàn
+    // Sculpted emerald-green glass banker's lamp + warm glow strip + storytelling desk props (Prompt 21 & 36)
     const lp = OFFICE_CONFIG.deskLamp;
-    const lampBase = CreateCylinder('office_banker_base', { diameter: 0.18, height: 0.04, tessellation: 12 }, scene);
-    lampBase.position.set(lp.x, d.height + 0.02, lp.z);
+    const lampBase = CreateCylinder('office_banker_base', { diameterTop: 0.14, diameterBottom: 0.19, height: 0.036, tessellation: 18 }, scene);
+    lampBase.position.set(lp.x, d.height + 0.018, lp.z);
     lampBase.material = brassMat;
     lampBase.checkCollisions = false;
     lampBase.isPickable = false;
     track(lampBase);
 
-    const lampStem = CreateCylinder('office_banker_stem', { diameter: 0.03, height: 0.34, tessellation: 10 }, scene);
-    lampStem.position.set(lp.x, d.height + 0.2, lp.z);
-    lampStem.material = lampStemMat;
-    lampStem.checkCollisions = false;
-    lampStem.isPickable = false;
-    track(lampStem);
+    const lampNeck = CreateTube(
+      'office_banker_arm',
+      {
+        path: [
+          new Vector3(lp.x, d.height + 0.036, lp.z),
+          new Vector3(lp.x - 0.03, d.height + 0.22, lp.z + 0.02),
+          new Vector3(lp.x + 0.02, lp.y + 0.04, lp.z),
+        ],
+        radius: 0.012,
+        tessellation: 8,
+      },
+      scene
+    );
+    lampNeck.material = lampStemMat;
+    lampNeck.checkCollisions = false;
+    lampNeck.isPickable = false;
+    track(lampNeck);
 
-    const lampShade = makeBox('office_banker_shade', { x: 0.26, y: 0.11, z: 0.16 }, { x: lp.x + 0.03, y: lp.y - 0.02, z: lp.z }, bankerShadeMat, {
-      inkEdges: 0.65,
-    });
-    lampShade.rotation.z = -0.15;
+    // Semi-cylindrical emerald glass shade + brass end-caps + pull-chain + glowing warm underside bulb
+    const lampShade = CreateCylinder('office_banker_shade', { diameter: 0.155, height: 0.25, arc: 0.54, tessellation: 18 }, scene);
+    lampShade.rotation.z = Math.PI / 2;
+    lampShade.rotation.y = 0.28;
+    lampShade.rotation.x = -0.35;
+    lampShade.position.set(lp.x + 0.04, lp.y - 0.01, lp.z - 0.02);
+    lampShade.material = bankerShadeMat;
+    lampShade.checkCollisions = false;
+    lampShade.isPickable = false;
+    track(lampShade);
+
+    for (const side of [-1, 1]) {
+      const cap = CreateCylinder(`office_banker_cap_${side < 0 ? 'l' : 'r'}`, { diameter: 0.16, height: 0.014, arc: 0.54, tessellation: 16 }, scene);
+      cap.rotation.z = Math.PI / 2;
+      cap.rotation.y = 0.28;
+      cap.rotation.x = -0.35;
+      cap.position.set(lp.x + 0.04 + side * 0.122 * Math.cos(0.28), lp.y - 0.01, lp.z - 0.02 - side * 0.122 * Math.sin(0.28));
+      cap.material = brassMat;
+      cap.checkCollisions = false;
+      cap.isPickable = false;
+      track(cap);
+    }
+    const pullChain = CreateCylinder('office_banker_chain', { diameter: 0.005, height: 0.11, tessellation: 6 }, scene);
+    pullChain.position.set(lp.x + 0.01, lp.y - 0.09, lp.z - 0.01);
+    pullChain.material = brassMat;
+    pullChain.checkCollisions = false;
+    pullChain.isPickable = false;
+    track(pullChain);
+
+    const lampGlow = CreateCylinder('office_banker_bulb', { diameter: 0.032, height: 0.17, tessellation: 10 }, scene);
+    lampGlow.rotation.z = Math.PI / 2;
+    lampGlow.rotation.y = 0.28;
+    lampGlow.position.set(lp.x + 0.045, lp.y - 0.032, lp.z - 0.028);
+    lampGlow.material = bankerBulbMat;
+    lampGlow.checkCollisions = false;
+    lampGlow.isPickable = false;
+    track(lampGlow);
+
+    // Storytelling desk accessories: glazed celadon teacup with handle & shadow, inkwell & fountain pen
+    {
+      const porcelainMat = makeMaterial('office_cup_porcelain_mat', '#9c927f');
+      porcelainMat.roughness = 0.26;
+      porcelainMat.clearCoat.isEnabled = true;
+      porcelainMat.clearCoat.intensity = 0.45;
+      const teaMat = makeMaterial('office_tea_liquid_mat', '#381e0c');
+      teaMat.roughness = 0.08;
+      const inkGlassMat = makeMaterial('office_inkwell_glass_mat', '#141a24');
+      inkGlassMat.roughness = 0.14;
+      inkGlassMat.clearCoat.isEnabled = true;
+      inkGlassMat.clearCoat.intensity = 0.7;
+
+      makeContactShadow('office_teacup_shadow', 0.18, 0.18, { x: 0.32, y: d.height + 0.003, z: 3.16 }, root);
+      const saucer = CreateCylinder('office_teacup_saucer', { diameterTop: 0.132, diameterBottom: 0.088, height: 0.012, tessellation: 16 }, scene);
+      saucer.position.set(0.32, d.height + 0.006, 3.16);
+      saucer.material = porcelainMat;
+      saucer.isPickable = false;
+      saucer.checkCollisions = false;
+      track(saucer);
+      const cup = CreateCylinder('office_teacup_body', { diameterTop: 0.074, diameterBottom: 0.052, height: 0.066, tessellation: 16 }, scene);
+      cup.position.set(0.32, d.height + 0.043, 3.16);
+      cup.material = porcelainMat;
+      cup.isPickable = false;
+      cup.checkCollisions = false;
+      track(cup);
+      const cupHandle = CreateTube(
+        'office_teacup_handle',
+        {
+          path: [
+            new Vector3(0.354, d.height + 0.064, 3.16),
+            new Vector3(0.376, d.height + 0.056, 3.16),
+            new Vector3(0.374, d.height + 0.036, 3.16),
+            new Vector3(0.348, d.height + 0.028, 3.16),
+          ],
+          radius: 0.0045,
+          tessellation: 6,
+        },
+        scene
+      );
+      cupHandle.material = porcelainMat;
+      cupHandle.isPickable = false;
+      cupHandle.checkCollisions = false;
+      track(cupHandle);
+      const tea = CreateDisc('office_teacup_tea', { radius: 0.031, tessellation: 14 }, scene);
+      tea.rotation.x = Math.PI / 2;
+      tea.position.set(0.32, d.height + 0.069, 3.16);
+      tea.material = teaMat;
+      tea.isPickable = false;
+      tea.checkCollisions = false;
+      track(tea);
+
+      // Inkwell & brass pen near blueprint
+      const inkwell = CreateCylinder('office_inkwell', { diameterTop: 0.042, diameterBottom: 0.058, height: 0.052, tessellation: 12 }, scene);
+      inkwell.position.set(0.14, d.height + 0.026, 2.74);
+      inkwell.material = inkGlassMat;
+      inkwell.isPickable = false;
+      inkwell.checkCollisions = false;
+      track(inkwell);
+      const pen = CreateCylinder('office_fountain_pen', { diameter: 0.01, height: 0.15, tessellation: 8 }, scene);
+      pen.rotation.z = Math.PI / 2;
+      pen.rotation.y = 0.42;
+      pen.position.set(0.19, d.height + 0.006, 2.66);
+      pen.material = brassMat;
+      pen.isPickable = false;
+      pen.checkCollisions = false;
+      track(pen);
+
+      // Desk lamp cord draping off back edge of desk + grounded floor shadows under desk & cabinet
+      addCatenaryCable(
+        scene,
+        track,
+        'office_lamp_cord',
+        { x: lp.x - 0.08, y: d.height + 0.01, z: lp.z + 0.06 },
+        { x: -1.42, y: 0.25, z: 3.55 },
+        phoneCordMat,
+        { sag: 0.16, radius: 0.007 }
+      );
+      addFloorContactShadow(scene, track, makeMaterial, textures, 'office_desk_shadow', { x: d.x, y: 0.013, z: d.z }, 2.15, 1.05, 0.52);
+      addFloorContactShadow(scene, track, makeMaterial, textures, 'office_cabinet_shadow', { x: OFFICE_CONFIG.cabinet.x + 0.08, y: 0.006, z: OFFICE_CONFIG.cabinet.z }, 0.82, 1.85, 0.54);
+    }
+
+    // Prompt 10, 70 & 90: Warm pendant/banker volumetric cones, cold East window moonlight shafts, VN wall switch & dust motes
+    {
+      extraDisposables.push(
+        createVolumetricCone(scene, {
+          name: 'office_pendant_vol_cone',
+          parent: root,
+          position: { x: OFFICE_CONFIG.ceilingLight.x, y: 1.65, z: OFFICE_CONFIG.ceilingLight.z + 0.15 },
+          topDiameter: 0.36,
+          bottomDiameter: 3.6,
+          height: 2.65,
+          color: '#ffce80',
+          opacity: 0.085,
+        })
+      );
+      extraDisposables.push(
+        createVolumetricCone(scene, {
+          name: 'office_banker_vol_cone',
+          parent: root,
+          position: { x: lp.x + 0.06, y: d.height + 0.18, z: lp.z - 0.04 },
+          topDiameter: 0.16,
+          bottomDiameter: 0.92,
+          height: 0.38,
+          color: '#ffcb74',
+          opacity: 0.11,
+        })
+      );
+      // Cold midnight moonlight shaft slanting through East window shutters (warm vs cold contrast!)
+      extraDisposables.push(
+        createVolumetricCone(scene, {
+          name: 'office_moonlight_shaft',
+          parent: root,
+          position: { x: xMax - 0.92, y: 1.42, z: 2.58 },
+          topDiameter: 0.65,
+          bottomDiameter: 1.85,
+          height: 2.45,
+          color: '#7ab2d6',
+          opacity: 0.065,
+          rotation: { x: 0, y: 0, z: -0.92 },
+        })
+      );
+
+      const ofDustEmitter = new TransformNode('office_dust_emitter', scene);
+      ofDustEmitter.parent = root;
+      ofDustEmitter.position.set(0, 1.75, 2.75);
+      childNodes.push(ofDustEmitter);
+      const ofDust = createRoomDustMotes(scene, {
+        name: 'office_dust',
+        emitter: ofDustEmitter,
+        minEmitBox: new Vector3(-2.0, -0.9, -1.6),
+        maxEmitBox: new Vector3(2.0, 0.9, 1.6),
+        capacity: 90,
+        emitRate: 12,
+        minSize: 0.011,
+        maxSize: 0.028,
+        reducedMotion,
+      });
+      ofDust.ps.isLocal = true;
+      extraDisposables.push(ofDust);
+
+      const ofConduitMat = makeMaterial('office_vn_conduit_metal', '#2a2d32');
+      const ofBakeliteMat = makeMaterial('office_vn_bakelite_box', '#171514');
+      addVietnameseWallSwitch(makeBox, 'office_sw_foyer', { x: 0.72, y: 1.32, z: 0.02 }, 'z+', {
+        metalMat: ofConduitMat,
+        bakeliteMat: ofBakeliteMat,
+        brassMat,
+        ceilingY: yMax - 0.12,
+      });
+
+      const grimeTex = createGrimeStripTexture(scene, 'office_grime_tex', { maxAlpha: 0.34 }, textures);
+      const grimeMat = makeMaterial('office_grime_mat', '#ffffff', null, [0, 0, 0], 1, { skipEmissiveBoost: true });
+      grimeMat.diffuseTexture = grimeTex;
+      grimeMat.useAlphaFromDiffuseTexture = true;
+      grimeMat.disableDepthWrite = true;
+      for (const [tag, gx, rotY] of [['w', xMin + 0.036, -Math.PI / 2], ['e', xMax - 0.036, Math.PI / 2]]) {
+        const gp = CreatePlane(`office_grime_${tag}`, { width: depth - 0.1, height: 0.30 }, scene);
+        gp.position.set(gx, 0.15, cz);
+        gp.rotation.y = rotY;
+        gp.material = grimeMat;
+        gp.isPickable = false;
+        gp.checkCollisions = false;
+        track(gp);
+      }
+    }
 
     // Ghế giám đốc sau bàn
     const addChair = (name, x, z, rotY, backHeight, collide) => {
@@ -1099,13 +1336,20 @@ export function createOfficeRoom(scene, options = {}) {
       sheet.rotation.y = 0.08;
       tagInteractable(sheet, id, label, promptText);
 
-      const roll = CreateCylinder(`${id}_roll`, { diameter: 0.065, height: 0.42, tessellation: 12 }, scene);
+      const roll = CreateCylinder(`${id}_roll`, { diameter: 0.065, height: 0.42, tessellation: 14 }, scene);
       roll.rotation.x = Math.PI / 2;
       roll.rotation.z = 0.14;
       roll.position.set(-0.56, d.height + 0.032, 2.74);
       roll.material = planRollMat;
       roll.checkCollisions = false;
       tagInteractable(track(roll), id, label, promptText);
+      const ribbon = CreateCylinder(`${id}_roll_ribbon`, { diameter: 0.069, height: 0.022, tessellation: 14 }, scene);
+      ribbon.rotation.x = Math.PI / 2;
+      ribbon.rotation.z = 0.14;
+      ribbon.position.set(-0.56, d.height + 0.032, 2.74);
+      ribbon.material = planRibbonMat;
+      ribbon.checkCollisions = false;
+      tagInteractable(track(ribbon), id, label, promptText);
       interactables.push({ id, label });
     }
 
@@ -1228,7 +1472,7 @@ export function createOfficeRoom(scene, options = {}) {
       interactables.push({ id, label });
     }
 
-    // --- Điện thoại bàn cổ of_phone (mặt bàn phải) ---
+    // --- Điện thoại bàn cổ of_phone (mặt bàn phải — Bakelite đen bóng + mặt số đồng + dây xoắn) ---
     {
       const id = 'of_phone';
       const label = 'Điện thoại bàn cũ';
@@ -1236,35 +1480,108 @@ export function createOfficeRoom(scene, options = {}) {
       const px = 0.58;
       const pz = 2.86;
       const baseY = d.height;
-      tagInteractable(
-        makeBox(id, { x: 0.24, y: 0.11, z: 0.2 }, { x: px, y: baseY + 0.055, z: pz }, phoneBodyMat, {
-          inkEdges: 0.65,
-        }),
-        id,
-        label,
-        promptText
-      );
-      const dial = CreateDisc(`${id}_dial`, { radius: 0.058, tessellation: 18 }, scene);
-      dial.position.set(px, baseY + 0.112, pz - 0.03);
+      // Stepped sculpted Bakelite base + slanted front body + brass cradle prongs
+      tagInteractable(makeBox(id, { x: 0.23, y: 0.045, z: 0.19 }, { x: px, y: baseY + 0.0225, z: pz }, phoneBodyMat), id, label, promptText);
+      const upperBody = makeBox(`${id}_upper`, { x: 0.18, y: 0.072, z: 0.14 }, { x: px, y: baseY + 0.072, z: pz + 0.015 }, phoneBodyMat);
+      upperBody.rotation.x = 0.18;
+      tagInteractable(upperBody, id, label, promptText);
+
+      // Brass rotary dial rim + circular finger wheel
+      const dialRim = CreateCylinder(`${id}_dial_rim`, { diameter: 0.104, height: 0.016, tessellation: 20 }, scene);
+      dialRim.position.set(px, baseY + 0.082, pz - 0.052);
+      dialRim.rotation.x = Math.PI * 0.34;
+      dialRim.material = phoneDialMat;
+      dialRim.checkCollisions = false;
+      tagInteractable(track(dialRim), id, label, promptText);
+
+      // Crisp rotary dial face with 10 circular finger-wheel holes & center card
+      const dialFaceTex = new DynamicTexture('office_phone_dial_tex', { width: 128, height: 128 }, scene, true);
+      textures.push(dialFaceTex);
+      {
+        const dctx = dialFaceTex.getContext();
+        dctx.fillStyle = '#141518';
+        dctx.fillRect(0, 0, 128, 128);
+        dctx.strokeStyle = '#9c844c';
+        dctx.lineWidth = 4;
+        dctx.beginPath();
+        dctx.arc(64, 64, 58, 0, Math.PI * 2);
+        dctx.stroke();
+        // Ivory center number card
+        dctx.fillStyle = '#cfc2a4';
+        dctx.beginPath();
+        dctx.arc(64, 64, 22, 0, Math.PI * 2);
+        dctx.fill();
+        dctx.fillStyle = '#1a1510';
+        dctx.font = 'bold 11px Georgia, serif';
+        dctx.textAlign = 'center';
+        dctx.textBaseline = 'middle';
+        dctx.fillText('13-09', 64, 64);
+        // 10 circular rotary finger holes
+        for (let hi = 0; hi < 10; hi++) {
+          const ang = -0.35 + hi * 0.44;
+          const hx = 64 + Math.cos(ang) * 41;
+          const hy = 64 + Math.sin(ang) * 41;
+          dctx.fillStyle = '#d4c8ae';
+          dctx.beginPath();
+          dctx.arc(hx, hy, 7.2, 0, Math.PI * 2);
+          dctx.fill();
+          dctx.fillStyle = '#161412';
+          dctx.beginPath();
+          dctx.arc(hx, hy, 5.2, 0, Math.PI * 2);
+          dctx.fill();
+        }
+        dialFaceTex.update(true);
+      }
+      const phoneDialFaceMat = makeMaterial('office_phone_dial_face_mat', '#dcd6c8');
+      phoneDialFaceMat.diffuseTexture = dialFaceTex;
+      phoneDialFaceMat.roughness = 0.25;
+
+      const dial = CreateDisc(`${id}_dial`, { radius: 0.046, tessellation: 20 }, scene);
+      dial.position.set(px, baseY + 0.089, pz - 0.061);
       dial.rotation.x = Math.PI * 0.34;
-      dial.material = phoneDialMat;
+      dial.material = phoneDialFaceMat;
       dial.checkCollisions = false;
       tagInteractable(track(dial), id, label, promptText);
 
-      const handset = CreateCylinder(`${id}_handset`, { diameter: 0.042, height: 0.28, tessellation: 10 }, scene);
+      // Dual cradle prongs
+      for (const sx of [-0.055, 0.055]) {
+        const prong = makeBox(`${id}_prong_${sx < 0 ? 'l' : 'r'}`, { x: 0.018, y: 0.045, z: 0.022 }, { x: px + sx, y: baseY + 0.122, z: pz + 0.036 }, phoneDialMat);
+        tagInteractable(prong, id, label, promptText);
+      }
+
+      // Contoured handset + flared ear/mouth cups + curved cord
+      const handset = CreateCylinder(`${id}_handset`, { diameter: 0.034, height: 0.25, tessellation: 14 }, scene);
       handset.rotation.z = Math.PI / 2;
-      handset.position.set(px, baseY + 0.145, pz + 0.045);
+      handset.position.set(px, baseY + 0.145, pz + 0.036);
       handset.material = phoneBodyMat;
       handset.checkCollisions = false;
       tagInteractable(track(handset), id, label, promptText);
 
-      for (const ex of [-0.13, 0.13]) {
-        const cup = CreateCylinder(`${id}_cup_${ex < 0 ? 'l' : 'r'}`, { diameter: 0.068, height: 0.04, tessellation: 10 }, scene);
-        cup.position.set(px + ex, baseY + 0.135, pz + 0.045);
+      for (const ex of [-0.118, 0.118]) {
+        const cup = CreateCylinder(`${id}_cup_${ex < 0 ? 'l' : 'r'}`, { diameterTop: 0.042, diameterBottom: 0.064, height: 0.048, tessellation: 14 }, scene);
+        cup.position.set(px + ex, baseY + 0.132, pz + 0.036);
+        cup.rotation.z = ex < 0 ? 0.35 : -0.35;
         cup.material = phoneBodyMat;
         cup.checkCollisions = false;
         tagInteractable(track(cup), id, label, promptText);
       }
+      const cord = CreateTube(
+        `${id}_cord`,
+        {
+          path: [
+            new Vector3(px - 0.115, baseY + 0.115, pz + 0.042),
+            new Vector3(px - 0.155, baseY + 0.042, pz + 0.095),
+            new Vector3(px - 0.095, baseY + 0.018, pz + 0.125),
+            new Vector3(px - 0.02, baseY + 0.028, pz + 0.095),
+          ],
+          radius: 0.006,
+          tessellation: 8,
+        },
+        scene
+      );
+      cord.material = phoneCordMat;
+      cord.checkCollisions = false;
+      tagInteractable(track(cord), id, label, promptText);
       interactables.push({ id, label });
     }
 
@@ -1303,25 +1620,12 @@ export function createOfficeRoom(scene, options = {}) {
         ...(loaded.container?.materials || []),
         ...loaded.meshes.map((m) => m.material).filter(Boolean),
       ]);
+      enhanceCharacterGlbMaterials(scene, [...seen], { maxLights: 4 });
       let idx = 0;
       for (const mat of seen) {
         const isPbr = 'metallic' in mat || mat.getClassName?.().includes('PBR');
         if (!isPbr) continue;
         mat.name = `${prefix}_pbr_${idx++}`;
-        mat.maxSimultaneousLights = 4;
-        mat.metallic = 0;
-        mat.roughness = Math.max(
-          typeof mat.roughness === 'number' && Number.isFinite(mat.roughness) ? mat.roughness : 0.85,
-          0.85
-        );
-        if ('environmentIntensity' in mat) mat.environmentIntensity = 0;
-        if ('directIntensity' in mat) mat.directIntensity = 0.92;
-        if ('specularIntensity' in mat) mat.specularIntensity = 0.08;
-        if (mat.albedoTexture && 'emissiveTexture' in mat && 'emissiveColor' in mat) {
-          mat.emissiveTexture = mat.albedoTexture;
-          mat.emissiveColor = new Color3(0.08, 0.075, 0.07);
-        }
-        mat.disableLighting = false;
         mat.metadata = { ...(mat.metadata || {}), skipEmissiveBoost: true };
       }
     };

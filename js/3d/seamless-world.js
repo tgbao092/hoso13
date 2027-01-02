@@ -1,5 +1,6 @@
 // Quản lý cặp phòng seamless tổng quát (tối đa 2 phòng sống đồng thời, mặt phẳng hysteresis ±0.25 m, rig 3 đèn thuộc scene + rebase an toàn).
 import { Scene } from '@babylonjs/core/scene';
+import { Light } from '@babylonjs/core/Lights/light';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import { SpotLight } from '@babylonjs/core/Lights/spotLight';
@@ -322,68 +323,77 @@ export function createWallPlug(makeBox, name, size, pos, material, { wrap = true
   };
 }
 
-// Bảng màu & hằng đèn thống nhất cho 5 phòng Cụm 2A.
-const FOYER_FOG = Color3.FromHexString('#0D0B0A');
-const FOYER_AMB_DIFF = new Color3(0.56, 0.5, 0.44);
-const FOYER_AMB_GROUND = new Color3(0.2, 0.16, 0.13);
-const FOYER_KEY_DIFF = new Color3(1.0, 0.78, 0.48);
-const FOYER_KEY_SPEC = new Color3(0.18, 0.14, 0.09);
+// Bảng màu & hằng đèn PBR vật lý (nhiệt độ màu ấm 2700K đối lập bóng râm lạnh 7500K, Prompt 1, 5, 7, 8).
+const FOYER_FOG = Color3.FromHexString('#090C11');
+const FOYER_AMB_DIFF = Color3.FromHexString('#4a6078');
+const FOYER_AMB_GROUND = Color3.FromHexString('#28221e');
+const FOYER_KEY_DIFF = Color3.FromHexString('#ffbe6e');
+const FOYER_KEY_SPEC = Color3.FromHexString('#ffd9a6');
+const FOYER_BOUNCE_DIFF = Color3.FromHexString('#e0985e');
 
-const AUD_WARM_FOG = Color3.FromHexString('#120d0e');
-const AUD_COLD_FOG = Color3.FromHexString('#091520');
-const AUD_WARM_AMB_DIFF = Color3.FromHexString('#4a3a36');
-const AUD_WARM_AMB_GROUND = Color3.FromHexString('#1a1213');
-const AUD_COLD_AMB_DIFF = Color3.FromHexString('#1f3b4d');
-const AUD_COLD_AMB_GROUND = Color3.FromHexString('#091520');
-const AUD_WARM_SPOT_DIFF = Color3.FromHexString('#e8c589');
-const AUD_COLD_SPOT_DIFF = Color3.FromHexString('#8ecae6');
-const AUD_SPOT_SPEC = new Color3(0.08, 0.06, 0.04);
-const AUD_AISLE_DIFF = Color3.FromHexString('#dfb982');
-const AUD_AISLE_SPEC = new Color3(0.04, 0.03, 0.02);
+const AUD_WARM_FOG = Color3.FromHexString('#0a0b10');
+const AUD_COLD_FOG = Color3.FromHexString('#07131d');
+const AUD_WARM_AMB_DIFF = Color3.FromHexString('#444c5c');
+const AUD_WARM_AMB_GROUND = Color3.FromHexString('#26181a');
+const AUD_COLD_AMB_DIFF = Color3.FromHexString('#1c4a64');
+const AUD_COLD_AMB_GROUND = Color3.FromHexString('#081520');
+const AUD_WARM_SPOT_DIFF = Color3.FromHexString('#ffca7c');
+const AUD_COLD_SPOT_DIFF = Color3.FromHexString('#88d2f0');
+const AUD_SPOT_SPEC = Color3.FromHexString('#ffdfad');
+const AUD_AISLE_DIFF = Color3.FromHexString('#efb46e');
+const AUD_AISLE_SPEC = Color3.FromHexString('#f5cf9a');
 
-const OFFICE_FOG = Color3.FromHexString('#0F0B09');
-const OFFICE_AMB_DIFF = Color3.FromHexString('#685648');
-const OFFICE_AMB_GROUND = Color3.FromHexString('#1e1612');
-const OFFICE_DESK_DIFF = Color3.FromHexString('#f5c97a');
-const OFFICE_DESK_SPEC = Color3.FromHexString('#2e2416');
-const OFFICE_CEIL_DIFF = Color3.FromHexString('#e0ae6e');
-const OFFICE_CEIL_SPEC = Color3.FromHexString('#1f170f');
-const OFFICE_PAIR_DIFF = Color3.FromHexString('#ecc078');
-const OFFICE_PAIR_SPEC = Color3.FromHexString('#261d12');
+const OFFICE_FOG = Color3.FromHexString('#0a0c10');
+const OFFICE_AMB_DIFF = Color3.FromHexString('#475c72');
+const OFFICE_AMB_GROUND = Color3.FromHexString('#29221d');
+const OFFICE_DESK_DIFF = Color3.FromHexString('#ffbe62');
+const OFFICE_DESK_SPEC = Color3.FromHexString('#ffdda4');
+const OFFICE_CEIL_DIFF = Color3.FromHexString('#f0b66c');
+const OFFICE_CEIL_SPEC = Color3.FromHexString('#f5cf9a');
+const OFFICE_PAIR_DIFF = Color3.FromHexString('#f5bc6c');
+const OFFICE_PAIR_SPEC = Color3.FromHexString('#fad29c');
 
-const BS_FOG = Color3.FromHexString('#0C0B0A');
-const BS_AMB_DIFF = Color3.FromHexString('#5b524a');
-const BS_AMB_GROUND = Color3.FromHexString('#1a1715');
-const BS_WORK_DIFF = Color3.FromHexString('#f0c47e');
-const BS_WORK_SPEC = Color3.FromHexString('#261d12');
-const BS_STORAGE_DIFF = Color3.FromHexString('#d8b684');
-const BS_STORAGE_SPEC = Color3.FromHexString('#1c150f');
+const BS_FOG = Color3.FromHexString('#090b0f');
+const BS_AMB_DIFF = Color3.FromHexString('#34485c');
+const BS_AMB_GROUND = Color3.FromHexString('#141820');
+const BS_WORK_DIFF = Color3.FromHexString('#ffbe6e');
+const BS_WORK_SPEC = Color3.FromHexString('#ffd9a3');
+const BS_STORAGE_DIFF = Color3.FromHexString('#d6ae7e');
+const BS_STORAGE_SPEC = Color3.FromHexString('#e6c9a4');
 
-const BOOTH_FOG = Color3.FromHexString('#0B0C10');
-const BOOTH_AMB_DIFF = Color3.FromHexString('#4b5460');
-const BOOTH_AMB_GROUND = Color3.FromHexString('#15161a');
-const BOOTH_CONSOLE_DIFF = Color3.FromHexString('#e8be7d');
-const BOOTH_CONSOLE_SPEC = Color3.FromHexString('#241c12');
-const BOOTH_PANEL_DIFF = Color3.FromHexString('#a8bfd0');
-const BOOTH_PANEL_SPEC = Color3.FromHexString('#182028');
+const BOOTH_FOG = Color3.FromHexString('#080b10');
+const BOOTH_AMB_DIFF = Color3.FromHexString('#32485f');
+const BOOTH_AMB_GROUND = Color3.FromHexString('#121720');
+const BOOTH_CONSOLE_DIFF = Color3.FromHexString('#f5ba6c');
+const BOOTH_CONSOLE_SPEC = Color3.FromHexString('#fad4a0');
+const BOOTH_PANEL_DIFF = Color3.FromHexString('#88b8db');
+const BOOTH_PANEL_SPEC = Color3.FromHexString('#b8daf2');
 
-const DR_FOG = Color3.FromHexString('#0D0A0A');
-const DR_AMB_DIFF = Color3.FromHexString('#5c5048');
-const DR_AMB_GROUND = Color3.FromHexString('#1a1513');
-const DR_KEY_DIFF = Color3.FromHexString('#e8be7d');
-const DR_KEY_SPEC = Color3.FromHexString('#241b11');
-const DR_FILL_DIFF = Color3.FromHexString('#e5b874');
-const DR_FILL_SPEC = Color3.FromHexString('#221910');
+const DR_FOG = Color3.FromHexString('#090b0f');
+const DR_AMB_DIFF = Color3.FromHexString('#354a60');
+const DR_AMB_GROUND = Color3.FromHexString('#15171e');
+const DR_KEY_DIFF = Color3.FromHexString('#f7bc6c');
+const DR_KEY_SPEC = Color3.FromHexString('#fbd7a4');
+const DR_FILL_DIFF = Color3.FromHexString('#eda85a');
+const DR_FILL_SPEC = Color3.FromHexString('#f5c990');
 
-const R13_FOG = Color3.FromHexString('#08141F');
-const R13_AMB_DIFF = Color3.FromHexString('#2c4e64');
-const R13_AMB_GROUND = Color3.FromHexString('#08131d');
-const R13_DESK_DIFF = Color3.FromHexString('#9bd4eb');
-const R13_DESK_SPEC = Color3.FromHexString('#1a3342');
-const R13_PORTAL_DIFF = Color3.FromHexString('#6eb8d8');
-const R13_PORTAL_SPEC = Color3.FromHexString('#122634');
+const R13_FOG = Color3.FromHexString('#06121c');
+const R13_AMB_DIFF = Color3.FromHexString('#224b63');
+const R13_AMB_GROUND = Color3.FromHexString('#081520');
+const R13_DESK_DIFF = Color3.FromHexString('#94d8f2');
+const R13_DESK_SPEC = Color3.FromHexString('#c4ecfc');
+const R13_PORTAL_DIFF = Color3.FromHexString('#68bce0');
+const R13_PORTAL_SPEC = Color3.FromHexString('#9fdaf2');
 
-const SPOT_BASE_DIR = new Vector3(0, -4.6, -0.1).normalize();
+const SPOT_BASE_DIR = new Vector3(0, -0.96, 0.28).normalize();
+const DOWN_DIR = new Vector3(0, -1, 0);
+
+function setSpotDirLocal(light, room, localDir) {
+  if (!light?.direction) return;
+  const d = roomLocalDirToWorld(room, localDir);
+  const len = Math.hypot(d.x, d.y, d.z) || 1;
+  light.direction.set(d.x / len, d.y / len, d.z / len);
+}
 
 export function createDressingRoom13LightingUpdater(scene) {
   let zoneBlend = 0;
@@ -393,12 +403,12 @@ export function createDressingRoom13LightingUpdater(scene) {
   let keyInBeat3 = false;
 
   const setFillDressingEast = (fillLight, drRoom) => {
-    const wp = roomLocalToWorld(drRoom, { x: 10.6, y: 2.86, z: 0 });
+    const wp = roomLocalToWorld(drRoom, { x: 10.6, y: 2.74, z: 0 });
     fillLight.position.set(wp.x, wp.y, wp.z);
-    fillLight.range = 8.5;
+    fillLight.range = 10.5;
     fillLight.diffuse.copyFrom(DR_FILL_DIFF);
     fillLight.specular.copyFrom(DR_FILL_SPEC);
-    fillLight.intensity = 1.35 * fillFade;
+    fillLight.intensity = 12.5 * fillFade;
   };
 
   return (rig, dt, { playerPos, activeRoomId, primaryRoom, neighborRoom }) => {
@@ -413,22 +423,25 @@ export function createDressingRoom13LightingUpdater(scene) {
       keyInBeat3 = false;
       fillMode = 'dressing_east';
       fillFade = 1;
-      deskIntensity = 1.5;
+      deskIntensity = 22.0;
       rig.ambient.direction.set(0.08, 1, -0.1);
-      rig.ambient.intensity = 0.25;
+      rig.ambient.intensity = 0.24;
       rig.ambient.diffuse.copyFrom(DR_AMB_DIFF);
       rig.ambient.groundColor.copyFrom(DR_AMB_GROUND);
 
-      const kw = roomLocalToWorld(drRoom, { x: 3.6, y: 2.86, z: 0 });
+      const kw = roomLocalToWorld(drRoom, { x: 3.6, y: 2.74, z: 0 });
       rig.keyLight.position.set(kw.x, kw.y, kw.z);
-      rig.keyLight.intensity = 1.25;
-      rig.keyLight.range = 9.0;
+      setSpotDirLocal(rig.keyLight, drRoom, { x: 0.14, y: -0.99, z: 0 });
+      rig.keyLight.angle = Math.PI * 0.82;
+      rig.keyLight.innerAngle = Math.PI * 0.36;
+      rig.keyLight.intensity = 15.5;
+      rig.keyLight.range = 11.0;
       rig.keyLight.diffuse.copyFrom(DR_KEY_DIFF);
       rig.keyLight.specular.copyFrom(DR_KEY_SPEC);
 
       setFillDressingEast(rig.fillLight, drRoom);
 
-      scene.fogDensity = 0.024;
+      scene.fogDensity = 0.022;
       scene.fogColor.copyFrom(DR_FOG);
       scene.clearColor.set(DR_FOG.r, DR_FOG.g, DR_FOG.b, 1);
       return;
@@ -439,26 +452,31 @@ export function createDressingRoom13LightingUpdater(scene) {
 
     if (!drRoom) {
       rig.ambient.direction.set(0.05, 1, -0.08);
-      rig.ambient.intensity = 0.3;
+      rig.ambient.intensity = 0.16;
       rig.ambient.diffuse.copyFrom(R13_AMB_DIFF);
       rig.ambient.groundColor.copyFrom(R13_AMB_GROUND);
 
-      const portalLocal = b === 2 ? { x: 2.6, y: 1.85, z: 0 } : b >= 3 ? { x: 0.35, y: 1.35, z: 0 } : { x: 0.55, y: 2.15, z: 0 };
+      // Room 13 solo: controlled cold overhead SpotLight onto desk & cracked mirror (never blows out Phuc!)
+      const kw = roomLocalToWorld(r13Room, { x: 1.92, y: 2.84, z: 0 });
+      rig.keyLight.position.set(kw.x, kw.y, kw.z);
+      setSpotDirLocal(rig.keyLight, r13Room, { x: 0.20, y: -0.98, z: 0 });
+      rig.keyLight.angle = Math.PI * 0.80;
+      rig.keyLight.innerAngle = Math.PI * 0.34;
+      rig.keyLight.intensity = b === 2 ? (reducedFlash ? 9.5 : 11.5) : b >= 3 ? 7.0 : 9.5;
+      rig.keyLight.range = 8.0;
+      rig.keyLight.diffuse.copyFrom(R13_DESK_DIFF);
+      rig.keyLight.specular.copyFrom(R13_DESK_SPEC);
+
+      // Subtle cool fill positioned well away from mirror surface so it never bleaches Phuc
+      const portalLocal = b === 2 ? { x: 1.45, y: 1.95, z: 0 } : b >= 3 ? { x: 0.55, y: 1.35, z: 0 } : { x: 0.75, y: 1.95, z: 0 };
       const pw = roomLocalToWorld(r13Room, portalLocal);
-      rig.keyLight.position.set(pw.x, pw.y, pw.z);
-      rig.keyLight.intensity = b === 2 ? 0.95 : b >= 3 ? 0.45 : 0.85;
-      rig.keyLight.range = 5.2;
-      rig.keyLight.diffuse.copyFrom(R13_PORTAL_DIFF);
-      rig.keyLight.specular.copyFrom(R13_PORTAL_SPEC);
+      rig.fillLight.position.set(pw.x, pw.y, pw.z);
+      rig.fillLight.intensity = b === 2 ? 1.5 : b >= 3 ? 1.2 : 1.4;
+      rig.fillLight.range = 6.0;
+      rig.fillLight.diffuse.copyFrom(R13_PORTAL_DIFF);
+      rig.fillLight.specular.copyFrom(R13_PORTAL_SPEC);
 
-      const dw = roomLocalToWorld(r13Room, { x: 2.05, y: 2.82, z: 0 });
-      rig.fillLight.position.set(dw.x, dw.y, dw.z);
-      rig.fillLight.intensity = b === 2 ? (reducedFlash ? 1.4 : 1.65) : b >= 3 ? 0.95 : 1.35;
-      rig.fillLight.range = 6.5;
-      rig.fillLight.diffuse.copyFrom(R13_DESK_DIFF);
-      rig.fillLight.specular.copyFrom(R13_DESK_SPEC);
-
-      scene.fogDensity = b >= 3 ? 0.056 : b === 2 ? 0.046 : 0.04;
+      scene.fogDensity = b >= 3 ? 0.048 : b === 2 ? 0.036 : 0.032;
       scene.fogColor.copyFrom(R13_FOG);
       scene.clearColor.set(R13_FOG.r, R13_FOG.g, R13_FOG.b, 1);
       return;
@@ -477,22 +495,24 @@ export function createDressingRoom13LightingUpdater(scene) {
     }
 
     rig.ambient.direction.set(0.08, 1, -0.1);
-    rig.ambient.intensity = lerp(0.25, 0.3, zoneBlend);
+    rig.ambient.intensity = lerp(0.24, 0.28, zoneBlend);
     lerpColor3ToRef(DR_AMB_DIFF, R13_AMB_DIFF, zoneBlend, rig.ambient.diffuse);
     lerpColor3ToRef(DR_AMB_GROUND, R13_AMB_GROUND, zoneBlend, rig.ambient.groundColor);
 
-    const r13FogDensity = b >= 3 ? 0.056 : b === 2 ? 0.046 : 0.04;
-    scene.fogDensity = lerp(0.024, r13FogDensity, zoneBlend);
+    const r13FogDensity = b >= 3 ? 0.048 : b === 2 ? 0.038 : 0.034;
+    scene.fogDensity = lerp(0.022, r13FogDensity, zoneBlend);
     lerpColor3ToRef(DR_FOG, R13_FOG, zoneBlend, scene.fogColor);
     scene.clearColor.set(scene.fogColor.r, scene.fogColor.g, scene.fogColor.b, 1);
 
-    // Đèn #2: nhường sang room13_portal_light ở Nhịp 3 (vách Tây đã bịt kín che dressing).
     if (inBeat3) {
       keyInBeat3 = true;
-      const pw = roomLocalToWorld(r13Room, { x: 0.35, y: 1.35, z: 0 });
+      const pw = roomLocalToWorld(r13Room, { x: 1.85, y: 2.82, z: 0 });
       rig.keyLight.position.set(pw.x, pw.y, pw.z);
-      rig.keyLight.intensity = 0.45;
-      rig.keyLight.range = 5.2;
+      setSpotDirLocal(rig.keyLight, r13Room, { x: -0.25, y: -0.96, z: 0 });
+      rig.keyLight.angle = Math.PI * 0.80;
+      rig.keyLight.innerAngle = Math.PI * 0.34;
+      rig.keyLight.intensity = 16.0;
+      rig.keyLight.range = 7.5;
       rig.keyLight.diffuse.copyFrom(R13_PORTAL_DIFF);
       rig.keyLight.specular.copyFrom(R13_PORTAL_SPEC);
     } else {
@@ -503,20 +523,22 @@ export function createDressingRoom13LightingUpdater(scene) {
           ? targetKeyLocalX
           : lerp(curKeyLocal.x, targetKeyLocalX, Math.min(1, dt * 4.5));
       keyInBeat3 = false;
-      const kw = roomLocalToWorld(drRoom, { x: keyLocalX, y: 2.86, z: 0 });
+      const kw = roomLocalToWorld(drRoom, { x: keyLocalX, y: 2.88, z: 0 });
       rig.keyLight.position.set(kw.x, kw.y, kw.z);
-      rig.keyLight.range = lerp(9.0, 6.4, (keyLocalX - 3.6) / 6.6);
-      rig.keyLight.intensity = lerp(1.35, 0.95, zoneBlend);
+      setSpotDirLocal(rig.keyLight, drRoom, { x: 0.10, y: -0.99, z: 0 });
+      rig.keyLight.angle = Math.PI * 0.82;
+      rig.keyLight.innerAngle = Math.PI * 0.36;
+      rig.keyLight.range = lerp(11.0, 7.2, (keyLocalX - 3.6) / 6.6);
+      rig.keyLight.intensity = lerp(24.0, 14.0, zoneBlend);
       rig.keyLight.diffuse.copyFrom(DR_KEY_DIFF);
       rig.keyLight.specular.copyFrom(DR_KEY_SPEC);
     }
 
-    // Đèn #3: pha tắt 0.12 s -> chuyển sang bàn Room 13 -> sáng dần 0.25 s.
     const targetFillMode = 'room13_desk';
-    const targetDeskLocal = b === 2 ? { x: 2.45, y: 2.25, z: 0 } : { x: 2.05, y: 2.82, z: 0 };
+    const targetDeskLocal = b === 2 ? { x: 1.92, y: 2.68, z: 0 } : { x: 1.92, y: 2.76, z: 0 };
     const targetDeskW = roomLocalToWorld(r13Room, targetDeskLocal);
-    const targetDeskInt = b === 2 ? (reducedFlash ? 1.45 : 1.75) : b >= 3 ? 0.95 : 1.5;
-    const targetDeskRange = b === 2 ? 5.8 : b >= 3 ? 6.5 : 5.6;
+    const targetDeskInt = b === 2 ? (reducedFlash ? 7.5 : 9.2) : b >= 3 ? 5.5 : 8.0;
+    const targetDeskRange = b === 2 ? 6.5 : b >= 3 ? 6.5 : 6.5;
 
     if (dt <= 0) {
       fillMode = targetFillMode;
@@ -569,6 +591,8 @@ export function createSeamlessWorldManager(scene, options = {}) {
     onActiveRoomChange = null,
     onAdjustCameraYaw = null,
     onRebase = null,
+    onShadowLightChange = null,
+    onEnvironmentModeChange = null,
   } = options;
 
   let activeRoom = null;
@@ -592,10 +616,11 @@ export function createSeamlessWorldManager(scene, options = {}) {
   };
 
   const makePointFillLight = () => {
-    const light = new PointLight('world_fill_light', new Vector3(0, 2.8, 0), scene);
-    light.intensity = 0.6;
-    light.range = 8.5;
-    light.diffuse = FOYER_KEY_DIFF.clone();
+    const light = new PointLight('world_fill_light', new Vector3(0, 2.2, 0), scene);
+    light.falloffType = Light.FALLOFF_PHYSICAL;
+    light.intensity = 8.0;
+    light.range = 10.0;
+    light.diffuse = FOYER_BOUNCE_DIFF.clone();
     light.specular = FOYER_KEY_SPEC.clone();
     return light;
   };
@@ -603,14 +628,16 @@ export function createSeamlessWorldManager(scene, options = {}) {
   const makeSpotFillLight = () => {
     const light = new SpotLight(
       'world_fill_light',
-      new Vector3(0, 5.45, 9.6),
+      new Vector3(0, 5.55, 9.25),
       SPOT_BASE_DIR.clone(),
       Math.PI * 0.56,
-      3.2,
+      2.0,
       scene
     );
-    light.intensity = 2.4;
-    light.range = 14.0;
+    light.falloffType = Light.FALLOFF_PHYSICAL;
+    light.innerAngle = Math.PI * 0.24;
+    light.intensity = 92.0;
+    light.range = 18.0;
     light.diffuse = AUD_WARM_SPOT_DIFF.clone();
     light.specular = AUD_SPOT_SPEC.clone();
     return light;
@@ -619,25 +646,39 @@ export function createSeamlessWorldManager(scene, options = {}) {
   const ensureRigLights = (wantFillType = 'point') => {
     if (!rig) {
       const ambient = new HemisphericLight('world_ambient', new Vector3(0.08, 1, -0.1), scene);
-      ambient.intensity = 0.25;
+      ambient.intensity = 0.22;
       ambient.diffuse = FOYER_AMB_DIFF.clone();
       ambient.groundColor = FOYER_AMB_GROUND.clone();
 
-      const keyLight = new PointLight('world_key_light', new Vector3(0, 3.0, 0), scene);
-      keyLight.intensity = 1.25;
-      keyLight.range = 9.0;
+      // Primary shadow-casting shaped SpotLight (Prompts 1, 4, 5)
+      const keyLight = new SpotLight(
+        'world_key_light',
+        new Vector3(0, 3.16, 5.8),
+        DOWN_DIR.clone(),
+        Math.PI * 0.84,
+        1.6,
+        scene
+      );
+      keyLight.falloffType = Light.FALLOFF_PHYSICAL;
+      keyLight.innerAngle = Math.PI * 0.36;
+      keyLight.intensity = 34.0;
+      keyLight.range = 13.0;
       keyLight.diffuse = FOYER_KEY_DIFF.clone();
       keyLight.specular = FOYER_KEY_SPEC.clone();
 
       const fillLight = wantFillType === 'spot' ? makeSpotFillLight() : makePointFillLight();
       rig = { ambient, keyLight, fillLight, fillType: wantFillType };
       trackMaxLights();
+      onShadowLightChange?.(wantFillType === 'spot' ? fillLight : keyLight);
       return rig;
     }
 
     if (rig.fillType !== wantFillType) {
       const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const prevType = rig.fillType;
+      if (prevType === 'spot') {
+        onShadowLightChange?.(rig.keyLight);
+      }
       // Ràng buộc bắt buộc: dispose() đèn cũ TRƯỚC khi tạo đèn mới để scene.lights.length không bao giờ lên 5.
       rig.fillLight?.dispose();
       rig.fillLight = null;
@@ -646,6 +687,7 @@ export function createSeamlessWorldManager(scene, options = {}) {
       rig.fillType = wantFillType;
       const swapMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
       trackMaxLights();
+      onShadowLightChange?.(wantFillType === 'spot' ? rig.fillLight : rig.keyLight);
       lastFillSwap = {
         from: prevType,
         to: wantFillType,
@@ -800,18 +842,27 @@ export function createSeamlessWorldManager(scene, options = {}) {
       return pairBlend;
     };
 
+    const isColdEnv =
+      activeRoomId === 'room13' ||
+      (activeRoomId === 'auditorium' && (audRoom?.getEchoState?.()?.factor || 0) > 0.35);
+    onEnvironmentModeChange?.(isColdEnv ? 'cold' : 'warm');
+    onShadowLightChange?.(activeRoomId === 'auditorium' && rig?.fillType === 'spot' ? currentRig.fillLight : currentRig.keyLight);
+
     if (drRoom || r13Room) {
       if (bsRoom && drRoom) {
         const blend = stepBlend(activeRoomId === 'dressing' ? 1 : 0);
         currentRig.ambient.direction.set(0.08, 1, -0.1);
-        currentRig.ambient.intensity = 0.25;
+        currentRig.ambient.intensity = 0.24;
         lerpColor3ToRef(BS_AMB_DIFF, DR_AMB_DIFF, blend, currentRig.ambient.diffuse);
         lerpColor3ToRef(BS_AMB_GROUND, DR_AMB_GROUND, blend, currentRig.ambient.groundColor);
 
-        const kw = roomLocalToWorld(bsRoom, { x: 0.4, y: 3.42, z: 3.8 });
+        const kw = roomLocalToWorld(bsRoom, { x: 0.4, y: 3.45, z: 3.8 });
         currentRig.keyLight.position.set(kw.x, kw.y, kw.z);
-        currentRig.keyLight.range = 9.0;
-        currentRig.keyLight.intensity = lerp(1.45, 0.95, blend);
+        setSpotDirLocal(currentRig.keyLight, bsRoom, { x: 0, y: -1, z: 0.12 });
+        currentRig.keyLight.angle = Math.PI * 0.84;
+        currentRig.keyLight.innerAngle = Math.PI * 0.36;
+        currentRig.keyLight.range = 12.0;
+        currentRig.keyLight.intensity = lerp(32.0, 18.0, blend);
         currentRig.keyLight.diffuse.copyFrom(BS_WORK_DIFF);
         currentRig.keyLight.specular.copyFrom(BS_WORK_SPEC);
 
@@ -819,12 +870,12 @@ export function createSeamlessWorldManager(scene, options = {}) {
         const fillLocalX = clamp(localPlayer.x, 3.6, 10.6);
         const fw = roomLocalToWorld(drRoom, { x: fillLocalX, y: 2.86, z: 0 });
         currentRig.fillLight.position.set(fw.x, fw.y, fw.z);
-        currentRig.fillLight.range = 9.0;
-        currentRig.fillLight.intensity = lerp(1.15, 1.4, blend);
+        currentRig.fillLight.range = 11.0;
+        currentRig.fillLight.intensity = lerp(16.0, 22.0, blend);
         currentRig.fillLight.diffuse.copyFrom(DR_KEY_DIFF);
         currentRig.fillLight.specular.copyFrom(DR_KEY_SPEC);
 
-        scene.fogDensity = lerp(0.028, 0.024, blend);
+        scene.fogDensity = lerp(0.025, 0.022, blend);
         lerpColor3ToRef(BS_FOG, DR_FOG, blend, scene.fogColor);
         scene.clearColor.set(scene.fogColor.r, scene.fogColor.g, scene.fogColor.b, 1);
         return;
@@ -833,14 +884,17 @@ export function createSeamlessWorldManager(scene, options = {}) {
       if (officeRoom && drRoom) {
         const blend = stepBlend(activeRoomId === 'dressing' ? 1 : 0);
         currentRig.ambient.direction.set(0.08, 1, -0.1);
-        currentRig.ambient.intensity = lerp(0.28, 0.25, blend);
+        currentRig.ambient.intensity = lerp(0.24, 0.24, blend);
         lerpColor3ToRef(OFFICE_AMB_DIFF, DR_AMB_DIFF, blend, currentRig.ambient.diffuse);
         lerpColor3ToRef(OFFICE_AMB_GROUND, DR_AMB_GROUND, blend, currentRig.ambient.groundColor);
 
-        const kw = roomLocalToWorld(officeRoom, { x: -0.55, y: 2.65, z: 2.65 });
+        const kw = roomLocalToWorld(officeRoom, { x: -0.55, y: 2.88, z: 2.65 });
         currentRig.keyLight.position.set(kw.x, kw.y, kw.z);
-        currentRig.keyLight.range = 8.5;
-        currentRig.keyLight.intensity = lerp(1.4, 0.95, blend);
+        setSpotDirLocal(currentRig.keyLight, officeRoom, { x: 0.16, y: -0.95, z: 0.25 });
+        currentRig.keyLight.angle = Math.PI * 0.80;
+        currentRig.keyLight.innerAngle = Math.PI * 0.36;
+        currentRig.keyLight.range = 11.0;
+        currentRig.keyLight.intensity = lerp(28.0, 16.0, blend);
         currentRig.keyLight.diffuse.copyFrom(OFFICE_PAIR_DIFF);
         currentRig.keyLight.specular.copyFrom(OFFICE_PAIR_SPEC);
 
@@ -848,12 +902,12 @@ export function createSeamlessWorldManager(scene, options = {}) {
         const fillLocalX = clamp(localPlayer.x, 3.6, 10.6);
         const fw = roomLocalToWorld(drRoom, { x: fillLocalX, y: 2.86, z: 0 });
         currentRig.fillLight.position.set(fw.x, fw.y, fw.z);
-        currentRig.fillLight.range = 9.5;
-        currentRig.fillLight.intensity = lerp(1.1, 1.45, blend);
+        currentRig.fillLight.range = 11.0;
+        currentRig.fillLight.intensity = lerp(16.0, 22.0, blend);
         currentRig.fillLight.diffuse.copyFrom(DR_KEY_DIFF);
         currentRig.fillLight.specular.copyFrom(DR_KEY_SPEC);
 
-        scene.fogDensity = lerp(0.028, 0.024, blend);
+        scene.fogDensity = lerp(0.025, 0.022, blend);
         lerpColor3ToRef(OFFICE_FOG, DR_FOG, blend, scene.fogColor);
         scene.clearColor.set(scene.fogColor.r, scene.fogColor.g, scene.fogColor.b, 1);
         return;
@@ -878,31 +932,35 @@ export function createSeamlessWorldManager(scene, options = {}) {
       const localAudP = worldToRoomLocal(audRoom, playerPos || { x: 0, y: 1.65, z: 0 });
       const stairT = clamp((-5.1 - localAudP.x) / 8.8, 0, 1);
 
-      const footW = roomLocalToWorld(audRoom, { x: -4.6, y: 2.55, z: 2.15 });
-      const boothW = roomLocalToWorld(boothRoom, { x: -0.35, y: 2.58, z: 2.75 });
+      const footW = roomLocalToWorld(audRoom, { x: -4.6, y: 2.65, z: 2.15 });
+      const boothW = roomLocalToWorld(boothRoom, { x: -0.35, y: 2.68, z: 2.65 });
       currentRig.keyLight.position.set(
         lerp(footW.x, boothW.x, stairT),
         lerp(footW.y, boothW.y, stairT),
         lerp(footW.z, boothW.z, stairT)
       );
-      currentRig.keyLight.range = lerp(9.5, 8.5, stairT);
-      currentRig.keyLight.intensity = lerp(1.35, 1.45, stairT);
+      setSpotDirLocal(currentRig.keyLight, boothRoom, { x: 0, y: -0.96, z: 0.25 });
+      currentRig.keyLight.angle = Math.PI * 0.82;
+      currentRig.keyLight.innerAngle = Math.PI * 0.36;
+      currentRig.keyLight.range = lerp(11.0, 9.5, stairT);
+      currentRig.keyLight.intensity = lerp(22.0, 26.0, stairT);
       currentRig.keyLight.diffuse.copyFrom(BOOTH_CONSOLE_DIFF);
       currentRig.keyLight.specular.copyFrom(BOOTH_CONSOLE_SPEC);
 
-      const sw = roomLocalToWorld(audRoom, { x: 0, y: 5.45, z: 9.6 });
+      const sw = roomLocalToWorld(audRoom, { x: 0, y: 5.55, z: 9.25 });
       const sd = roomLocalDirToWorld(audRoom, SPOT_BASE_DIR);
       currentRig.fillLight.position.set(sw.x, sw.y, sw.z);
       currentRig.fillLight.direction?.set?.(sd.x, sd.y, sd.z);
-      currentRig.fillLight.angle = Math.PI * 0.72;
-      currentRig.fillLight.exponent = 2.2;
-      currentRig.fillLight.range = 16.0;
-      currentRig.fillLight.intensity = lerp(2.55, 1.55, blend) + (echo.peakSpotBoost || 0) * echoFactor;
+      currentRig.fillLight.angle = Math.PI * 0.60;
+      currentRig.fillLight.innerAngle = Math.PI * 0.24;
+      currentRig.fillLight.exponent = 2.0;
+      currentRig.fillLight.range = 18.0;
+      currentRig.fillLight.intensity = lerp(94.0, 52.0, blend) + (echo.peakSpotBoost || 0) * 35.0 * echoFactor;
       lerpColor3ToRef(AUD_WARM_SPOT_DIFF, AUD_COLD_SPOT_DIFF, echoFactor, currentRig.fillLight.diffuse);
       currentRig.fillLight.specular.copyFrom(AUD_SPOT_SPEC);
 
       currentRig.ambient.direction.set(0.08, 1, -0.16);
-      currentRig.ambient.intensity = 0.24;
+      currentRig.ambient.intensity = 0.22;
       lerpColor3ToRef(AUD_WARM_AMB_DIFF, BOOTH_AMB_DIFF, blend, currentRig.ambient.diffuse);
       lerpColor3ToRef(AUD_WARM_AMB_GROUND, BOOTH_AMB_GROUND, blend, currentRig.ambient.groundColor);
       if (audEchoAmb > 0) {
@@ -910,7 +968,7 @@ export function createSeamlessWorldManager(scene, options = {}) {
         lerpColor3ToRef(currentRig.ambient.groundColor, AUD_COLD_AMB_GROUND, audEchoAmb, currentRig.ambient.groundColor);
       }
 
-      scene.fogDensity = 0.026;
+      scene.fogDensity = 0.022;
       lerpColor3ToRef(AUD_WARM_FOG, BOOTH_FOG, blend, scene.fogColor);
       if (audEchoAmb > 0) {
         lerpColor3ToRef(scene.fogColor, AUD_COLD_FOG, audEchoAmb, scene.fogColor);
@@ -924,31 +982,34 @@ export function createSeamlessWorldManager(scene, options = {}) {
       const localBsP = worldToRoomLocal(bsRoom, playerPos || { x: 0, y: 1.65, z: 0 });
       const stairT = clamp((-3.9 - localBsP.x) / 8.8, 0, 1);
 
-      const kw = roomLocalToWorld(bsRoom, { x: -1.5, y: 3.35, z: 3.1 });
+      const kw = roomLocalToWorld(bsRoom, { x: -1.5, y: 3.42, z: 3.1 });
       currentRig.keyLight.position.set(kw.x, kw.y, kw.z);
-      currentRig.keyLight.range = 9.5;
-      currentRig.keyLight.intensity = lerp(1.55, 0.95, blend);
+      setSpotDirLocal(currentRig.keyLight, bsRoom, { x: 0, y: -0.98, z: 0.16 });
+      currentRig.keyLight.angle = Math.PI * 0.84;
+      currentRig.keyLight.innerAngle = Math.PI * 0.36;
+      currentRig.keyLight.range = 12.0;
+      currentRig.keyLight.intensity = lerp(34.0, 18.0, blend);
       currentRig.keyLight.diffuse.copyFrom(BS_WORK_DIFF);
       currentRig.keyLight.specular.copyFrom(BS_WORK_SPEC);
 
       const stairMidW = roomLocalToWorld(bsRoom, { x: -5.6, y: 2.8, z: 2.4 });
-      const boothW = roomLocalToWorld(boothRoom, { x: -0.35, y: 2.58, z: 2.75 });
+      const boothW = roomLocalToWorld(boothRoom, { x: -0.35, y: 2.62, z: 2.75 });
       currentRig.fillLight.position.set(
         lerp(stairMidW.x, boothW.x, stairT),
         lerp(stairMidW.y, boothW.y, stairT),
         lerp(stairMidW.z, boothW.z, stairT)
       );
-      currentRig.fillLight.range = 9.0;
-      currentRig.fillLight.intensity = lerp(1.25, 1.45, stairT);
+      currentRig.fillLight.range = 11.0;
+      currentRig.fillLight.intensity = lerp(18.0, 22.0, stairT);
       currentRig.fillLight.diffuse.copyFrom(BOOTH_CONSOLE_DIFF);
       currentRig.fillLight.specular.copyFrom(BOOTH_CONSOLE_SPEC);
 
       currentRig.ambient.direction.set(0.08, 1, -0.15);
-      currentRig.ambient.intensity = lerp(0.25, 0.24, blend);
+      currentRig.ambient.intensity = lerp(0.24, 0.22, blend);
       lerpColor3ToRef(BS_AMB_DIFF, BOOTH_AMB_DIFF, blend, currentRig.ambient.diffuse);
       lerpColor3ToRef(BS_AMB_GROUND, BOOTH_AMB_GROUND, blend, currentRig.ambient.groundColor);
 
-      scene.fogDensity = lerp(0.028, 0.026, blend);
+      scene.fogDensity = lerp(0.025, 0.022, blend);
       lerpColor3ToRef(BS_FOG, BOOTH_FOG, blend, scene.fogColor);
       scene.clearColor.set(scene.fogColor.r, scene.fogColor.g, scene.fogColor.b, 1);
       return;
@@ -962,24 +1023,28 @@ export function createSeamlessWorldManager(scene, options = {}) {
 
       const kw = roomLocalToWorld(bsRoom, { x: 0.4, y: 3.45, z: 3.8 });
       currentRig.keyLight.position.set(kw.x, kw.y, kw.z);
-      currentRig.keyLight.range = 8.2;
-      currentRig.keyLight.intensity = lerp(1.35, 1.75, blend);
+      setSpotDirLocal(currentRig.keyLight, bsRoom, { x: 0, y: -0.96, z: 0.24 });
+      currentRig.keyLight.angle = Math.PI * 0.84;
+      currentRig.keyLight.innerAngle = Math.PI * 0.36;
+      currentRig.keyLight.range = 11.5;
+      currentRig.keyLight.intensity = lerp(24.0, 36.0, blend);
       currentRig.keyLight.diffuse.copyFrom(BS_WORK_DIFF);
       currentRig.keyLight.specular.copyFrom(BS_WORK_SPEC);
 
-      const sw = roomLocalToWorld(audRoom, { x: 0, y: 5.45, z: 9.6 });
+      const sw = roomLocalToWorld(audRoom, { x: 0, y: 5.55, z: 9.25 });
       const sd = roomLocalDirToWorld(audRoom, SPOT_BASE_DIR);
       currentRig.fillLight.position.set(sw.x, sw.y, sw.z);
       currentRig.fillLight.direction?.set?.(sd.x, sd.y, sd.z);
       currentRig.fillLight.angle = Math.PI * 0.56;
-      currentRig.fillLight.exponent = 3.2;
-      currentRig.fillLight.range = 14.0;
-      currentRig.fillLight.intensity = lerp(2.55, 1.55, blend) + (echo.peakSpotBoost || 0) * echoFactor;
+      currentRig.fillLight.innerAngle = Math.PI * 0.24;
+      currentRig.fillLight.exponent = 2.0;
+      currentRig.fillLight.range = 18.0;
+      currentRig.fillLight.intensity = lerp(94.0, 52.0, blend) + (echo.peakSpotBoost || 0) * 35.0 * echoFactor;
       lerpColor3ToRef(AUD_WARM_SPOT_DIFF, AUD_COLD_SPOT_DIFF, echoFactor, currentRig.fillLight.diffuse);
       currentRig.fillLight.specular.copyFrom(AUD_SPOT_SPEC);
 
       currentRig.ambient.direction.set(0.09, 1, -0.16);
-      currentRig.ambient.intensity = lerp(0.24, 0.25, blend);
+      currentRig.ambient.intensity = lerp(0.22, 0.24, blend);
       lerpColor3ToRef(AUD_WARM_AMB_DIFF, BS_AMB_DIFF, blend, currentRig.ambient.diffuse);
       lerpColor3ToRef(AUD_WARM_AMB_GROUND, BS_AMB_GROUND, blend, currentRig.ambient.groundColor);
       if (audEchoAmb > 0) {
@@ -987,7 +1052,7 @@ export function createSeamlessWorldManager(scene, options = {}) {
         lerpColor3ToRef(currentRig.ambient.groundColor, AUD_COLD_AMB_GROUND, audEchoAmb, currentRig.ambient.groundColor);
       }
 
-      scene.fogDensity = lerp(0.026, 0.028, blend);
+      scene.fogDensity = lerp(0.022, 0.025, blend);
       lerpColor3ToRef(AUD_WARM_FOG, BS_FOG, blend, scene.fogColor);
       if (audEchoAmb > 0) {
         lerpColor3ToRef(scene.fogColor, AUD_COLD_FOG, audEchoAmb, scene.fogColor);
@@ -1002,27 +1067,31 @@ export function createSeamlessWorldManager(scene, options = {}) {
       const echo = audRoom.getEchoState?.() || { factor: 0, peakSpotBoost: 0 };
       const echoFactor = echo.factor || 0;
 
-      const kw = roomLocalToWorld(foyerRoom, { x: 0, y: 3.22, z: 6.2 });
+      const kw = roomLocalToWorld(foyerRoom, { x: 0, y: 3.16, z: 5.75 });
       currentRig.keyLight.position.set(kw.x, kw.y, kw.z);
-      currentRig.keyLight.range = 11.5;
-      currentRig.keyLight.intensity = lerp(1.65, 0.75, blend) * lampFactor;
+      setSpotDirLocal(currentRig.keyLight, foyerRoom, { x: 0, y: -0.94, z: 0.34 });
+      currentRig.keyLight.angle = Math.PI * 0.86;
+      currentRig.keyLight.innerAngle = Math.PI * 0.38;
+      currentRig.keyLight.range = 13.0;
+      currentRig.keyLight.intensity = lerp(38.0, 16.0, blend) * lampFactor;
       currentRig.keyLight.diffuse.copyFrom(FOYER_KEY_DIFF);
       currentRig.keyLight.specular.copyFrom(FOYER_KEY_SPEC);
 
-      const sw = roomLocalToWorld(audRoom, { x: 0, y: 5.45, z: 9.6 });
+      const sw = roomLocalToWorld(audRoom, { x: 0, y: 5.55, z: 9.25 });
       const sd = roomLocalDirToWorld(audRoom, SPOT_BASE_DIR);
       currentRig.fillLight.position.set(sw.x, sw.y, sw.z);
       currentRig.fillLight.direction?.set?.(sd.x, sd.y, sd.z);
       currentRig.fillLight.angle = Math.PI * 0.56;
-      currentRig.fillLight.exponent = 3.2;
-      currentRig.fillLight.range = 14.0;
-      currentRig.fillLight.intensity = lerp(1.55, 2.55, blend) + (echo.peakSpotBoost || 0) * echoFactor;
+      currentRig.fillLight.innerAngle = Math.PI * 0.24;
+      currentRig.fillLight.exponent = 2.0;
+      currentRig.fillLight.range = 18.0;
+      currentRig.fillLight.intensity = lerp(52.0, 94.0, blend) + (echo.peakSpotBoost || 0) * 35.0 * echoFactor;
       lerpColor3ToRef(AUD_WARM_SPOT_DIFF, AUD_COLD_SPOT_DIFF, echoFactor, currentRig.fillLight.diffuse);
       currentRig.fillLight.specular.copyFrom(AUD_SPOT_SPEC);
 
-      const foyerAmbInt = 0.16 + 0.22 * lampFactor;
+      const foyerAmbInt = 0.13 + 0.11 * lampFactor;
       currentRig.ambient.direction.set(0.1, 1, -0.2);
-      currentRig.ambient.intensity = lerp(foyerAmbInt, 0.24, blend);
+      currentRig.ambient.intensity = lerp(foyerAmbInt, 0.22, blend);
       lerpColor3ToRef(FOYER_AMB_DIFF, AUD_WARM_AMB_DIFF, blend, currentRig.ambient.diffuse);
       if (echoFactor > 0) {
         lerpColor3ToRef(currentRig.ambient.diffuse, AUD_COLD_AMB_DIFF, echoFactor, currentRig.ambient.diffuse);
@@ -1032,7 +1101,7 @@ export function createSeamlessWorldManager(scene, options = {}) {
         lerpColor3ToRef(currentRig.ambient.groundColor, AUD_COLD_AMB_GROUND, echoFactor, currentRig.ambient.groundColor);
       }
 
-      scene.fogDensity = lerp(0.032, 0.026, blend);
+      scene.fogDensity = lerp(0.024, 0.022, blend);
       lerpColor3ToRef(FOYER_FOG, AUD_WARM_FOG, blend, scene.fogColor);
       if (echoFactor > 0) {
         lerpColor3ToRef(scene.fogColor, AUD_COLD_FOG, echoFactor, scene.fogColor);
@@ -1045,27 +1114,30 @@ export function createSeamlessWorldManager(scene, options = {}) {
       const blend = stepBlend(activeRoomId === 'office' ? 1 : 0);
       const lampFactor = foyerRoom.getLampFactor?.() ?? 1;
 
-      const kw = roomLocalToWorld(foyerRoom, { x: 0, y: 3.22, z: 6.2 });
+      const kw = roomLocalToWorld(foyerRoom, { x: 0, y: 3.16, z: 5.75 });
       currentRig.keyLight.position.set(kw.x, kw.y, kw.z);
-      currentRig.keyLight.range = 11.5;
-      currentRig.keyLight.intensity = lerp(1.65, 1.05, blend) * lampFactor;
+      setSpotDirLocal(currentRig.keyLight, foyerRoom, { x: 0, y: -0.94, z: 0.34 });
+      currentRig.keyLight.angle = Math.PI * 0.86;
+      currentRig.keyLight.innerAngle = Math.PI * 0.38;
+      currentRig.keyLight.range = 13.0;
+      currentRig.keyLight.intensity = lerp(38.0, 20.0, blend) * lampFactor;
       currentRig.keyLight.diffuse.copyFrom(FOYER_KEY_DIFF);
       currentRig.keyLight.specular.copyFrom(FOYER_KEY_SPEC);
 
       const fw = roomLocalToWorld(officeRoom, { x: -0.55, y: 2.65, z: 2.65 });
       currentRig.fillLight.position.set(fw.x, fw.y, fw.z);
-      currentRig.fillLight.range = 8.5;
-      currentRig.fillLight.intensity = lerp(1.15, 1.45, blend);
+      currentRig.fillLight.range = 10.5;
+      currentRig.fillLight.intensity = lerp(16.0, 24.0, blend);
       currentRig.fillLight.diffuse.copyFrom(OFFICE_PAIR_DIFF);
       currentRig.fillLight.specular.copyFrom(OFFICE_PAIR_SPEC);
 
-      const foyerAmbInt = 0.16 + 0.22 * lampFactor;
+      const foyerAmbInt = 0.13 + 0.11 * lampFactor;
       currentRig.ambient.direction.set(0.1, 1, -0.18);
-      currentRig.ambient.intensity = lerp(foyerAmbInt, 0.28, blend);
+      currentRig.ambient.intensity = lerp(foyerAmbInt, 0.24, blend);
       lerpColor3ToRef(FOYER_AMB_DIFF, OFFICE_AMB_DIFF, blend, currentRig.ambient.diffuse);
       lerpColor3ToRef(FOYER_AMB_GROUND, OFFICE_AMB_GROUND, blend, currentRig.ambient.groundColor);
 
-      scene.fogDensity = lerp(0.032, 0.028, blend);
+      scene.fogDensity = lerp(0.024, 0.024, blend);
       lerpColor3ToRef(FOYER_FOG, OFFICE_FOG, blend, scene.fogColor);
       scene.clearColor.set(scene.fogColor.r, scene.fogColor.g, scene.fogColor.b, 1);
       return;
@@ -1074,25 +1146,31 @@ export function createSeamlessWorldManager(scene, options = {}) {
     if (foyerRoom) {
       const lampFactor = foyerRoom.getLampFactor?.() ?? 1;
       currentRig.ambient.direction.set(0.1, 1, -0.2);
-      currentRig.ambient.intensity = 0.16 + 0.22 * lampFactor;
+      // Prompt 8: Cool nocturnal shadow fill + warm ground bounce (drops dramatically when ceiling lamp trips out!)
+      currentRig.ambient.intensity = 0.14 + 0.22 * lampFactor;
       currentRig.ambient.diffuse.copyFrom(FOYER_AMB_DIFF);
       currentRig.ambient.groundColor.copyFrom(FOYER_AMB_GROUND);
 
-      const kw = roomLocalToWorld(foyerRoom, { x: 0, y: 3.22, z: 6.2 });
+      // Prompt 1, 4, 5: Shaped warm tungsten pendant SpotLight casting soft shadows of Khoa, booth & doors
+      const kw = roomLocalToWorld(foyerRoom, { x: 0, y: 3.16, z: 5.75 });
       currentRig.keyLight.position.set(kw.x, kw.y, kw.z);
-      currentRig.keyLight.range = 11.5;
-      currentRig.keyLight.intensity = 1.65 * lampFactor;
+      setSpotDirLocal(currentRig.keyLight, foyerRoom, { x: 0, y: -0.94, z: 0.34 });
+      currentRig.keyLight.angle = Math.PI * 0.92;
+      currentRig.keyLight.innerAngle = Math.PI * 0.42;
+      currentRig.keyLight.range = 14.5;
+      currentRig.keyLight.intensity = 46.0 * lampFactor;
       currentRig.keyLight.diffuse.copyFrom(FOYER_KEY_DIFF);
       currentRig.keyLight.specular.copyFrom(FOYER_KEY_SPEC);
 
-      const fw = roomLocalToWorld(foyerRoom, { x: 0, y: 2.95, z: 2.6 });
+      // Prompt 7: Soft warm bounce off wood floor & crimson runner illuminating ceiling beams, ticket booth & notice bay
+      const fw = roomLocalToWorld(foyerRoom, { x: 0.0, y: 1.72, z: 4.15 });
       currentRig.fillLight.position.set(fw.x, fw.y, fw.z);
-      currentRig.fillLight.range = 8.5;
-      currentRig.fillLight.intensity = 0.45 * lampFactor;
-      currentRig.fillLight.diffuse.copyFrom(FOYER_KEY_DIFF);
+      currentRig.fillLight.range = 12.0;
+      currentRig.fillLight.intensity = 16.5 * lampFactor;
+      currentRig.fillLight.diffuse.copyFrom(FOYER_BOUNCE_DIFF);
       currentRig.fillLight.specular.copyFrom(FOYER_KEY_SPEC);
 
-      scene.fogDensity = 0.032;
+      scene.fogDensity = 0.020;
       scene.fogColor.copyFrom(FOYER_FOG);
       scene.clearColor.set(FOYER_FOG.r, FOYER_FOG.g, FOYER_FOG.b, 1);
       return;
@@ -1102,29 +1180,36 @@ export function createSeamlessWorldManager(scene, options = {}) {
       const echo = audRoom.getEchoState?.() || { factor: 0, peakSpotBoost: 0 };
       const echoFactor = echo.factor || 0;
       currentRig.ambient.direction.set(0.08, 1, -0.18);
-      currentRig.ambient.intensity = 0.24;
+      currentRig.ambient.intensity = 0.42;
       lerpColor3ToRef(AUD_WARM_AMB_DIFF, AUD_COLD_AMB_DIFF, echoFactor, currentRig.ambient.diffuse);
       lerpColor3ToRef(AUD_WARM_AMB_GROUND, AUD_COLD_AMB_GROUND, echoFactor, currentRig.ambient.groundColor);
 
-      const kw = roomLocalToWorld(audRoom, { x: -0.45, y: 2.35, z: 3.35 });
+      // Warm aisle sconce wash catching crimson velvet seat sheen & proscenium curtains
+      const kw = roomLocalToWorld(audRoom, { x: 0.0, y: 4.45, z: 4.6 });
       currentRig.keyLight.position.set(kw.x, kw.y, kw.z);
-      currentRig.keyLight.range = 7.0;
-      currentRig.keyLight.intensity = 0.85;
+      setSpotDirLocal(currentRig.keyLight, audRoom, { x: 0.0, y: -0.90, z: 0.42 });
+      currentRig.keyLight.angle = Math.PI * 0.92;
+      currentRig.keyLight.innerAngle = Math.PI * 0.44;
+      currentRig.keyLight.range = 15.0;
+      currentRig.keyLight.intensity = 82.0;
       currentRig.keyLight.diffuse.copyFrom(AUD_AISLE_DIFF);
       currentRig.keyLight.specular.copyFrom(AUD_AISLE_SPEC);
 
-      const sw = roomLocalToWorld(audRoom, { x: 0, y: 5.45, z: 9.6 });
-      const sd = roomLocalDirToWorld(audRoom, SPOT_BASE_DIR);
+      // Hero overhead stage SpotLight with soft physical penumbra & strong dramatic stage pool!
+      const sw = roomLocalToWorld(audRoom, { x: 0, y: 5.55, z: 8.85 });
+      const sd = roomLocalDirToWorld(audRoom, { x: 0, y: -0.88, z: 0.47 });
+      const sdLen = Math.hypot(sd.x, sd.y, sd.z) || 1;
       currentRig.fillLight.position.set(sw.x, sw.y, sw.z);
-      currentRig.fillLight.direction?.set?.(sd.x, sd.y, sd.z);
-      currentRig.fillLight.angle = Math.PI * 0.48;
-      currentRig.fillLight.exponent = 4.5;
-      currentRig.fillLight.range = 10.5;
-      currentRig.fillLight.intensity = 2.4 + (echo.peakSpotBoost || 0) * echoFactor;
+      currentRig.fillLight.direction?.set?.(sd.x / sdLen, sd.y / sdLen, sd.z / sdLen);
+      currentRig.fillLight.angle = Math.PI * 0.68;
+      currentRig.fillLight.innerAngle = Math.PI * 0.28;
+      currentRig.fillLight.exponent = 1.5;
+      currentRig.fillLight.range = 20.0;
+      currentRig.fillLight.intensity = 285.0 + (echo.peakSpotBoost || 0) * 80.0 * echoFactor;
       lerpColor3ToRef(AUD_WARM_SPOT_DIFF, AUD_COLD_SPOT_DIFF, echoFactor, currentRig.fillLight.diffuse);
       currentRig.fillLight.specular.copyFrom(AUD_SPOT_SPEC);
 
-      scene.fogDensity = 0.026;
+      scene.fogDensity = 0.018;
       lerpColor3ToRef(AUD_WARM_FOG, AUD_COLD_FOG, echoFactor, scene.fogColor);
       scene.clearColor.set(scene.fogColor.r, scene.fogColor.g, scene.fogColor.b, 1);
       return;
@@ -1132,25 +1217,29 @@ export function createSeamlessWorldManager(scene, options = {}) {
 
     if (bsRoom) {
       currentRig.ambient.direction.set(0.1, 1, -0.15);
-      currentRig.ambient.intensity = 0.25;
+      currentRig.ambient.intensity = 0.34;
       currentRig.ambient.diffuse.copyFrom(BS_AMB_DIFF);
       currentRig.ambient.groundColor.copyFrom(BS_AMB_GROUND);
 
-      const kw = roomLocalToWorld(bsRoom, { x: -1.2, y: 3.42, z: 4.35 });
+      const kw = roomLocalToWorld(bsRoom, { x: -1.35, y: 3.35, z: 4.15 });
       currentRig.keyLight.position.set(kw.x, kw.y, kw.z);
-      currentRig.keyLight.range = 9.5;
-      currentRig.keyLight.intensity = 1.45;
+      setSpotDirLocal(currentRig.keyLight, bsRoom, { x: -0.22, y: -0.90, z: 0.36 });
+      currentRig.keyLight.angle = Math.PI * 0.94;
+      currentRig.keyLight.innerAngle = Math.PI * 0.46;
+      currentRig.keyLight.range = 14.0;
+      currentRig.keyLight.intensity = 44.0;
       currentRig.keyLight.diffuse.copyFrom(BS_WORK_DIFF);
       currentRig.keyLight.specular.copyFrom(BS_WORK_SPEC);
 
-      const fw = roomLocalToWorld(bsRoom, { x: 2.1, y: 3.42, z: 3.35 });
+      // Angled worklamp fill sweeping across the galvanized steel storage cage, key cabinet & floor rigging
+      const fw = roomLocalToWorld(bsRoom, { x: 1.75, y: 2.55, z: 4.45 });
       currentRig.fillLight.position.set(fw.x, fw.y, fw.z);
-      currentRig.fillLight.range = 7.5;
-      currentRig.fillLight.intensity = 0.85;
+      currentRig.fillLight.range = 11.0;
+      currentRig.fillLight.intensity = 22.0;
       currentRig.fillLight.diffuse.copyFrom(BS_STORAGE_DIFF);
       currentRig.fillLight.specular.copyFrom(BS_STORAGE_SPEC);
 
-      scene.fogDensity = 0.028;
+      scene.fogDensity = 0.022;
       scene.fogColor.copyFrom(BS_FOG);
       scene.clearColor.set(BS_FOG.r, BS_FOG.g, BS_FOG.b, 1);
       return;
@@ -1158,25 +1247,30 @@ export function createSeamlessWorldManager(scene, options = {}) {
 
     if (officeRoom) {
       currentRig.ambient.direction.set(0.1, 1, -0.15);
-      currentRig.ambient.intensity = 0.28;
+      currentRig.ambient.intensity = 0.34;
       currentRig.ambient.diffuse.copyFrom(OFFICE_AMB_DIFF);
       currentRig.ambient.groundColor.copyFrom(OFFICE_AMB_GROUND);
 
-      const kw = roomLocalToWorld(officeRoom, { x: -0.78, y: 1.14, z: 3.18 });
+      // Overhead pendant SpotLight angled over desk, Hoa, cabinet & Van (calibrated so blueprint & hair never clip!)
+      const kw = roomLocalToWorld(officeRoom, { x: -0.35, y: 2.98, z: 2.35 });
       currentRig.keyLight.position.set(kw.x, kw.y, kw.z);
-      currentRig.keyLight.range = 5.2;
-      currentRig.keyLight.intensity = 0.95;
-      currentRig.keyLight.diffuse.copyFrom(OFFICE_DESK_DIFF);
-      currentRig.keyLight.specular.copyFrom(OFFICE_DESK_SPEC);
+      setSpotDirLocal(currentRig.keyLight, officeRoom, { x: 0.14, y: -0.94, z: 0.30 });
+      currentRig.keyLight.angle = Math.PI * 0.90;
+      currentRig.keyLight.innerAngle = Math.PI * 0.42;
+      currentRig.keyLight.range = 12.5;
+      currentRig.keyLight.intensity = 23.0;
+      currentRig.keyLight.diffuse.copyFrom(OFFICE_CEIL_DIFF);
+      currentRig.keyLight.specular.copyFrom(OFFICE_CEIL_SPEC);
 
-      const fw = roomLocalToWorld(officeRoom, { x: -0.45, y: 3.02, z: 2.35 });
+      // Controlled warm 2600K banker desk pool: illuminates blueprint clearly with zero white blowout
+      const fw = roomLocalToWorld(officeRoom, { x: -0.46, y: 1.32, z: 2.76 });
       currentRig.fillLight.position.set(fw.x, fw.y, fw.z);
-      currentRig.fillLight.range = 8.5;
-      currentRig.fillLight.intensity = 0.62;
-      currentRig.fillLight.diffuse.copyFrom(OFFICE_CEIL_DIFF);
-      currentRig.fillLight.specular.copyFrom(OFFICE_CEIL_SPEC);
+      currentRig.fillLight.range = 5.5;
+      currentRig.fillLight.intensity = 1.55;
+      currentRig.fillLight.diffuse.copyFrom(OFFICE_DESK_DIFF);
+      currentRig.fillLight.specular.copyFrom(OFFICE_DESK_SPEC);
 
-      scene.fogDensity = 0.028;
+      scene.fogDensity = 0.020;
       scene.fogColor.copyFrom(OFFICE_FOG);
       scene.clearColor.set(OFFICE_FOG.r, OFFICE_FOG.g, OFFICE_FOG.b, 1);
       return;
@@ -1184,25 +1278,28 @@ export function createSeamlessWorldManager(scene, options = {}) {
 
     if (boothRoom) {
       currentRig.ambient.direction.set(0.05, 1, -0.15);
-      currentRig.ambient.intensity = 0.24;
+      currentRig.ambient.intensity = 0.22;
       currentRig.ambient.diffuse.copyFrom(BOOTH_AMB_DIFF);
       currentRig.ambient.groundColor.copyFrom(BOOTH_AMB_GROUND);
 
-      const kw = roomLocalToWorld(boothRoom, { x: -0.35, y: 2.58, z: 2.75 });
+      const kw = roomLocalToWorld(boothRoom, { x: -0.35, y: 2.66, z: 2.65 });
       currentRig.keyLight.position.set(kw.x, kw.y, kw.z);
-      currentRig.keyLight.range = 7.0;
-      currentRig.keyLight.intensity = 1.35;
+      setSpotDirLocal(currentRig.keyLight, boothRoom, { x: 0, y: -0.96, z: 0.26 });
+      currentRig.keyLight.angle = Math.PI * 0.80;
+      currentRig.keyLight.innerAngle = Math.PI * 0.34;
+      currentRig.keyLight.range = 9.5;
+      currentRig.keyLight.intensity = 22.0;
       currentRig.keyLight.diffuse.copyFrom(BOOTH_CONSOLE_DIFF);
       currentRig.keyLight.specular.copyFrom(BOOTH_CONSOLE_SPEC);
 
-      const fw = roomLocalToWorld(boothRoom, { x: -1.35, y: 2.52, z: 2.05 });
+      const fw = roomLocalToWorld(boothRoom, { x: -1.4, y: 2.25, z: 1.9 });
       currentRig.fillLight.position.set(fw.x, fw.y, fw.z);
-      currentRig.fillLight.range = 6.5;
-      currentRig.fillLight.intensity = 0.78;
+      currentRig.fillLight.range = 8.0;
+      currentRig.fillLight.intensity = 8.5;
       currentRig.fillLight.diffuse.copyFrom(BOOTH_PANEL_DIFF);
       currentRig.fillLight.specular.copyFrom(BOOTH_PANEL_SPEC);
 
-      scene.fogDensity = 0.026;
+      scene.fogDensity = 0.022;
       scene.fogColor.copyFrom(BOOTH_FOG);
       scene.clearColor.set(BOOTH_FOG.r, BOOTH_FOG.g, BOOTH_FOG.b, 1);
     }

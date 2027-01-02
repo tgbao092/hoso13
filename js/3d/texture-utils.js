@@ -372,10 +372,10 @@ export function createRoom13MirrorBackingTexture(scene, name, trackList = null) 
   return tex;
 }
 
-// Transparent front glass layer: frosted tarnished border + sheen + sharp diagonal cracks IN FRONT of Phuc.
+// Transparent front glass layer: frosted tarnished border + sheen + razor-fine shattered glass cracks IN FRONT of Phuc.
 export function createRoom13MirrorCrackGlassTexture(scene, name, trackList = null) {
-  const w = 512;
-  const h = 440;
+  const w = 1024;
+  const h = 880;
   const tex = new DynamicTexture(name, { width: w, height: h }, scene, true);
   tex.hasAlpha = true;
   tex.getAlphaFromRGB = false;
@@ -509,12 +509,20 @@ export function createRoom13MirrorCrackGlassTexture(scene, name, trackList = nul
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
+  // Fine fractured mirror hairlines (1024px anti-aliased — realistic glass refraction, never thick black wires!)
+  const extraHairlines = [
+    { main: false, pts: [pt(0.395, 0.435), pt(0.35, 0.47), pt(0.29, 0.505)] },
+    { main: false, pts: [pt(0.395, 0.435), pt(0.45, 0.455), pt(0.51, 0.44)] },
+    { main: false, pts: [pt(0.625, 0.648), pt(0.585, 0.71), pt(0.555, 0.775)] },
+  ];
+  const allCracks = [...cracks, ...extraHairlines];
+
   const strokeTaperedPoly = (pts, baseWidth, color, ox = 0, oy = 0) => {
     ctx.strokeStyle = color;
     for (let i = 0; i < pts.length - 1; i++) {
       const t = (i + 0.5) / (pts.length - 1);
-      const midWeight = 0.65 + 0.45 * Math.sin(t * Math.PI);
-      ctx.lineWidth = Math.max(0.75, baseWidth * midWeight);
+      const midWeight = 0.55 + 0.55 * Math.sin(t * Math.PI);
+      ctx.lineWidth = Math.max(0.6, baseWidth * midWeight);
       ctx.beginPath();
       ctx.moveTo(pts[i][0] + ox, pts[i][1] + oy);
       ctx.lineTo(pts[i + 1][0] + ox, pts[i + 1][1] + oy);
@@ -522,30 +530,30 @@ export function createRoom13MirrorCrackGlassTexture(scene, name, trackList = nul
     }
   };
 
-  for (const crack of cracks) {
-    // Outer soft fracture shadow
+  for (const crack of allCracks) {
+    // Subtle translucent glass-depth refraction shadow
     strokeTaperedPoly(
       crack.pts,
-      crack.main ? 5.6 : 3.2,
-      crack.main ? 'rgba(4, 10, 15, 0.52)' : 'rgba(4, 10, 15, 0.36)',
-      0.6,
-      0.8
+      crack.main ? 2.8 : 1.7,
+      crack.main ? 'rgba(6, 15, 22, 0.28)' : 'rgba(6, 15, 22, 0.18)',
+      0.8,
+      0.9
     );
-    // Sharp dark fracture core
+    // Razor-fine dark silvered-glass fracture line
     strokeTaperedPoly(
       crack.pts,
-      crack.main ? 2.6 : 1.55,
-      crack.main ? 'rgba(5, 11, 17, 0.94)' : 'rgba(6, 13, 20, 0.82)',
+      crack.main ? 1.55 : 0.95,
+      crack.main ? 'rgba(8, 18, 26, 0.62)' : 'rgba(10, 22, 32, 0.46)',
       0,
       0
     );
-    // Bright icy specular glass edge highlight (offset upper-left to catch ceiling light)
+    // Delicate silver-ice specular glint along upper bevel of fractured glass
     strokeTaperedPoly(
       crack.pts,
-      crack.main ? 1.4 : 0.95,
-      crack.main ? 'rgba(220, 244, 255, 0.86)' : 'rgba(196, 228, 244, 0.60)',
-      -1.3,
-      -1.1
+      crack.main ? 1.1 : 0.75,
+      crack.main ? 'rgba(218, 242, 255, 0.58)' : 'rgba(198, 228, 244, 0.36)',
+      -1.1,
+      -0.9
     );
   }
 

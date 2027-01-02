@@ -1,7 +1,7 @@
 // Nạp glTF/GLB 2.0 theo kiểu lazy-import để tách chunk khỏi entry đầu và chuẩn hóa PBR không dùng IBL.
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { Material } from '@babylonjs/core/Materials/material';
+import { enhanceCharacterGlbMaterials } from './pbr-materials.js';
 
 // Submodule glTF 2.0 tự đăng ký cả GLTF2Loader lẫn plugin .gltf/.glb (không kéo barrel @babylonjs/loaders hay glTF 1.0)
 let gltfPluginPromise = null;
@@ -67,23 +67,11 @@ export async function loadStyledGlb(scene, url, options = {}) {
     node.parent = root;
   }
 
-  const clampedDefaultRoughness = clamp(roughness, 0.85, 0.95);
-  for (const mat of container.materials) {
-    if (!isPbrMaterial(mat)) continue;
-    mat.metallic = metallic;
-    mat.roughness =
-      typeof mat.roughness === 'number' && Number.isFinite(mat.roughness)
-        ? clamp(mat.roughness, 0.85, 0.95)
-        : clampedDefaultRoughness;
-    mat.maxSimultaneousLights = maxLights;
-    mat.disableLighting = false;
-
-    if (matchesMaterialList(mat.name, alphaMaskMaterials)) {
-      mat.transparencyMode = Material.MATERIAL_ALPHATEST;
-      mat.alphaCutOff = alphaCutOff;
-      mat.needDepthPrePass = false;
-    }
-  }
+  enhanceCharacterGlbMaterials(scene, container.materials, {
+    maxLights: 4,
+    alphaMaskMaterials,
+    alphaCutOff,
+  });
 
   let disposed = false;
   const dispose = () => {

@@ -5,7 +5,9 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateTube } from '@babylonjs/core/Meshes/Builders/tubeBuilder';
+import '@babylonjs/core/Particles/particleSystemComponent';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
@@ -17,10 +19,17 @@ import { loadTex as loadSharedTex, makeWorldBoxUVs } from '../texture-utils.js';
 import {
   addRoomCrown,
   buildDoor,
+  createDoorPanelTexture,
   createRoomTracker,
   createWainscotBuilder,
   saveRoomAtmosphere,
 } from '../room-utils.js';
+import {
+  addFloorContactShadow,
+  createGrimeStripTexture,
+  createRoomDustMotes,
+  createVolumetricCone,
+} from '../atmosphere.js';
 
 export const AUDITORIUM_CONFIG = {
   bounds: {
@@ -338,35 +347,43 @@ export function createAuditoriumRoom(scene, options = {}) {
   const wainscotMat = makeMaterial('aud_wainscot_mat', [0.84, 0.76, 0.68]);
   wainscotMat.diffuseTexture = wainscotTex;
 
-  const darkWoodMat = makeMaterial('aud_dark_wood_mat', [0.16, 0.105, 0.075]);
-  const archWoodMat = makeMaterial('aud_arch_wood_mat', [0.76, 0.66, 0.56]);
+  const darkWoodMat = makeMaterial('aud_dark_wood_mat', [0.28, 0.19, 0.13]);
+  const archWoodMat = makeMaterial('aud_arch_wood_mat', [0.82, 0.72, 0.62]);
   archWoodMat.diffuseTexture = wainscotTex;
 
-  const stageFloorMat = makeMaterial('aud_stage_floor_mat', [0.86, 0.79, 0.7]);
+  const stageFloorMat = makeMaterial('aud_stage_floor_mat', [0.90, 0.82, 0.72]);
   stageFloorMat.diffuseTexture = stageFloorDiff;
   stageFloorMat.bumpTexture = stageFloorNorm;
   stageFloorMat.bumpTexture.level = 0.24;
 
-  const mainFloorMat = makeMaterial('aud_main_floor_mat', [0.56, 0.48, 0.42]);
+  const mainFloorMat = makeMaterial('aud_main_floor_mat', [0.72, 0.60, 0.48]);
   mainFloorMat.diffuseTexture = mainFloorDiff;
   mainFloorMat.bumpTexture = mainFloorNorm;
-  mainFloorMat.bumpTexture.level = 0.18;
+  mainFloorMat.bumpTexture.level = 0.20;
+  mainFloorMat.clearCoat.isEnabled = false;
 
-  const carpetMat = makeMaterial('aud_carpet_mat', [0.9, 0.85, 0.82], [0.018, 0.004, 0.006]);
+  const carpetMat = makeMaterial('aud_carpet_mat', [0.94, 0.88, 0.84], [0.018, 0.004, 0.006]);
   carpetMat.diffuseTexture = carpetDiff;
   carpetMat.bumpTexture = carpetNorm;
   carpetMat.bumpTexture.level = 0.22;
 
-  const curtainMat = makeMaterial('aud_curtain_mat', [0.92, 0.84, 0.84], [0.025, 0.005, 0.008]);
+  const curtainMat = makeMaterial('aud_curtain_mat', [0.96, 0.86, 0.86], [0.025, 0.005, 0.008]);
   curtainMat.diffuseTexture = curtainDiff;
   curtainMat.bumpTexture = curtainNorm;
-  curtainMat.bumpTexture.level = 0.28;
+  curtainMat.bumpTexture.level = 0.32;
 
-  const valanceMat = makeMaterial('aud_valance_mat', [0.88, 0.8, 0.8], [0.02, 0.004, 0.006]);
+  const valanceMat = makeMaterial('aud_valance_mat', [0.92, 0.82, 0.82], [0.02, 0.004, 0.006]);
   valanceMat.diffuseTexture = valanceDiff;
 
-  const tieBandMat = makeMaterial('aud_tieband_mat', [0.46, 0.34, 0.18]);
-  const seatVelvetMat = makeMaterial('aud_seat_velvet_mat', [0.88, 0.78, 0.78], [0.016, 0.004, 0.006]);
+  const tieBandMat = makeMaterial('aud_tieband_brass_mat', [0.64, 0.47, 0.20]);
+  tieBandMat.metallic = 0.68;
+  tieBandMat.roughness = 0.48;
+  tieBandMat.environmentIntensity = 0.65;
+  const valanceFringeMat = makeMaterial('aud_valance_fringe_mat', [0.46, 0.34, 0.16]);
+  valanceFringeMat.metallic = 0.55;
+  valanceFringeMat.roughness = 0.56;
+  valanceFringeMat.environmentIntensity = 0.48;
+  const seatVelvetMat = makeMaterial('aud_seat_velvet_mat', [0.96, 0.82, 0.82], [0.022, 0.006, 0.008]);
   seatVelvetMat.diffuseTexture = seatVelvetTex;
 
   const ceilingMat = makeMaterial('aud_ceiling_mat', [0.7, 0.65, 0.6]);
@@ -685,47 +702,151 @@ export function createAuditoriumRoom(scene, options = {}) {
     }
   }
 
-  // --- Yếm rèm trên + 2 cánh rèm buộc nơ hai bên ---
-  makeBox('aud_curtain_valance', { x: 7.9, y: 0.58, z: 0.16 }, { x: 0, y: 4.68, z: 8.34 }, valanceMat, {
+  // --- Yếm rèm xếp nếp 3D + viền tua vàng + 2 cánh rèm nhung xếp sóng buộc dây đồng (Prompt 21 & 31) ---
+  makeBox('aud_curtain_valance', { x: 7.9, y: 0.56, z: 0.16 }, { x: 0, y: 4.68, z: 8.36 }, valanceMat, {
     wrap: true,
     isPickable: false,
   });
+  // Scalloped 3D velvet swags & brass gold fringe rail along top valance
+  for (let sw = -3; sw <= 3; sw++) {
+    const swag = CreateCylinder(`aud_valance_swag_${sw + 3}`, { diameterTop: 0.34, diameterBottom: 0.28, height: 1.06, tessellation: 14 }, scene);
+    swag.rotation.z = Math.PI / 2;
+    swag.scaling.set(0.65, 1.0, 0.42);
+    swag.position.set(sw * 1.08, 4.44, 8.28);
+    swag.material = valanceMat;
+    swag.isPickable = false;
+    swag.checkCollisions = false;
+    track(swag);
+  }
+  makeBox('aud_valance_gold_fringe', { x: 7.86, y: 0.045, z: 0.06 }, { x: 0, y: 4.36, z: 8.25 }, valanceFringeMat, {
+    isPickable: false,
+  });
+
+  // Helper to sculpt rich multi-pleat 3D draped curtain folds narrowing at tieback y = 2.32
+  const buildDrapedCurtainSide = (prefix, sideSign, cMat, tMat, isInteractable, onMesh = null) => {
+    const foldCount = 5;
+    for (let f = 0; f < foldCount; f++) {
+      const frac = f / (foldCount - 1); // 0 = outer proscenium edge, 1 = inner stage edge
+      const outerX = sideSign * 3.88;
+      const topX = outerX - sideSign * frac * 1.18;
+      const pinchX = outerX - sideSign * frac * 0.56;
+      const botX = outerX - sideSign * frac * 0.96;
+      const zOff = 8.34 + ((f % 2 === 0 ? -0.055 : 0.045) - frac * 0.04);
+
+      const upperFold = CreateCylinder(
+        `${prefix}_fold_u_${f}`,
+        { diameterTop: 0.36, diameterBottom: 0.24, height: 2.55, tessellation: 14 },
+        scene
+      );
+      upperFold.scaling.set(0.95, 1, 0.68);
+      upperFold.position.set((topX + pinchX) * 0.5, 3.58, zOff);
+      upperFold.rotation.z = sideSign * (0.04 + frac * 0.14);
+      upperFold.material = cMat;
+      upperFold.checkCollisions = false;
+      upperFold.isPickable = isInteractable;
+      track(upperFold);
+      onMesh?.(upperFold);
+
+      const lowerFold = CreateCylinder(
+        `${prefix}_fold_l_${f}`,
+        { diameterTop: 0.24, diameterBottom: 0.36, height: 1.54, tessellation: 14 },
+        scene
+      );
+      lowerFold.scaling.set(0.95, 1, 0.68);
+      lowerFold.position.set((pinchX + botX) * 0.5, 1.62, zOff + 0.01);
+      lowerFold.rotation.z = -sideSign * (0.03 + frac * 0.11);
+      lowerFold.material = cMat;
+      lowerFold.checkCollisions = false;
+      lowerFold.isPickable = isInteractable;
+      track(lowerFold);
+      onMesh?.(lowerFold);
+    }
+
+    // Sculpted gold braided cord tieback wrapping tightly IN FRONT of pinched curtain waist symmetrically (never protrudes past pillar!)
+    const cordPath = [
+      new Vector3(sideSign * 3.90, 2.38, 8.36),
+      new Vector3(sideSign * 3.68, 2.32, 8.12),
+      new Vector3(sideSign * 3.42, 2.29, 8.09),
+      new Vector3(sideSign * 3.18, 2.32, 8.14),
+      new Vector3(sideSign * 3.26, 2.37, 8.34),
+    ];
+    const tieCord = CreateTube(`${prefix}_tie`, { path: cordPath, radius: 0.028, tessellation: 10 }, scene);
+    tieCord.material = tMat;
+    tieCord.isPickable = isInteractable;
+    tieCord.checkCollisions = false;
+    track(tieCord);
+    onMesh?.(tieCord);
+
+    const tasselHead = CreateSphere(`${prefix}_tassel_head`, { diameter: 0.09, segments: 10 }, scene);
+    tasselHead.position.set(sideSign * 3.22, 2.24, 8.10);
+    tasselHead.material = tMat;
+    tasselHead.isPickable = isInteractable;
+    tasselHead.checkCollisions = false;
+    track(tasselHead);
+    onMesh?.(tasselHead);
+
+    const tasselSkirt = CreateCylinder(`${prefix}_tassel_skirt`, { diameterTop: 0.052, diameterBottom: 0.108, height: 0.24, tessellation: 12 }, scene);
+    tasselSkirt.position.set(sideSign * 3.22, 2.08, 8.10);
+    tasselSkirt.material = tMat;
+    tasselSkirt.isPickable = isInteractable;
+    tasselSkirt.checkCollisions = false;
+    track(tasselSkirt);
+    onMesh?.(tasselSkirt);
+  };
 
   // Rèm phải (trang trí)
-  makeBox('aud_curtain_right_top', { x: 1.15, y: 2.35, z: 0.14 }, { x: 3.35, y: 3.7, z: 8.35 }, curtainMat, { wrap: true });
-  makeBox('aud_curtain_right_bot', { x: 1.05, y: 1.75, z: 0.14 }, { x: 3.45, y: 1.72, z: 8.35 }, curtainMat, { wrap: true });
-  const rightTie = CreateCylinder('aud_curtain_right_tie', { diameter: 0.36, height: 0.1, tessellation: 14 }, scene);
-  rightTie.position.set(3.45, 2.32, 8.35);
-  rightTie.scaling.set(2.5, 1, 0.55);
-  rightTie.material = tieBandMat;
-  rightTie.isPickable = false;
-  track(rightTie);
+  buildDrapedCurtainSide('aud_curtain_right', 1, curtainMat, tieBandMat, false);
+
+  // Vintage dark oil-rubbed bronze stage footlight reflector hoods along front apron lip (stage remains 100% empty per canon!)
+  {
+    const footHoodMat = makeMaterial('aud_footlight_hood_dark_mat', '#1c1510');
+    footHoodMat.metallicTexture = null;
+    footHoodMat.metallic = 0.35;
+    footHoodMat.roughness = 0.82;
+    footHoodMat.specularIntensity = 0.22;
+    footHoodMat.environmentIntensity = 0.25;
+    const footTrimMat = makeMaterial('aud_footlight_trim_brass_mat', '#624824');
+    footTrimMat.roughness = 0.52;
+    const footBulbMat = makeMaterial('aud_footlight_bulb_mat', '#ffb960', '#c47a28', [0, 0, 0], 1, { skipEmissiveBoost: true });
+    footBulbMat.emissiveIntensity = 1.1;
+    for (let fl = -3; fl <= 3; fl++) {
+      const fx = fl * 0.92;
+      // Curved antique bronze reflector clamshell shielding the audience from direct bulb glare
+      const hood = CreateCylinder(`aud_footlight_hood_${fl + 3}`, { diameter: 0.22, height: 0.24, arc: 0.56, tessellation: 14 }, scene);
+      hood.rotation.z = Math.PI / 2;
+      hood.rotation.x = -0.35;
+      hood.position.set(fx, st.height + 0.025, 8.20);
+      hood.material = footHoodMat;
+      hood.isPickable = false;
+      hood.checkCollisions = false;
+      track(hood);
+      const lens = CreateSphere(`aud_footlight_bulb_${fl + 3}`, { diameter: 0.048, segments: 8 }, scene);
+      lens.position.set(fx, st.height + 0.030, 8.27);
+      lens.material = footBulbMat;
+      lens.isPickable = false;
+      lens.checkCollisions = false;
+      track(lens);
+    }
+    makeBox('aud_stage_brass_edge', { x: width - 0.1, y: 0.022, z: 0.024 }, { x: 0, y: st.height - 0.008, z: st.zStart - 0.088 }, footTrimMat, { isPickable: false });
+  }
 
   // Rèm trái (tương tác aud_curtain) + dây loa đen mới (CreateTube) — tách material riêng khỏi rèm phải
   {
     const id = 'aud_curtain';
     const label = 'Rèm trái & Dây loa';
     const promptText = 'Kiểm tra rèm trái & dây loa';
-    const leftCurtainMat = makeMaterial('aud_curtain_left_mat', [0.92, 0.84, 0.84], [0.025, 0.005, 0.008]);
+    const leftCurtainMat = makeMaterial('aud_curtain_left_mat', [0.96, 0.86, 0.86], [0.025, 0.005, 0.008]);
     leftCurtainMat.diffuseTexture = curtainDiff;
     leftCurtainMat.bumpTexture = curtainNorm;
-    leftCurtainMat.bumpTexture.level = 0.28;
-    const leftTieBandMat = cloneMaterial(tieBandMat, 'aud_curtain_left_tie_mat');
+    leftCurtainMat.bumpTexture.level = 0.32;
+    const leftTieBandMat = makeMaterial('aud_curtain_left_tieband_brass_mat', [0.64, 0.47, 0.20]);
+    leftTieBandMat.metallic = 0.68;
+    leftTieBandMat.roughness = 0.48;
+    leftTieBandMat.environmentIntensity = 0.65;
 
-    const leftTop = makeBox('aud_curtain_left_top', { x: 1.15, y: 2.35, z: 0.14 }, { x: -3.35, y: 3.7, z: 8.35 }, leftCurtainMat, {
-      wrap: true,
-      isPickable: true,
+    buildDrapedCurtainSide('aud_curtain_left', -1, leftCurtainMat, leftTieBandMat, true, (m) => {
+      tagInteractable(m, id, label, promptText);
     });
-    const leftBot = makeBox('aud_curtain_left_bot', { x: 1.05, y: 2.05, z: 0.14 }, { x: -3.45, y: 1.88, z: 8.35 }, leftCurtainMat, {
-      wrap: true,
-      isPickable: true,
-    });
-    const leftTie = CreateCylinder('aud_curtain_left_tie', { diameter: 0.36, height: 0.1, tessellation: 14 }, scene);
-    leftTie.position.set(-3.45, 2.32, 8.35);
-    leftTie.scaling.set(2.5, 1, 0.55);
-    leftTie.material = leftTieBandMat;
-    leftTie.isPickable = true;
-    track(leftTie);
 
     // Dây loa đen chạy gọn sát mép sân khấu xuống sàn (tránh xuyên deck & bậc thang trái)
     const wirePath = [
@@ -745,14 +866,11 @@ export function createAuditoriumRoom(scene, options = {}) {
     speakerWire.checkCollisions = false;
     track(speakerWire);
 
-    tagInteractable(leftTop, id, label, promptText);
-    tagInteractable(leftBot, id, label, promptText);
-    tagInteractable(leftTie, id, label, promptText);
     tagInteractable(speakerWire, id, label, promptText);
     interactables.push({ id, label });
   }
 
-  // --- 5 hàng ghế nhung đỏ (Z = 5.9, 5.0, 4.1, 3.2, 2.3) gộp thành 2 mesh + đúng 2 collider hộp gọn ---
+  // --- 5 hàng ghế nhung đỏ uốn cong (Z = 5.9, 5.0, 4.1, 3.2, 2.3) gộp thành 2 mesh + đúng 2 collider hộp gọn ---
   const { rowZs, leftXs, rightXs } = AUDITORIUM_CONFIG.seats;
   // Build seat parts unparented so MergeMeshes does not double-bake root offset (z = 7.2).
   const seatWoodParts = [];
@@ -766,20 +884,44 @@ export function createAuditoriumRoom(scene, options = {}) {
     list.push(mesh);
     return mesh;
   };
+  const allSeatXs = [...leftXs, ...rightXs];
   for (let r = 0; r < rowZs.length; r++) {
     const rz = rowZs[r];
-    for (const sx of [...leftXs, ...rightXs]) {
+    // Soft grounded floor contact shadows under left & right seat banks (Prompt 4 & 6)
+    addFloorContactShadow(scene, track, makeMaterial, textures, `aud_row_shadow_l_${r}`, { x: -2.82, y: 0.006, z: rz }, 3.45, 0.72, 0.52);
+    addFloorContactShadow(scene, track, makeMaterial, textures, `aud_row_shadow_r_${r}`, { x: 2.82, y: 0.006, z: rz }, 3.45, 0.72, 0.52);
+    for (let sIdx = 0; sIdx < allSeatXs.length; sIdx++) {
+      const sx = allSeatXs[sIdx];
       const seatTag = `${r}_${sx < 0 ? 'l' : 'r'}_${Math.abs(Math.round(sx * 10))}`;
-      // Chân & khung gỗ tối
-      makeSeatPart(`aud_seat_leg_${seatTag}`, { x: 0.46, y: 0.4, z: 0.38 }, { x: sx, y: 0.2, z: rz }, darkWoodMat, seatWoodParts);
-      // Đệm ghế nhung đỏ
-      makeSeatPart(`aud_seat_pad_${seatTag}`, { x: 0.48, y: 0.09, z: 0.44 }, { x: sx, y: 0.43, z: rz + 0.02 }, seatVelvetMat, seatVelvetParts);
-      // Tựa lưng hơi ngả về Nam
-      const back = makeSeatPart(`aud_seat_back_${seatTag}`, { x: 0.48, y: 0.56, z: 0.09 }, { x: sx, y: 0.72, z: rz - 0.19 }, seatVelvetMat, seatVelvetParts);
-      back.rotation.x = -0.09;
-      // Tay vịn hai bên
-      makeSeatPart(`aud_seat_arm_l_${seatTag}`, { x: 0.055, y: 0.22, z: 0.44 }, { x: sx - 0.26, y: 0.56, z: rz }, darkWoodMat, seatWoodParts);
-      makeSeatPart(`aud_seat_arm_r_${seatTag}`, { x: 0.055, y: 0.22, z: 0.44 }, { x: sx + 0.26, y: 0.56, z: rz }, darkWoodMat, seatWoodParts);
+      // Prompt 33: Subtle organic tilt variation so 50 seats never feel stamped identically
+      const tiltVar = (((r * 7 + sIdx * 3) % 5) - 2) * 0.015;
+      // Chân đứng bên trái/phải kiểu rạp cổ (tránh khối hộp đặc)
+      makeSeatPart(`aud_seat_leg_l_${seatTag}`, { x: 0.055, y: 0.42, z: 0.36 }, { x: sx - 0.24, y: 0.21, z: rz }, darkWoodMat, seatWoodParts);
+      makeSeatPart(`aud_seat_leg_r_${seatTag}`, { x: 0.055, y: 0.42, z: 0.36 }, { x: sx + 0.24, y: 0.21, z: rz }, darkWoodMat, seatWoodParts);
+      // Đệm ghế nhung đỏ + mép đệm trước bo tròn
+      makeSeatPart(`aud_seat_pad_${seatTag}`, { x: 0.46, y: 0.10, z: 0.42 }, { x: sx, y: 0.43, z: rz + 0.02 }, seatVelvetMat, seatVelvetParts);
+      const frontRoll = CreateCylinder(`aud_seat_roll_${seatTag}`, { diameter: 0.10, height: 0.46, tessellation: 8 }, scene);
+      frontRoll.rotation.z = Math.PI / 2;
+      frontRoll.position.set(sx, 0.43, rz + 0.22);
+      frontRoll.material = seatVelvetMat;
+      frontRoll.checkCollisions = false;
+      frontRoll.isPickable = false;
+      seatVelvetParts.push(frontRoll);
+      // Tựa lưng hơi ngả về Nam + gờ đỉnh gỗ bo tròn bắt sáng ấm
+      const back = makeSeatPart(`aud_seat_back_${seatTag}`, { x: 0.47, y: 0.56, z: 0.095 }, { x: sx, y: 0.72, z: rz - 0.18 }, seatVelvetMat, seatVelvetParts);
+      back.rotation.x = -0.10 + tiltVar;
+      const topRail = CreateCylinder(`aud_seat_toprail_${seatTag}`, { diameter: 0.056, height: 0.49, tessellation: 8 }, scene);
+      topRail.rotation.z = Math.PI / 2;
+      topRail.position.set(sx, 1.005, rz - 0.21);
+      topRail.material = darkWoodMat;
+      topRail.checkCollisions = false;
+      topRail.isPickable = false;
+      seatWoodParts.push(topRail);
+      // Tay vịn gỗ bo cạnh hai bên
+      makeSeatPart(`aud_seat_arm_l_${seatTag}`, { x: 0.06, y: 0.05, z: 0.42 }, { x: sx - 0.255, y: 0.62, z: rz + 0.01 }, darkWoodMat, seatWoodParts);
+      makeSeatPart(`aud_seat_arm_r_${seatTag}`, { x: 0.06, y: 0.05, z: 0.42 }, { x: sx + 0.255, y: 0.62, z: rz + 0.01 }, darkWoodMat, seatWoodParts);
+      makeSeatPart(`aud_seat_arm_sup_l_${seatTag}`, { x: 0.045, y: 0.20, z: 0.055 }, { x: sx - 0.255, y: 0.51, z: rz + 0.16 }, darkWoodMat, seatWoodParts);
+      makeSeatPart(`aud_seat_arm_sup_r_${seatTag}`, { x: 0.045, y: 0.20, z: 0.055 }, { x: sx + 0.255, y: 0.51, z: rz + 0.16 }, darkWoodMat, seatWoodParts);
     }
   }
   const mergedWoodSeats = Mesh.MergeMeshes(seatWoodParts, true, true);
@@ -983,8 +1125,15 @@ export function createAuditoriumRoom(scene, options = {}) {
     floorBridge.isVisible = false;
     floorBridge.metadata = { isCollider: true };
 
-    const doorBsLeafMat = makeMaterial('door_aud_to_bs_leaf_mat', [0.06, 0.045, 0.042]);
-    const doorBsBrassMat = cloneMaterial(brassMat, 'door_aud_to_bs_brass_mat');
+    const bsDoorPanelTex = createDoorPanelTexture(
+      scene,
+      'aud_bs_door_panel_tex',
+      { tint: 'rgba(22, 14, 10, 0.24)', isDisposed: () => disposed },
+      textures
+    );
+    const doorBsLeafMat = makeMaterial('door_aud_to_bs_leaf_mat', '#4d382c');
+    doorBsLeafMat.diffuseTexture = bsDoorPanelTex;
+    const doorBsBrassMat = makeMaterial('door_aud_to_bs_brass_mat', [0.68, 0.52, 0.24]);
     const doorBsPlugMat = makeMaterial('door_aud_to_bs_plug_mat', [0.05, 0.04, 0.038]);
 
     const doorMeshes = [];
@@ -1008,7 +1157,7 @@ export function createAuditoriumRoom(scene, options = {}) {
         { x: leafD, y: leafH, z: leafW },
         { x: -leafD / 2, y: leafH / 2, z: -leafW / 2 },
         doorBsLeafMat,
-        { parent: hingePivot, wrap: false, checkCollisions: false, inkEdges: 0 }
+        { parent: hingePivot, wrap: true, checkCollisions: false, inkEdges: 0 }
       )
     );
     // Tay nắm sau x ∈ [5.100, 5.140], chừa khe 12 mm trước aud_backstage_door_plug (x ∈ [5.152, 5.168]).
@@ -1221,6 +1370,53 @@ export function createAuditoriumRoom(scene, options = {}) {
     interactables.push({ id, label });
   }
 
+  // --- Prompt 10 & 70: Hero volumetric stage spotlight cone tucked cleanly below valance onto empty stage ---
+  const stageVolCone = createVolumetricCone(scene, {
+    name: 'aud_stage_vol_cone',
+    parent: root,
+    position: { x: 0, y: 2.66, z: 9.25 },
+    topDiameter: 0.90,
+    bottomDiameter: 4.9,
+    height: 3.72,
+    color: '#ffd082',
+    opacity: 0.42,
+    rotation: { x: -0.16, y: 0, z: 0 },
+  });
+
+  const audDustEmitter = new TransformNode('aud_dust_emitter', scene);
+  audDustEmitter.parent = root;
+  audDustEmitter.position.set(0, 2.6, 8.6);
+  childNodes.push(audDustEmitter);
+  const audDust = createRoomDustMotes(scene, {
+    name: 'aud_dust',
+    emitter: audDustEmitter,
+    minEmitBox: new Vector3(-3.4, -1.5, -3.5),
+    maxEmitBox: new Vector3(3.4, 1.8, 2.2),
+    capacity: 130,
+    emitRate: 16,
+    minSize: 0.014,
+    maxSize: 0.036,
+    reducedMotion,
+  });
+  audDust.ps.isLocal = true;
+
+  {
+    const grimeTex = createGrimeStripTexture(scene, 'aud_grime_tex', { maxAlpha: 0.34 }, textures);
+    const grimeMat = makeMaterial('aud_grime_mat', '#ffffff', null, [0, 0, 0], 1, { skipEmissiveBoost: true });
+    grimeMat.diffuseTexture = grimeTex;
+    grimeMat.useAlphaFromDiffuseTexture = true;
+    grimeMat.disableDepthWrite = true;
+    for (const [tag, gx, rotY] of [['w', xMin + 0.038, -Math.PI / 2], ['e', xMax - 0.038, Math.PI / 2]]) {
+      const gp = CreatePlane(`aud_grime_${tag}`, { width: 6.2, height: 0.34 }, scene);
+      gp.position.set(gx, 0.17, 4.9);
+      gp.rotation.y = rotY;
+      gp.material = grimeMat;
+      gp.isPickable = false;
+      gp.checkCollisions = false;
+      track(gp);
+    }
+  }
+
   // --- 2 dải sương alpha mờ sát sàn sân khấu cho hiệu ứng echo lạnh 2.0 s ---
   const mistTex = createMistTexture(scene, 'aud_echo_mist_tex');
   textures.push(mistTex);
@@ -1268,6 +1464,8 @@ export function createAuditoriumRoom(scene, options = {}) {
     }
     mistMat.alpha = 0;
     for (const p of mistPlanes) p.setEnabled(false);
+    stageVolCone?.setColor('#ffd082');
+    stageVolCone?.setOpacity(0.42);
   };
 
   const triggerStageEcho = ({ reducedFlash = false, reducedShake = false, player = null } = {}) => {
@@ -1324,12 +1522,16 @@ export function createAuditoriumRoom(scene, options = {}) {
       }
       mistMat.alpha = peakMistAlpha * factor;
       mistPlanes[1].position.x = Math.sin(elapsed * 1.4) * 0.14;
+      stageVolCone?.setColor(lerpColor3(WARM_SPOT_DIFFUSE, COLD_SPOT_DIFFUSE, factor));
+      stageVolCone?.setOpacity(0.42 + 0.16 * factor);
     });
   };
 
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    stageVolCone?.dispose?.();
+    audDust?.dispose?.();
     if (echoObserver) {
       scene.onBeforeRenderObservable.remove(echoObserver);
       echoObserver = null;

@@ -2,6 +2,9 @@
 // Hệ tọa độ tay trái Babylon.js (+X Đông, +Y lên, +Z Bắc).
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
+import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
+import '@babylonjs/core/Particles/particleSystemComponent';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
@@ -24,6 +27,14 @@ import {
   saveRoomAtmosphere,
 } from '../room-utils.js';
 import { createWallPlug } from '../seamless-world.js';
+import {
+  addCatenaryCable,
+  addFloorContactShadow,
+  addVietnameseWallSwitch,
+  createGrimeStripTexture,
+  createRoomDustMotes,
+  createVolumetricCone,
+} from '../atmosphere.js';
 
 // Dài 12.80 m (trục Tây -> Đông, +X) theo docs/FLOORPLAN_Tap_1.md & ev_current_plan.
 // Rộng 3.40 m và Cao 3.10 m là [GIẢ ĐỊNH].
@@ -495,10 +506,13 @@ export function createDressingRoom(scene, options = {}) {
   const atmosphere = saveRoomAtmosphere(scene);
   let disposed = false;
   let mirrorAnimObserver = null;
+  const extraDisposables = [];
 
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    for (const d of extraDisposables) d?.dispose?.();
+    extraDisposables.length = 0;
     if (mirrorAnimObserver) {
       scene.onBeforeRenderObservable.remove(mirrorAnimObserver);
       mirrorAnimObserver = null;
@@ -744,7 +758,12 @@ export function createDressingRoom(scene, options = {}) {
     const wainscotMat = makeMaterial('dr_wainscot_mat', '#6e5646', null, [0.006, 0.005, 0.004]);
     wainscotMat.diffuseTexture = wainscotTex;
 
-    const trimMat = makeMaterial('dr_trim_mat', '#18110f');
+    const trimMat = makeMaterial('dr_trim_mat', '#1a120e');
+    trimMat._needsFallbackWood = false;
+    trimMat.metallicTexture = null;
+    trimMat.roughness = 0.90;
+    trimMat.specularIntensity = 0.08;
+    trimMat.environmentIntensity = 0.18;
 
     const cubicleDoorMat = makeMaterial('dr_cubicle_door_mat', '#8a6c58', null, [0.008, 0.006, 0.004]);
     cubicleDoorMat.diffuseTexture = doorPanelTex;
@@ -803,13 +822,15 @@ export function createDressingRoom(scene, options = {}) {
 
     const patchWallMat = makeMaterial('dr_patch_wall_mat', '#9c9086', null, [0, 0, 0]);
     patchWallMat.diffuseTexture = plasterPatchTex;
-    const chalkLineMat = makeMaterial('dr_chalk_line_mat', '#c8c0ad', '#282520', [0, 0, 0]);
+    const chalkLineMat = makeMaterial('dr_chalk_line_mat', '#f4ede0', '#605848', [0, 0, 0]);
+    chalkLineMat.roughness = 0.95;
 
     const mirrorFrameMat = makeMaterial('dr_mirror_frame_mat', '#4c3424', null, [0.01, 0.008, 0.006]);
     mirrorFrameMat.diffuseTexture = audWoodTex;
     const mirrorGlassMat = makeMaterial('dr_mirror_glass_mat', '#dcebf5', '#121e28', [0.12, 0.15, 0.18]);
     mirrorGlassMat.diffuseTexture = crackedMirrorTex;
-    const mirrorSeamGlowMat = makeMaterial('dr_mirror_seam_glow_mat', '#8ecae6', '#569bb8', [0, 0, 0]);
+    const mirrorSeamGlowMat = makeMaterial('dr_mirror_seam_glow_mat', '#3a6f8a', '#24526a', [0, 0, 0], 0.65, { skipEmissiveBoost: true });
+    mirrorSeamGlowMat.emissiveIntensity = 0.6;
 
     const portalFrameMat = makeMaterial('dr_room13_frame_mat', '#14171d');
     const portalVoidMat = makeMaterial('dr_room13_void_mat', '#020408', '#040b14', [0, 0, 0]);
@@ -1066,12 +1087,27 @@ export function createDressingRoom(scene, options = {}) {
       shadeMat: lampShadeOnMat,
     });
 
-    // --- Đủ 12 cửa/ô phòng hóa trang (Bắc: 1, 3, 5, 7, 9, 11; Nam: 2, 4, 6, 8, 10, 12) ---
+    // --- Đủ 12 cửa/ô phòng hóa trang (Prompt 33: 3 sắc gỗ vi biến chống copy-paste + tay nắm tròn cổ + phào đầu cửa) ---
     {
       const cd = DRESSING_CONFIG.cubicleDoor;
       const plateAtlasTex = createNumberPlateAtlasTexture(scene, textures);
       const plateMat = makeMaterial('dr_plate_mat', '#f0e2c0', '#1c1408', [0.14, 0.11, 0.06]);
       plateMat.diffuseTexture = plateAtlasTex;
+
+      // 3 subtle aged-wood tonal variations across cubicles so 12 doors never look stamped identically
+      const doorVariants = [
+        cubicleDoorMat,
+        (() => {
+          const m = makeMaterial('dr_cubicle_door_var1', '#7d5f4a', null, [0.01, 0.008, 0.006]);
+          m.diffuseTexture = doorPanelTex;
+          return m;
+        })(),
+        (() => {
+          const m = makeMaterial('dr_cubicle_door_var2', '#6a4f3d', null, [0.01, 0.008, 0.006]);
+          m.diffuseTexture = doorPanelTex;
+          return m;
+        })(),
+      ];
 
       DRESSING_CONFIG.cubicleX.forEach((x, idx) => {
         const sides = [
@@ -1080,21 +1116,106 @@ export function createDressingRoom(scene, options = {}) {
         ];
         for (const side of sides) {
           const prefix = `dr_cubicle_${side.num}`;
+          const doorMat = doorVariants[(side.num * 5 + idx) % doorVariants.length];
 
           makeBox(`${prefix}_frame`, { x: cd.frameWidth, y: cd.frameHeight, z: 0.06 }, { x, y: cd.frameHeight / 2, z: side.wallZ + side.inward * 0.03 }, trimMat, {
             inkEdges: 0.65,
           });
-          makeBox(`${prefix}_leaf`, { x: cd.width, y: cd.height, z: 0.04 }, { x, y: cd.height / 2, z: side.wallZ + side.inward * 0.055 }, cubicleDoorMat, {
+          // Sleek flush dark walnut header trim above each cubicle doorframe (never flares white under overhead pendants)
+          makeBox(`${prefix}_header`, { x: cd.frameWidth + 0.04, y: 0.045, z: 0.042 }, { x, y: cd.frameHeight + 0.022, z: side.wallZ + side.inward * 0.021 }, trimMat);
+          makeBox(`${prefix}_leaf`, { x: cd.width, y: cd.height, z: 0.04 }, { x, y: cd.height / 2, z: side.wallZ + side.inward * 0.055 }, doorMat, {
             wrap: true,
             inkEdges: 0.55,
           });
-          makeBox(`${prefix}_handle`, { x: 0.04, y: 0.04, z: 0.04 }, { x: x + 0.27, y: 0.98, z: side.wallZ + side.inward * 0.085 }, brassMat);
+          // Sculpted brass backplate + round doorknob instead of tiny yellow cube
+          makeBox(`${prefix}_rosette`, { x: 0.034, y: 0.11, z: 0.01 }, { x: x + 0.27, y: 0.98, z: side.wallZ + side.inward * 0.078 }, brassMat);
+          const knob = CreateSphere(`${prefix}_knob`, { diameter: 0.042, segments: 10 }, scene);
+          knob.position.set(x + 0.27, 0.98, side.wallZ + side.inward * 0.105);
+          knob.material = brassMat;
+          knob.isPickable = false;
+          knob.checkCollisions = false;
+          track(knob);
+
           makeBox(`${prefix}_plate`, { x: 0.16, y: 0.08, z: 0.015 }, { x, y: 1.62, z: side.wallZ + side.inward * 0.08 }, plateMat, {
             wrap: true,
             faceUV: getNumberPlateFaceUV(side.num),
           });
         }
       });
+    }
+
+    // Prompt 10, 39, 70 & 90: Dressing corridor volumetric pools, catenary overhead cable, VN switch, grime & dust motes
+    {
+      extraDisposables.push(
+        createVolumetricCone(scene, {
+          name: 'dr_west_vol_cone',
+          parent: root,
+          position: { x: DRESSING_CONFIG.lights.westLight.x, y: 1.62, z: 0 },
+          topDiameter: 0.34,
+          bottomDiameter: 3.1,
+          height: 2.55,
+          color: '#ffce80',
+          opacity: 0.10,
+        })
+      );
+      extraDisposables.push(
+        createVolumetricCone(scene, {
+          name: 'dr_east_vol_cone',
+          parent: root,
+          position: { x: DRESSING_CONFIG.lights.eastLight.x, y: 1.62, z: 0 },
+          topDiameter: 0.34,
+          bottomDiameter: 3.1,
+          height: 2.55,
+          color: '#f5be74',
+          opacity: 0.095,
+        })
+      );
+      const drDustEmitter = new TransformNode('dr_dust_emitter', scene);
+      drDustEmitter.parent = root;
+      drDustEmitter.position.set(6.4, 1.75, 0);
+      childNodes.push(drDustEmitter);
+      const drDust = createRoomDustMotes(scene, {
+        name: 'dr_dust',
+        emitter: drDustEmitter,
+        minEmitBox: new Vector3(-5.2, -0.9, -1.2),
+        maxEmitBox: new Vector3(5.2, 0.9, 1.2),
+        capacity: 110,
+        emitRate: 14,
+        minSize: 0.011,
+        maxSize: 0.028,
+        reducedMotion,
+      });
+      drDust.ps.isLocal = true;
+      extraDisposables.push(drDust);
+
+      const drWireMat = makeMaterial('dr_overhead_cable_mat', '#161515');
+      const drConduitMat = makeMaterial('dr_vn_conduit_metal', '#2a2d32');
+      const drBakeliteMat = makeMaterial('dr_vn_bakelite_box', '#171514');
+      addCatenaryCable(scene, track, 'dr_ceil_cable_1', { x: 2.0, y: yMax - 0.14, z: 0.45 }, { x: 6.0, y: yMax - 0.14, z: 0.45 }, drWireMat, { sag: 0.16, radius: 0.009 });
+      addCatenaryCable(scene, track, 'dr_ceil_cable_2', { x: 6.0, y: yMax - 0.14, z: 0.45 }, { x: 10.0, y: yMax - 0.14, z: 0.45 }, drWireMat, { sag: 0.18, radius: 0.009 });
+      addVietnameseWallSwitch(makeBox, 'dr_sw_west', { x: 0.02, y: 1.32, z: -0.78 }, 'x+', {
+        metalMat: drConduitMat,
+        bakeliteMat: drBakeliteMat,
+        brassMat,
+        ceilingY: yMax - 0.12,
+      });
+
+      const grimeTex = createGrimeStripTexture(scene, 'dr_grime_tex', { maxAlpha: 0.34 }, textures);
+      const grimeMat = makeMaterial('dr_grime_mat', '#ffffff', null, [0, 0, 0], 1, { skipEmissiveBoost: true });
+      grimeMat.diffuseTexture = grimeTex;
+      grimeMat.useAlphaFromDiffuseTexture = true;
+      grimeMat.disableDepthWrite = true;
+      for (const [tag, gz, rotY] of [['n', zMax - 0.036, 0], ['s', zMin + 0.036, Math.PI]]) {
+        const gp = CreatePlane(`dr_grime_${tag}`, { width: width - 0.2, height: 0.28 }, scene);
+        gp.position.set(cx, 0.14, gz);
+        gp.rotation.y = rotY;
+        gp.material = grimeMat;
+        gp.isPickable = false;
+        gp.checkCollisions = false;
+        track(gp);
+      }
+      addFloorContactShadow(scene, track, makeMaterial, textures, 'dr_rack_shadow', { x: DRESSING_CONFIG.costumeRack.x, y: 0.006, z: DRESSING_CONFIG.costumeRack.z }, 1.25, 0.72, 0.50);
+      addFloorContactShadow(scene, track, makeMaterial, textures, 'dr_vanity_shadow', { x: DRESSING_CONFIG.vanity.x, y: 0.006, z: DRESSING_CONFIG.vanity.z }, 2.15, 0.85, 0.52);
     }
 
     // --- Giá treo trang phục cũ (vách Bắc gần đầu Tây) ---
@@ -1162,7 +1283,12 @@ export function createDressingRoom(scene, options = {}) {
         faceUV: boxFaceUV(0),
       });
       for (let i = 0; i < 4; i++) {
-        makeBox(`dr_vanity_bulb_${i}`, { x: 0.055, y: 0.055, z: 0.04 }, { x: van.x - 0.54 + i * 0.36, y: topY + 1.225, z: zMin + 0.06 }, lampShadeOffMat);
+        const vBulb = CreateSphere(`dr_vanity_bulb_${i}`, { diameter: 0.052, segments: 10 }, scene);
+        vBulb.position.set(van.x - 0.54 + i * 0.36, topY + 1.225, zMin + 0.065);
+        vBulb.material = lampShadeOffMat;
+        vBulb.isPickable = false;
+        vBulb.checkCollisions = false;
+        track(vBulb);
       }
       const stoolSeat = CreateCylinder('dr_vanity_stool_seat', { diameter: 0.34, height: 0.05, tessellation: 12 }, scene);
       stoolSeat.position.set(van.x - 0.05, 0.44, van.z + 0.16);
@@ -1245,20 +1371,21 @@ export function createDressingRoom(scene, options = {}) {
         return mesh;
       };
       addWallPart(
-        makeBox(id, { x: bw.width, y: bw.height, z: 0.045 }, { x: bw.x, y: bw.y, z: bw.z }, patchWallMat, {
+        makeBox(id, { x: bw.width, y: bw.height, z: 0.022 }, { x: bw.x, y: bw.y, z: bw.z + 0.01 }, patchWallMat, {
           wrap: true,
           faceUV: boxFaceUV(1),
           inkEdges: 0.72,
         })
       );
+      // Legible hand-drawn dusty chalk measurement ticks flush against patched plaster
       addWallPart(
-        makeBox(`${id}_mark_h`, { x: bw.width - 0.18, y: 0.022, z: 0.015 }, { x: bw.x, y: bw.y - 0.18, z: bw.z - 0.028 }, chalkLineMat)
+        makeBox(`${id}_mark_h`, { x: bw.width - 0.18, y: 0.024, z: 0.010 }, { x: bw.x, y: bw.y - 0.16, z: bw.z - 0.008 }, chalkLineMat)
       );
       addWallPart(
-        makeBox(`${id}_mark_l`, { x: 0.024, y: 0.28, z: 0.015 }, { x: bw.x - bw.width / 2 + 0.1, y: bw.y - 0.18, z: bw.z - 0.028 }, chalkLineMat)
+        makeBox(`${id}_mark_l`, { x: 0.024, y: 0.22, z: 0.010 }, { x: bw.x - bw.width / 2 + 0.09, y: bw.y - 0.16, z: bw.z - 0.008 }, chalkLineMat)
       );
       addWallPart(
-        makeBox(`${id}_mark_r`, { x: 0.024, y: 0.28, z: 0.015 }, { x: bw.x + bw.width / 2 - 0.1, y: bw.y - 0.18, z: bw.z - 0.028 }, chalkLineMat)
+        makeBox(`${id}_mark_r`, { x: 0.024, y: 0.22, z: 0.010 }, { x: bw.x + bw.width / 2 - 0.09, y: bw.y - 0.16, z: bw.z - 0.008 }, chalkLineMat)
       );
       interactables.push({ id, label });
     }

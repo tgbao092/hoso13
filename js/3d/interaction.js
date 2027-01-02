@@ -2,7 +2,8 @@
 import '@babylonjs/core/Culling/ray';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 
-const HIGHLIGHT_BOOST = new Color3(0.14, 0.11, 0.07);
+// Linear-space subtle warm hover highlight for PBR materials (avoids turning dark clothing/wood into flat grey)
+const HIGHLIGHT_BOOST = new Color3(0.022, 0.016, 0.008);
 
 export function isInteractRaycastMesh(mesh) {
   if (!mesh || !mesh.isEnabled() || !mesh.isVisible || mesh.visibility <= 0) return false;

@@ -1,22 +1,25 @@
-// Đèn pin SpotLight gắn theo camera, bật/tắt bằng phím F (không dùng ShadowGenerator để giữ >= 30 FPS).
+// Đèn pin SpotLight vật lý gắn theo camera (vùng sáng định hình inner/outer + tắt dần bình phương khoảng cách).
 import { SpotLight } from '@babylonjs/core/Lights/spotLight';
+import { Light } from '@babylonjs/core/Lights/light';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 
 export function createFlashlight(scene, camera, options = {}) {
   const light = new SpotLight(
     'player_flashlight',
-    new Vector3(0.12, -0.1, 0.05),
-    new Vector3(-0.02, 0.02, 1).normalize(),
-    Math.PI * 0.72,
-    5.5,
+    new Vector3(0.20, -0.10, -0.22),
+    new Vector3(-0.04, 0.015, 1).normalize(),
+    Math.PI * 0.38,
+    2.8,
     scene
   );
   light.parent = camera;
-  light.intensity = 1.68;
-  light.range = 14.5;
-  light.diffuse = new Color3(1.0, 0.94, 0.82);
-  light.specular = new Color3(0.14, 0.13, 0.1);
+  light.falloffType = Light.FALLOFF_PHYSICAL;
+  light.innerAngle = Math.PI * 0.14;
+  light.intensity = 7.4;
+  light.range = 15.0;
+  light.diffuse = new Color3(1.0, 0.93, 0.80);
+  light.specular = new Color3(0.96, 0.90, 0.80);
 
   let enabled = options.initialEnabled !== false;
   light.setEnabled(enabled);

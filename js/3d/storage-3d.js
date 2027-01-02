@@ -12,6 +12,7 @@ export const DEFAULT_3D_SETTINGS = {
   mouseSensitivity: 0.0022,
   fov: 55,
   headBobEnabled: true,
+  qualityPreset: 'high',
 };
 
 function clampNumber(value, min, max, fallback) {
@@ -55,6 +56,10 @@ export function sanitize3dSettings(raw) {
       typeof parsed?.headBobEnabled === 'boolean'
         ? parsed.headBobEnabled
         : DEFAULT_3D_SETTINGS.headBobEnabled,
+    qualityPreset:
+      parsed?.qualityPreset === 'high' || parsed?.qualityPreset === 'medium' || parsed?.qualityPreset === 'low'
+        ? parsed.qualityPreset
+        : DEFAULT_3D_SETTINGS.qualityPreset,
   };
 }
 

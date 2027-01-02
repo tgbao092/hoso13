@@ -3,7 +3,9 @@
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
+import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
 import { CreateTube } from '@babylonjs/core/Meshes/Builders/tubeBuilder';
+import '@babylonjs/core/Particles/particleSystemComponent';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { PointLight } from '@babylonjs/core/Lights/pointLight';
@@ -25,6 +27,15 @@ import {
   createWainscotBuilder,
   saveRoomAtmosphere,
 } from '../room-utils.js';
+import {
+  addCatenaryCable,
+  addFloorContactShadow,
+  addVietnameseWallSwitch,
+  createGrimeStripTexture,
+  createRoomDustMotes,
+  createVolumetricCone,
+} from '../atmosphere.js';
+import { getSharedNormalTexture } from '../pbr-materials.js';
 
 export const BACKSTAGE_CONFIG = {
   bounds: {
@@ -56,8 +67,8 @@ const BACKSTAGE_CLEAR = new Color4(0.047, 0.043, 0.039, 1);
 const FONT_VN = '"Segoe UI", Arial, sans-serif';
 
 function drawSteelMesh(ctx, w, h) {
-  ctx.strokeStyle = 'rgba(72, 78, 88, 0.55)';
-  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(138, 150, 168, 0.72)';
+  ctx.lineWidth = 4.5;
   const step = 32;
   for (let i = -h; i < w + h; i += step) {
     ctx.beginPath();
@@ -69,12 +80,12 @@ function drawSteelMesh(ctx, w, h) {
     ctx.lineTo(i + h, 0);
     ctx.stroke();
   }
-  ctx.strokeStyle = 'rgba(10, 12, 15, 0.65)';
+  ctx.strokeStyle = 'rgba(18, 22, 28, 0.72)';
   ctx.lineWidth = 2;
   for (let i = -h; i < w + h; i += step) {
     ctx.beginPath();
-    ctx.moveTo(i + 2, 0);
-    ctx.lineTo(i + h + 2, h);
+    ctx.moveTo(i + 2.5, 0);
+    ctx.lineTo(i + h + 2.5, h);
     ctx.stroke();
   }
 }
@@ -256,10 +267,13 @@ export function createBackstageRoom(scene, options = {}) {
   let disposed = false;
   let dressingDoorAnimObserver = null;
   let boothDoorAnimObserver = null;
+  const extraDisposables = [];
 
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    for (const d of extraDisposables) d?.dispose?.();
+    extraDisposables.length = 0;
     if (dressingDoorAnimObserver) {
       scene.onBeforeRenderObservable.remove(dressingDoorAnimObserver);
       dressingDoorAnimObserver = null;
@@ -399,8 +413,8 @@ export function createBackstageRoom(scene, options = {}) {
       {
         width: 256,
         height: 256,
-        baseHex: '#1b1d22',
-        stainColors: ['rgba(10, 12, 16, 0.32)'],
+        baseHex: '#353c48',
+        stainColors: ['rgba(16, 20, 26, 0.34)', 'rgba(116, 128, 146, 0.16)'],
         speckCount: 120,
         streakCount: 6,
         seed: 211,
@@ -480,17 +494,17 @@ export function createBackstageRoom(scene, options = {}) {
     const beamMat = makeMaterial('bs_beam_mat', '#9096a0', null, [0.025, 0.025, 0.03]);
     beamMat.diffuseTexture = darkMetalTex;
 
-    const shelfWoodMat = makeMaterial('bs_shelf_wood_mat', '#74563f', null, [0.008, 0.006, 0.004]);
+    const shelfWoodMat = makeMaterial('bs_shelf_wood_mat', '#ab8666', null, [0.008, 0.006, 0.004]);
     shelfWoodMat.diffuseTexture = woodPlankTex;
     shelfWoodMat.bumpTexture = woodPlankNormTex;
-    shelfWoodMat.bumpTexture.level = 0.1;
+    shelfWoodMat.bumpTexture.level = 0.12;
 
-    const crateMat = makeMaterial('bs_crate_mat', '#806046', null, [0.006, 0.005, 0.004]);
+    const crateMat = makeMaterial('bs_crate_mat', '#b48d6a', null, [0.006, 0.005, 0.004]);
     crateMat.diffuseTexture = woodPlankTex;
     crateMat.bumpTexture = woodPlankNormTex;
-    crateMat.bumpTexture.level = 0.1;
+    crateMat.bumpTexture.level = 0.12;
 
-    const crateDarkMat = makeMaterial('bs_crate_dark_mat', '#634835', null, [0.006, 0.005, 0.004]);
+    const crateDarkMat = makeMaterial('bs_crate_dark_mat', '#927056', null, [0.006, 0.005, 0.004]);
     crateDarkMat.diffuseTexture = wainscotTex;
 
     const backdropRollMat = makeMaterial('bs_backdrop_roll_mat', '#9c9288', null, [0, 0, 0]);
@@ -517,25 +531,37 @@ export function createBackstageRoom(scene, options = {}) {
     propSpeakerBodyMat.diffuseTexture = darkMetalTex;
     const propSpeakerGrilleMat = makeMaterial('bs_prop_speaker_grille_mat', '#a2a9b4', null, [0.02, 0.02, 0.025]);
     propSpeakerGrilleMat.diffuseTexture = speakerGrilleTex;
-    const propWireMat = makeMaterial('bs_prop_wire_mat', '#101215', '#171a1f', [0.05, 0.05, 0.05]);
+    // Authentic dark matte braided rubber wire (removes glowing blue wire glitch in truoc-8)
+    const propWireMat = makeMaterial('bs_prop_wire_mat', '#161618', null, [0.02, 0.02, 0.02]);
 
-    const keyCabWoodMat = makeMaterial('bs_key_cab_wood_mat', '#70513b', null, [0.008, 0.006, 0.004]);
+    const keyCabWoodMat = makeMaterial('bs_key_cab_wood_mat', '#7c5a42', null, [0.008, 0.006, 0.004]);
     keyCabWoodMat.diffuseTexture = wainscotTex;
-    const keyDoorMat = makeMaterial('bs_key_door_mat', '#624634', null, [0.008, 0.006, 0.004]);
+    const keyDoorMat = makeMaterial('bs_key_door_mat', '#6e4e3a', null, [0.008, 0.006, 0.004]);
     keyDoorMat.diffuseTexture = wainscotTex;
-    const keyBrassMat = makeMaterial('bs_key_brass_mat', '#a88446', null, [0.18, 0.14, 0.08]);
+    const keyBrassMat = makeMaterial('bs_key_brass_mat', '#9a763a', null, [0.14, 0.11, 0.06]);
+    keyBrassMat.roughness = 0.42;
     const keyBookMat = makeMaterial('bs_key_book_mat', '#5c3127');
-    const keyPaperMat = makeMaterial('bs_key_paper_mat', '#f0e7d4', '#241d12', [0, 0, 0]);
+    const keyPaperMat = makeMaterial('bs_key_paper_mat', '#dfd4bc', '#16110a', [0, 0, 0]);
     keyPaperMat.diffuseTexture = keyLogTex;
     const keyRibbonMat = makeMaterial('bs_key_ribbon_mat', '#801f26', '#1e0608', [0, 0, 0]);
 
-    const storageFrameMat = makeMaterial('bs_storage_frame_mat', '#868b94', null, [0.025, 0.025, 0.03]);
+    // Weathered galvanized steel cage with clear metallic rim & specular readability (fixes crushed-black cage in qa1-8!)
+    const storageFrameMat = makeMaterial('bs_storage_frame_mat', '#7c8696', null, [0.04, 0.04, 0.045]);
     storageFrameMat.diffuseTexture = darkMetalTex;
-    const storageMeshMat = makeMaterial('bs_storage_slat_mat', '#a6acb8', null, [0.03, 0.03, 0.035]);
+    storageFrameMat.metallic = 0.62;
+    storageFrameMat.roughness = 0.42;
+    storageFrameMat.environmentIntensity = 1.45;
+    const storageMeshMat = makeMaterial('bs_storage_slat_mat', '#aab6c8', null, [0.04, 0.04, 0.048]);
     storageMeshMat.diffuseTexture = steelMeshTex;
-    const storageBarMat = makeMaterial('bs_storage_bar_mat', '#9096a0', null, [0.025, 0.025, 0.03]);
+    storageMeshMat.metallic = 0.58;
+    storageMeshMat.roughness = 0.40;
+    storageMeshMat.environmentIntensity = 1.45;
+    const storageBarMat = makeMaterial('bs_storage_bar_mat', '#96a2b4', null, [0.04, 0.04, 0.045]);
     storageBarMat.diffuseTexture = darkMetalTex;
-    const storagePadlockMat = makeMaterial('bs_storage_padlock_mat', '#a88446', null, [0.18, 0.14, 0.08]);
+    storageBarMat.metallic = 0.68;
+    storageBarMat.roughness = 0.36;
+    storageBarMat.environmentIntensity = 1.5;
+    const storagePadlockMat = makeMaterial('bs_storage_padlock_mat', '#bf984e', null, [0.18, 0.14, 0.08]);
 
     const wallSpkBodyMat = makeMaterial('bs_wall_spk_body_mat', '#7c828c', null, [0.03, 0.03, 0.035]);
     wallSpkBodyMat.diffuseTexture = darkMetalTex;
@@ -543,7 +569,7 @@ export function createBackstageRoom(scene, options = {}) {
     wallSpkGrilleMat.diffuseTexture = speakerGrilleTex;
     const wallSpkMountMat = makeMaterial('bs_wall_spk_mount_mat', '#888e98', null, [0.025, 0.025, 0.03]);
     wallSpkMountMat.diffuseTexture = darkMetalTex;
-    const wallSpkWireMat = makeMaterial('bs_wall_spk_wire_mat', '#101215', '#171a1f', [0.05, 0.05, 0.05]);
+    const wallSpkWireMat = makeMaterial('bs_wall_spk_wire_mat', '#161618', null, [0.02, 0.02, 0.02]);
     const wallSpkPlugMat = makeMaterial('bs_wall_spk_plug_mat', '#a88446', null, [0.18, 0.14, 0.08]);
 
     const doorAudMat = makeMaterial('bs_door_aud_mat', '#8c584e', null, [0.01, 0.008, 0.006]);
@@ -753,6 +779,145 @@ export function createBackstageRoom(scene, options = {}) {
     addPendant(scene, track, 'bs_pendant_work', BACKSTAGE_CONFIG.workLight, yMax, bsPendantOpts);
     addPendant(scene, track, 'bs_pendant_storage', BACKSTAGE_CONFIG.storageLight, yMax, bsPendantOpts);
 
+    // Prompt 10, 36, 39, 70 & 90: Volumetric worklamp shafts, sagging stage rigging cables, coiled hemp rope, VN switch, grime & dust
+    {
+      extraDisposables.push(
+        createVolumetricCone(scene, {
+          name: 'bs_work_vol_cone',
+          parent: root,
+          position: { x: BACKSTAGE_CONFIG.workLight.x, y: 1.95, z: BACKSTAGE_CONFIG.workLight.z },
+          topDiameter: 0.36,
+          bottomDiameter: 3.8,
+          height: 3.15,
+          color: '#ffd082',
+          opacity: 0.11,
+        })
+      );
+      extraDisposables.push(
+        createVolumetricCone(scene, {
+          name: 'bs_storage_vol_cone',
+          parent: root,
+          position: { x: BACKSTAGE_CONFIG.storageLight.x, y: 1.95, z: BACKSTAGE_CONFIG.storageLight.z },
+          topDiameter: 0.36,
+          bottomDiameter: 3.2,
+          height: 3.15,
+          color: '#e8c488',
+          opacity: 0.08,
+        })
+      );
+      const bsDustEmitter = new TransformNode('bs_dust_emitter', scene);
+      bsDustEmitter.parent = root;
+      bsDustEmitter.position.set(0, 2.0, 3.2);
+      childNodes.push(bsDustEmitter);
+      const bsDust = createRoomDustMotes(scene, {
+        name: 'bs_dust',
+        emitter: bsDustEmitter,
+        minEmitBox: new Vector3(-3.0, -1.2, -2.2),
+        maxEmitBox: new Vector3(3.0, 1.2, 2.2),
+        capacity: 100,
+        emitRate: 13,
+        minSize: 0.012,
+        maxSize: 0.032,
+        reducedMotion,
+      });
+      bsDust.ps.isLocal = true;
+      extraDisposables.push(bsDust);
+
+      const bsCableMat = makeMaterial('bs_overhead_cable_mat', '#222428');
+      addCatenaryCable(scene, track, 'bs_beam_cable_1', { x: -2.4, y: 3.60, z: 1.9 }, { x: -2.1, y: 3.60, z: 4.1 }, bsCableMat, { sag: 0.28, radius: 0.013 });
+      addCatenaryCable(scene, track, 'bs_beam_cable_2', { x: 1.4, y: 3.60, z: 1.9 }, { x: 1.9, y: 3.60, z: 4.1 }, bsCableMat, { sag: 0.34, radius: 0.013 });
+      // Overhead stage cable swooping between wall junction boxes on north wall
+      addCatenaryCable(scene, track, 'bs_north_wall_cable', { x: -2.8, y: 2.92, z: 5.95 }, { x: 1.2, y: 2.92, z: 5.95 }, bsCableMat, { sag: 0.28, radius: 0.013 });
+
+      // Coiled aged dusty hemp stage rigging rope + vertical fly-system lines tied off onto pin rail!
+      const ropeMat = makeMaterial('bs_hemp_rope_mat', '#261d14');
+      ropeMat.metallicTexture = null;
+      ropeMat.metallic = 0.0;
+      ropeMat.roughness = 0.98;
+      ropeMat.directIntensity = 0.36;
+      ropeMat.specularIntensity = 0.08;
+      ropeMat.environmentIntensity = 0.16;
+      ropeMat.diffuseTexture = woodPlankTex;
+      ropeMat.bumpTexture = getSharedNormalTexture(scene, 'velvet');
+      ropeMat.bumpTexture.level = 0.72;
+      for (let ri = 0; ri < 3; ri++) {
+        const coil = CreateTorus(`bs_rope_coil_${ri}`, { diameter: 0.42 - ri * 0.055, thickness: 0.042, tessellation: 18 }, scene);
+        coil.position.set(1.18, 0.022 + ri * 0.036, 3.85);
+        coil.material = ropeMat;
+        coil.isPickable = false;
+        coil.checkCollisions = false;
+        track(coil);
+      }
+      addFloorContactShadow(scene, track, makeMaterial, textures, 'bs_rope_coil_shadow', { x: 1.18, y: 0.005, z: 3.85 }, 0.62, 0.62, 0.48);
+
+      // 3 vertical hemp fly-rigging lines descending to pin rail with wooden belaying pins & tie-off coils
+      makeBox('bs_pinrail_bar', { x: 0.62, y: 0.075, z: 0.11 }, { x: 3.09, y: 1.12, z: 5.88 }, shelfWoodMat, { isPickable: false });
+      for (let fl = 0; fl < 3; fl++) {
+        const rx = 2.95 + fl * 0.14;
+        const flyRope = CreateCylinder(`bs_fly_rope_${fl}`, { diameter: 0.017, height: 2.66, tessellation: 8 }, scene);
+        flyRope.position.set(rx, 2.45, 5.88);
+        flyRope.material = ropeMat;
+        flyRope.isPickable = false;
+        flyRope.checkCollisions = false;
+        track(flyRope);
+        const pin = CreateCylinder(`bs_belay_pin_${fl}`, { diameterTop: 0.024, diameterBottom: 0.016, height: 0.24, tessellation: 8 }, scene);
+        pin.position.set(rx, 1.15, 5.85);
+        pin.material = shelfWoodMat;
+        pin.isPickable = false;
+        pin.checkCollisions = false;
+        track(pin);
+        const tieCoil = CreateTorus(`bs_pin_tie_${fl}`, { diameter: 0.085, thickness: 0.018, tessellation: 12 }, scene);
+        tieCoil.rotation.x = Math.PI / 2;
+        tieCoil.position.set(rx, 1.07, 5.84);
+        tieCoil.material = ropeMat;
+        tieCoil.isPickable = false;
+        tieCoil.checkCollisions = false;
+        track(tieCoil);
+      }
+
+      // Exposed matte-iron electrical conduit pipes anchored cleanly corner-to-corner with junction boxes & saddle clamps
+      const bsConduitMat = makeMaterial('bs_vn_conduit_dark_mat', '#323842');
+      bsConduitMat.metallicTexture = null;
+      bsConduitMat.metallic = 0.42;
+      bsConduitMat.roughness = 0.80;
+      bsConduitMat.specularIntensity = 0.22;
+      bsConduitMat.environmentIntensity = 0.35;
+      const bsBakeliteMat = makeMaterial('bs_vn_bakelite_box', '#1c1a19');
+      makeBox('bs_north_conduit_l', { x: 0.022, y: 1.72, z: 0.022 }, { x: -0.34, y: 2.86, z: 5.96 }, bsConduitMat, { isPickable: false });
+      makeBox('bs_north_conduit_r', { x: 0.022, y: 1.72, z: 0.022 }, { x: 0.04, y: 2.86, z: 5.96 }, bsConduitMat, { isPickable: false });
+      makeBox('bs_north_conduit_h', { x: 7.45, y: 0.022, z: 0.022 }, { x: 0.0, y: 2.92, z: 5.96 }, bsConduitMat, { isPickable: false });
+      for (const jx of [-2.8, -0.34, 0.04, 1.2]) {
+        makeBox(`bs_north_jbox_${Math.round((jx + 4) * 10)}`, { x: 0.095, y: 0.095, z: 0.048 }, { x: jx, y: 2.92, z: 5.95 }, bsBakeliteMat, { isPickable: false });
+      }
+      for (const cxClamp of [-3.4, -1.6, 2.4, 3.4]) {
+        makeBox(`bs_north_clamp_${Math.round((cxClamp + 4) * 10)}`, { x: 0.022, y: 0.048, z: 0.032 }, { x: cxClamp, y: 2.92, z: 5.96 }, bsConduitMat, { isPickable: false });
+      }
+      addVietnameseWallSwitch(makeBox, 'bs_sw_aud', { x: 0.84, y: 1.32, z: 0.02 }, 'z+', {
+        metalMat: bsConduitMat,
+        bakeliteMat: bsBakeliteMat,
+        brassMat: keyBrassMat,
+        ceilingY: yMax - 0.14,
+      });
+
+      const grimeTex = createGrimeStripTexture(scene, 'bs_grime_tex', { maxAlpha: 0.36 }, textures);
+      const grimeMat = makeMaterial('bs_grime_mat', '#ffffff', null, [0, 0, 0], 1, { skipEmissiveBoost: true });
+      grimeMat.diffuseTexture = grimeTex;
+      grimeMat.useAlphaFromDiffuseTexture = true;
+      grimeMat.disableDepthWrite = true;
+      const gpN = CreatePlane('bs_grime_north', { width: width - 0.2, height: 0.32 }, scene);
+      gpN.position.set(cx, 0.16, zMax - 0.036);
+      gpN.material = grimeMat;
+      gpN.isPickable = false;
+      gpN.checkCollisions = false;
+      track(gpN);
+
+      // Grounded floor contact shadows under backstage furniture
+      addFloorContactShadow(scene, track, makeMaterial, textures, 'bs_prop_cab_shadow', { x: BACKSTAGE_CONFIG.propCabinet.x, y: 0.006, z: BACKSTAGE_CONFIG.propCabinet.z }, 1.75, 0.96, 0.56);
+      addFloorContactShadow(scene, track, makeMaterial, textures, 'bs_crate_shadow', { x: 2.95, y: 0.006, z: 0.85 }, 1.15, 0.98, 0.54);
+      addFloorContactShadow(scene, track, makeMaterial, textures, 'bs_shelf_shadow', { x: BACKSTAGE_CONFIG.propShelf.x, y: 0.006, z: BACKSTAGE_CONFIG.propShelf.z }, 0.88, 2.0, 0.54);
+      addFloorContactShadow(scene, track, makeMaterial, textures, 'bs_keytable_shadow', { x: BACKSTAGE_CONFIG.keyCabinet.x, y: 0.006, z: 5.76 }, 1.05, 0.52, 0.50);
+    }
+
     // --- Nội thất phụ: kệ đạo cụ vách Tây & cụm thùng/phông góc Đông-Nam ---
     {
       const sh = BACKSTAGE_CONFIG.propShelf;
@@ -950,11 +1115,18 @@ export function createBackstageRoom(scene, options = {}) {
         label,
         promptText
       );
-      makeBox(`${id}_leg_l`, { x: 0.06, y: 0.93, z: 0.28 }, { x: kc.x - 0.36, y: 0.465, z: 5.76 }, trimMat, {
+      // Sturdy thickened table legs + cross stretcher brace (fixes skinny table legs)
+      makeBox(`${id}_leg_l`, { x: 0.075, y: 0.93, z: 0.28 }, { x: kc.x - 0.36, y: 0.465, z: 5.76 }, keyCabWoodMat, {
         checkCollisions: true,
+        wrap: true,
       });
-      makeBox(`${id}_leg_r`, { x: 0.06, y: 0.93, z: 0.28 }, { x: kc.x + 0.36, y: 0.465, z: 5.76 }, trimMat, {
+      makeBox(`${id}_leg_r`, { x: 0.075, y: 0.93, z: 0.28 }, { x: kc.x + 0.36, y: 0.465, z: 5.76 }, keyCabWoodMat, {
         checkCollisions: true,
+        wrap: true,
+      });
+      makeBox(`${id}_brace`, { x: 0.68, y: 0.055, z: 0.055 }, { x: kc.x, y: 0.24, z: 5.82 }, keyCabWoodMat, {
+        checkCollisions: false,
+        wrap: true,
       });
       tagInteractable(
         makeBox('ev_key_log_cover', { x: 0.38, y: 0.025, z: 0.25 }, { x: kc.x + 0.04, y: 1.003, z: 5.75 }, keyBookMat, {
@@ -1023,11 +1195,22 @@ export function createBackstageRoom(scene, options = {}) {
           inkEdges: 0.65,
         })
       );
-      storagePadlock = addStorage(
-        makeBox(`${id}_padlock`, { x: 0.09, y: 0.11, z: 0.06 }, { x: st.x - 0.34, y: 1.04, z: st.z - 0.08 }, storagePadlockMat, {
+      // Sculpted padlock body + arched steel shackle
+      const padlockNode = new TransformNode(`${id}_padlock_root`, scene);
+      padlockNode.parent = root;
+      childNodes.push(padlockNode);
+      addStorage(
+        makeBox(`${id}_padlock`, { x: 0.088, y: 0.092, z: 0.048 }, { x: st.x - 0.34, y: 1.03, z: st.z - 0.082 }, storagePadlockMat, {
+          parent: padlockNode,
           inkEdges: 0.65,
         })
       );
+      const shackle = CreateTorus(`${id}_padlock_shackle`, { diameter: 0.064, thickness: 0.014, tessellation: 14 }, scene);
+      shackle.position.set(st.x - 0.34, 1.088, st.z - 0.082);
+      shackle.material = storageBarMat;
+      shackle.checkCollisions = false;
+      addStorage(track(shackle, padlockNode));
+      storagePadlock = padlockNode;
       interactables.push({ id, label });
     }
 

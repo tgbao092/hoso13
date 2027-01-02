@@ -5,6 +5,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
@@ -19,6 +20,13 @@ import { createKhoaEntity } from '../entities/khoa.js';
 import { loadTex, makeWorldBoxUVs } from '../texture-utils.js';
 import { addPendant, addRoomCrown, createRoomTracker, createWainscotBuilder, createDoorPanelTexture } from '../room-utils.js';
 import { createWallPlug } from '../seamless-world.js';
+import {
+  addCatenaryCable,
+  addFloorContactShadow,
+  addVietnameseWallSwitch,
+  createGrimeStripTexture,
+  createVolumetricCone,
+} from '../atmosphere.js';
 
 export const FOYER_CONFIG = {
   bounds: {
@@ -66,13 +74,13 @@ export const FOYER_CONFIG = {
         { x: -2.55, z: 4.9 },
         { x: -1.15, z: 3.65 },
       ],
-      speed: 1.4,
+      speed: 0.92,
       pauseDistance: 1.6,
       idleMinSec: 3.2,
       idleMaxSec: 4.8,
     },
   },
-  notice: { x: -2.95, y: 1.65, z: 6.15, width: 1.4, height: 1.55, depth: 0.1 },
+  notice: { x: -2.95, y: 1.92, z: 6.15, width: 1.38, height: 1.40, depth: 0.1 },
   ticket: {
     x: 2.35,
     y: 1.55,
@@ -626,42 +634,91 @@ function drawNoticeBoardTexture(texture) {
   texture.update(true);
 }
 
-// Hậu cảnh bên trong hốc quầy vé tông nâu-xám bụi ấm nhẹ để 5 song sắt & khe vòm nổi rõ
+// Hậu cảnh sâu bên trong buồng quầy vé: vách gỗ tối sâu, ánh đèn bàn hổ phách le lói phía sau & giá vé mờ
 function drawTicketBoothBackTexture(texture) {
   const ctx = texture.getContext();
   const s = texture.getSize().width;
 
-  const bg = ctx.createRadialGradient(s * 0.5, s * 0.42, s * 0.08, s * 0.5, s * 0.5, s * 0.7);
-  bg.addColorStop(0, '#574A3D');
-  bg.addColorStop(0.68, '#44392F');
-  bg.addColorStop(1, '#342B23');
+  // Deep interior booth cavity (very dark perimeter, warm dim tungsten glow deep inside)
+  const bg = ctx.createRadialGradient(s * 0.52, s * 0.56, s * 0.04, s * 0.5, s * 0.5, s * 0.72);
+  bg.addColorStop(0, '#5a3d22');
+  bg.addColorStop(0.32, '#2d2016');
+  bg.addColorStop(0.68, '#17110d');
+  bg.addColorStop(1, '#0b0907');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, s, s);
 
-  // Vạch ván/vữa mờ dọc hậu cảnh
-  ctx.strokeStyle = 'rgba(20,16,13,0.22)';
+  // Recessed interior back wall vertical tongue-and-groove timber lines
+  ctx.strokeStyle = 'rgba(8,6,5,0.45)';
   ctx.lineWidth = 2;
-  for (let x = 28; x < s; x += 38) {
+  for (let x = 22; x < s; x += 28) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, s);
     ctx.stroke();
   }
 
-  // Đường mặt bàn gỗ mờ phía sau quầy
-  ctx.fillStyle = 'rgba(34,26,19,0.55)';
+  // Dim interior wooden pigeonhole ticket rack silhouette on back wall
+  ctx.fillStyle = 'rgba(18,13,10,0.68)';
+  ctx.fillRect(s * 0.18, s * 0.24, s * 0.64, s * 0.42);
+  ctx.strokeStyle = 'rgba(92,66,40,0.26)';
+  ctx.lineWidth = 2;
+  for (let row = 0; row <= 3; row++) {
+    const ry = s * (0.24 + row * 0.14);
+    ctx.beginPath();
+    ctx.moveTo(s * 0.18, ry);
+    ctx.lineTo(s * 0.82, ry);
+    ctx.stroke();
+  }
+  for (let col = 0; col <= 4; col++) {
+    const rx = s * (0.18 + col * 0.16);
+    ctx.beginPath();
+    ctx.moveTo(rx, s * 0.24);
+    ctx.lineTo(rx, s * 0.66);
+    ctx.stroke();
+  }
+
+  // Faint warm glow of a small brass desk lamp tucked deep on the interior counter
+  const lampPool = ctx.createRadialGradient(s * 0.66, s * 0.72, s * 0.02, s * 0.66, s * 0.72, s * 0.28);
+  lampPool.addColorStop(0, 'rgba(235, 168, 86, 0.34)');
+  lampPool.addColorStop(0.45, 'rgba(164, 102, 42, 0.14)');
+  lampPool.addColorStop(1, 'rgba(164, 102, 42, 0)');
+  ctx.fillStyle = lampPool;
+  ctx.fillRect(0, 0, s, s);
+
+  // Dark interior counter surface in lower quarter
+  ctx.fillStyle = 'rgba(15,11,8,0.82)';
   ctx.fillRect(0, s * 0.78, s, s * 0.22);
-  ctx.strokeStyle = 'rgba(20,16,13,0.45)';
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(118,84,48,0.32)';
+  ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(0, s * 0.78);
   ctx.lineTo(s, s * 0.78);
   ctx.stroke();
 
+  // Deep frame inner-recess drop shadow around all 4 edges (sells real 3D interior depth!)
+  const topSh = ctx.createLinearGradient(0, 0, 0, s * 0.22);
+  topSh.addColorStop(0, 'rgba(4,3,2,0.88)');
+  topSh.addColorStop(1, 'rgba(4,3,2,0)');
+  ctx.fillStyle = topSh;
+  ctx.fillRect(0, 0, s, s * 0.22);
+
+  const leftSh = ctx.createLinearGradient(0, 0, s * 0.18, 0);
+  leftSh.addColorStop(0, 'rgba(4,3,2,0.84)');
+  leftSh.addColorStop(1, 'rgba(4,3,2,0)');
+  ctx.fillStyle = leftSh;
+  ctx.fillRect(0, 0, s * 0.18, s);
+
+  const rightSh = ctx.createLinearGradient(s, 0, s * 0.82, 0);
+  rightSh.addColorStop(0, 'rgba(4,3,2,0.84)');
+  rightSh.addColorStop(1, 'rgba(4,3,2,0)');
+  ctx.fillStyle = rightSh;
+  ctx.fillRect(s * 0.82, 0, s * 0.18, s);
+
   // Bóng đổ mềm bao quanh khe bán vé hình vòm ở đáy giữa
   const slotShadow = ctx.createRadialGradient(s * 0.5, s * 0.92, s * 0.06, s * 0.5, s * 0.9, s * 0.24);
-  slotShadow.addColorStop(0, 'rgba(12,9,7,0.72)');
-  slotShadow.addColorStop(1, 'rgba(12,9,7,0)');
+  slotShadow.addColorStop(0, 'rgba(4,3,2,0.85)');
+  slotShadow.addColorStop(1, 'rgba(4,3,2,0)');
   ctx.fillStyle = slotShadow;
   ctx.fillRect(0, s * 0.62, s, s * 0.38);
 
@@ -856,9 +913,11 @@ export function createFoyerRoom(scene, options = {}) {
   }
 
   let lampFactor = 1;
+  let foyerVolCone = null;
   const setLampFactor = (factor) => {
     lampFactor = Math.max(0, Math.min(1, Number(factor)));
     lampBulbMat.emissiveColor.set(0.95 * lampFactor, 0.78 * lampFactor, 0.42 * lampFactor);
+    foyerVolCone?.setOpacity(0.125 * lampFactor);
     if (!useExternalLights) {
       if (ceilingLight) ceilingLight.intensity = ceilingBaseIntensity * lampFactor;
       if (clockLight) clockLight.intensity = clockBaseIntensity * lampFactor;
@@ -879,6 +938,19 @@ export function createFoyerRoom(scene, options = {}) {
     shadeBottom: 0.36,
     shadeHeight: 0.1,
     shadeTess: 16,
+  });
+
+  // Prompt 10: Warm volumetric tungsten light shaft descending from the foyer ceiling pendant
+  foyerVolCone = createVolumetricCone(scene, {
+    name: 'foyer_pendant_vol_cone',
+    parent: root,
+    position: { x: lampCfg.position.x, y: 1.72, z: lampCfg.position.z - 0.22 },
+    topDiameter: 0.36,
+    bottomDiameter: 4.3,
+    height: 2.95,
+    color: '#ffd086',
+    opacity: 0.125,
+    rotation: { x: 0.12, y: 0, z: 0 },
   });
 
   // --- Kích thước bao Sảnh ---
@@ -904,7 +976,7 @@ export function createFoyerRoom(scene, options = {}) {
   const wallTex = loadTex(
     scene,
     './3d/foyer/wall_plaster_damask.webp',
-    { wrapU: Texture.MIRROR_ADDRESSMODE, wrapV: Texture.MIRROR_ADDRESSMODE },
+    { wrapU: Texture.WRAP_ADDRESSMODE, wrapV: Texture.CLAMP_ADDRESSMODE },
     textures
   );
   const wainscotTex = loadTex(
@@ -937,9 +1009,9 @@ export function createFoyerRoom(scene, options = {}) {
   const trimMat = makeMaterial('foyer_trim_mat', [0.15, 0.105, 0.075], null, [0.01, 0.008, 0.006]);
   const doorTrimMat = makeMaterial('foyer_door_trim_mat', [0.24, 0.165, 0.11], null, [0.01, 0.008, 0.006]);
 
-  // --- Khối bao Sảnh (UV tỉ lệ mét, V=0 ngay đỉnh lam gỗ y=1.15m, lệch pha giảm lặp mảng loang) ---
+  // --- Khối bao Sảnh (UV tỉ lệ rộng 4.8m chống lặp vết rách vữa, V=0 ngay đỉnh lam gỗ y=1.15m) ---
   const wh = FOYER_CONFIG.wainscotHeight;
-  const wallTileW = 3.2;
+  const wallTileW = 4.8;
   const wallVMin = -wh / (height - wh);
   const wallUV = (size, uOffset) =>
     makeWorldBoxUVs(size, wallTileW, height - wh, { vMin: wallVMin, vMax: 1.0, uOffset });
@@ -1107,8 +1179,8 @@ export function createFoyerRoom(scene, options = {}) {
   addWainscotStrip('foyer_ws_east', xMax - 0.013, cz, depth, 'z');
   addWainscotStrip('foyer_ws_south_l', (-4.0 + -0.85) / 2, zMin + 0.013, 3.15, 'x');
   addWainscotStrip('foyer_ws_south_r', (0.85 + 4.5) / 2, zMin + 0.013, 3.65, 'x');
-  addWainscotStrip('foyer_ws_wing_l', leftWingCx, FOYER_CONFIG.northWings.protrusionZ - 0.013, leftWingW, 'x');
-  addWainscotStrip('foyer_ws_wing_r', rightWingCx, FOYER_CONFIG.northWings.protrusionZ - 0.013, rightWingW, 'x');
+  addWainscotStrip('foyer_ws_wing_l', leftWingCx + 0.014, FOYER_CONFIG.northWings.protrusionZ - 0.013, leftWingW + 0.028, 'x');
+  addWainscotStrip('foyer_ws_wing_r', rightWingCx, FOYER_CONFIG.northWings.protrusionZ - 0.013, rightWingW + 0.028, 'x');
   addWainscotStrip('foyer_ws_wing_l_side', FOYER_CONFIG.northWings.left.xMax + 0.013, wingCenterZ, wingDepth, 'z');
   addWainscotStrip('foyer_ws_wing_r_side', FOYER_CONFIG.northWings.right.xMin - 0.013, wingCenterZ, wingDepth, 'z');
   addWainscotStrip('foyer_ws_wing_r_east', FOYER_CONFIG.northWings.right.xMax + 0.013, wingCenterZ, wingDepth, 'z');
@@ -1123,6 +1195,145 @@ export function createFoyerRoom(scene, options = {}) {
     longNames: true,
   });
 
+  // Prompt 15, 39 & 90: Baseboard damp/grime transition strips, sagging ceiling cable & VN Bakelite switches
+  {
+    const grimeTex = createGrimeStripTexture(scene, 'foyer_grime_tex', { maxAlpha: 0.36 }, textures);
+    const grimeMat = makeMaterial('foyer_grime_mat', '#ffffff', null, [0, 0, 0], 1, { skipEmissiveBoost: true });
+    grimeMat.diffuseTexture = grimeTex;
+    grimeMat.useAlphaFromDiffuseTexture = true;
+    grimeMat.disableDepthWrite = true;
+    const grimePlanes = [
+      { name: 'foyer_grime_west', w: westWsLen, x: xMin + 0.036, z: westWsLen / 2, rotY: -Math.PI / 2 },
+      { name: 'foyer_grime_east', w: depth, x: xMax - 0.036, z: cz, rotY: Math.PI / 2 },
+      { name: 'foyer_grime_wing_l', w: leftWingW, x: leftWingCx, z: FOYER_CONFIG.northWings.protrusionZ - 0.036, rotY: 0 },
+      { name: 'foyer_grime_wing_r', w: rightWingW, x: rightWingCx, z: FOYER_CONFIG.northWings.protrusionZ - 0.036, rotY: 0 },
+    ];
+    for (const gp of grimePlanes) {
+      const p = CreatePlane(gp.name, { width: gp.w, height: 0.32 }, scene);
+      p.position.set(gp.x, 0.16, gp.z);
+      p.rotation.y = gp.rotY;
+      p.material = grimeMat;
+      p.isPickable = false;
+      p.checkCollisions = false;
+      track(p);
+    }
+
+    const vnConduitMat = makeMaterial('foyer_vn_conduit_metal', '#2a2d32');
+    const vnBakeliteMat = makeMaterial('foyer_vn_bakelite_box', '#171514');
+    const vnBrassMat = makeMaterial('foyer_vn_switch_brass', '#b08b46');
+    const vnWireMat = makeMaterial('foyer_vn_cable_mat', '#161515');
+    // Surface-mounted Vietnamese Bakelite switch + conduit beside office doorway & near notice wing
+    addVietnameseWallSwitch(makeBox, 'foyer_sw_office', { x: 4.38, y: 1.32, z: 6.99 }, 'z-', {
+      metalMat: vnConduitMat,
+      bakeliteMat: vnBakeliteMat,
+      brassMat: vnBrassMat,
+      ceilingY: yMax - 0.12,
+    });
+    addVietnameseWallSwitch(makeBox, 'foyer_sw_notice', { x: -3.98, y: 1.32, z: 5.55 }, 'x+', {
+      metalMat: vnConduitMat,
+      bakeliteMat: vnBakeliteMat,
+      brassMat: vnBrassMat,
+      ceilingY: yMax - 0.12,
+    });
+    // Catenary sagging electrical wire from north beam to ceiling pendant rose & clock
+    addCatenaryCable(
+      scene,
+      track,
+      'foyer_pendant_cable',
+      { x: 0.04, y: yMax - 0.10, z: 4.82 },
+      { x: 0.02, y: yMax - 0.04, z: lampCfg.position.z - 0.06 },
+      vnWireMat,
+      { sag: 0.11, radius: 0.008 }
+    );
+    // Two distinct vintage framed theater posters breaking up bare East & West lobby walls (Prompt 25 & 33)
+    const makePosterTex = (name, { bgTop, bgMid, bgBot, title, subtitle, footer, motif }) => {
+      const tex = new DynamicTexture(name, { width: 256, height: 384 }, scene, true);
+      textures.push(tex);
+      const pctx = tex.getContext();
+      const pg = pctx.createLinearGradient(0, 0, 0, 384);
+      pg.addColorStop(0, bgTop);
+      pg.addColorStop(0.55, bgMid);
+      pg.addColorStop(1, bgBot);
+      pctx.fillStyle = pg;
+      pctx.fillRect(0, 0, 256, 384);
+      pctx.strokeStyle = '#c4a266';
+      pctx.lineWidth = 6;
+      pctx.strokeRect(14, 14, 228, 356);
+      pctx.lineWidth = 2;
+      pctx.strokeRect(24, 24, 208, 336);
+      pctx.fillStyle = '#efe0bc';
+      pctx.textAlign = 'center';
+      pctx.font = 'bold 18px Georgia, serif';
+      pctx.fillText(title, 128, 72, 186);
+      pctx.font = 'italic 14px Georgia, serif';
+      pctx.fillStyle = '#dfc896';
+      pctx.fillText(subtitle, 128, 108, 186);
+      pctx.fillStyle = 'rgba(26,16,12,0.62)';
+      pctx.fillRect(46, 134, 164, 148);
+      pctx.strokeStyle = '#a8844c';
+      pctx.lineWidth = 2.5;
+      pctx.strokeRect(46, 134, 164, 148);
+      pctx.strokeStyle = '#d8b474';
+      pctx.lineWidth = 3;
+      if (motif === 'arch') {
+        pctx.beginPath();
+        pctx.arc(128, 220, 52, Math.PI, 0);
+        pctx.lineTo(180, 280);
+        pctx.moveTo(76, 220);
+        pctx.lineTo(76, 280);
+        pctx.stroke();
+      } else {
+        // Vintage theater mask / lantern silhouette for West wall variant
+        pctx.beginPath();
+        pctx.ellipse(128, 204, 38, 48, 0, 0, Math.PI * 2);
+        pctx.stroke();
+        pctx.beginPath();
+        pctx.arc(114, 194, 7, 0, Math.PI * 2);
+        pctx.arc(142, 194, 7, 0, Math.PI * 2);
+        pctx.moveTo(112, 224);
+        pctx.quadraticCurveTo(128, 214, 144, 224);
+        pctx.stroke();
+      }
+      pctx.fillStyle = '#e8d4a6';
+      pctx.font = 'bold 15px Georgia, serif';
+      pctx.fillText(footer, 128, 326, 186);
+      tex.update(true);
+      return tex;
+    };
+    const posterEastTex = makePosterTex('foyer_poster_east_tex', {
+      bgTop: '#56382b', bgMid: '#6f4032', bgBot: '#3c251d',
+      title: 'NHÀ HÁT MÀN ĐEN', subtitle: '— ĐÊM DIỄN MÙA THU —', footer: 'VỌNG LÂM • 2013', motif: 'arch',
+    });
+    const posterWestTex = makePosterTex('foyer_poster_west_tex', {
+      bgTop: '#333a44', bgMid: '#483834', bgBot: '#292224',
+      title: 'BÓNG ĐÊM SÂN KHẤU', subtitle: '— KỊCH NÓI CỔ ĐIỂN —', footer: 'ĐÊM KHAI MÀN • 1998', motif: 'mask',
+    });
+    const posterFrameMat = makeMaterial('foyer_poster_frame_mat', '#1c130e');
+    posterFrameMat._needsFallbackWood = false;
+    posterFrameMat.metallicTexture = null;
+    posterFrameMat.roughness = 0.86;
+    posterFrameMat.specularIntensity = 0.14;
+    posterFrameMat.environmentIntensity = 0.24;
+    const posterEastMat = makeMaterial('foyer_poster_east_paper_mat', '#e0d3b8', [0.06, 0.05, 0.036]);
+    posterEastMat.diffuseTexture = posterEastTex;
+    const posterWestMat = makeMaterial('foyer_poster_west_paper_mat', '#dcd0b8', [0.06, 0.05, 0.038]);
+    posterWestMat.diffuseTexture = posterWestTex;
+    for (const [tag, px, pz, rotY, pMat] of [
+      ['east', xMax - 0.032, 3.1, Math.PI / 2, posterEastMat],
+      ['west', xMin + 0.032, 3.85, -Math.PI / 2, posterWestMat],
+    ]) {
+      const fSize = { x: 0.048, y: 1.18, z: 0.82 };
+      makeBox(`foyer_poster_${tag}_frame`, fSize, { x: px, y: 2.04, z: pz }, posterFrameMat, { isPickable: false });
+      const art = CreatePlane(`foyer_poster_${tag}_art`, { width: 0.72, height: 1.06 }, scene);
+      art.position.set(px + (tag === 'east' ? -0.026 : 0.026), 2.04, pz);
+      art.rotation.y = rotY;
+      art.material = pMat;
+      art.isPickable = false;
+      art.checkCollisions = false;
+      track(art);
+    }
+  }
+
   // Thảm đỏ 1.50 × 6.60 m (wrap: true giữ viền vàng chạy dọc trục Z, không xoay 90°)
   const carpetCfg = FOYER_CONFIG.carpet;
   const carpetMat = makeMaterial('foyer_carpet_mat', [0.96, 0.93, 0.9], [0.015, 0.006, 0.005], [0, 0, 0]);
@@ -1134,6 +1345,19 @@ export function createFoyerRoom(scene, options = {}) {
     carpetMat,
     { checkCollisions: false, isPickable: true, wrap: true }
   );
+  // Aged brass runner retainer rods anchoring carpet ends
+  {
+    const runnerBrassMat = makeMaterial('foyer_runner_brass_mat', '#b38c46');
+    for (const [tag, rz] of [['s', 0.25], ['n', 6.72]]) {
+      const rod = CreateCylinder(`foyer_carpet_rod_${tag}`, { diameter: 0.018, height: carpetCfg.width + 0.08, tessellation: 12 }, scene);
+      rod.rotation.z = Math.PI / 2;
+      rod.position.set(carpetCfg.x, 0.014, rz);
+      rod.material = runnerBrassMat;
+      rod.isPickable = false;
+      rod.checkCollisions = false;
+      track(rod);
+    }
+  }
 
   // 2 miếng decal rách thảm viền răng cưa bất đối xứng lộ ván gỗ nâu (y = 0.012m chống z-fighting)
   const tearTex = new DynamicTexture('foyer_carpet_tear_tex', { width: 512, height: 512 }, scene, true);
@@ -1183,23 +1407,40 @@ export function createFoyerRoom(scene, options = {}) {
     chip.rotation.y = d.rotY;
   });
 
-  // --- 1. Cửa chính door_foyer_to_ext (vách Nam) ---
+  // --- 1. Cửa chính door_foyer_to_ext (vách Nam — panel gỗ cổ + phào tối ăn khớp lam tường + tay nắm đồng) ---
   {
     const id = 'door_foyer_to_ext';
     const label = 'Cửa chính';
     const cfg = FOYER_CONFIG.doors.exterior;
-    const matWood = makeMaterial(`${id}_wood`, [0.27, 0.185, 0.125]);
-    const matTrim = makeMaterial(`${id}_trim`, [0.24, 0.165, 0.11], null, [0.01, 0.008, 0.006]);
-    const matSeam = makeMaterial(`${id}_seam`, [0.1, 0.075, 0.055], null, [0, 0, 0]);
+    const extPanelTex = createDoorPanelTexture(
+      scene,
+      'foyer_ext_door_panel_tex',
+      { tint: 'rgba(24, 14, 9, 0.16)', isDisposed: () => disposed },
+      textures
+    );
+    const matWood = makeMaterial(`${id}_wood`, [0.68, 0.56, 0.46]);
+    matWood.diffuseTexture = extPanelTex;
+    matWood.roughness = 0.82;
+    matWood.specularIntensity = 0.22;
+    matWood.environmentIntensity = 0.34;
+    const matTrim = makeMaterial(`${id}_trim`, [0.15, 0.105, 0.075], null, [0.01, 0.008, 0.006]);
+    const matSeam = makeMaterial(`${id}_seam`, [0.09, 0.065, 0.048], null, [0, 0, 0]);
     const matBrass = makeMaterial(`${id}_brass`, [0.7, 0.54, 0.25], null, [0.18, 0.14, 0.08]);
 
-    tagInteractable(makeBox(id, { x: cfg.width, y: cfg.height, z: cfg.depth }, { x: cfg.x, y: cfg.y, z: cfg.z }, matWood), id, label);
-    tagInteractable(makeBox(`${id}_trim_l`, { x: 0.09, y: cfg.height + 0.08, z: 0.05 }, { x: cfg.x - cfg.width / 2 - 0.045, y: (cfg.height + 0.08) / 2, z: cfg.z + 0.04 }, matTrim, { inkEdges: 0.7 }), id, label);
-    tagInteractable(makeBox(`${id}_trim_r`, { x: 0.09, y: cfg.height + 0.08, z: 0.05 }, { x: cfg.x + cfg.width / 2 + 0.045, y: (cfg.height + 0.08) / 2, z: cfg.z + 0.04 }, matTrim, { inkEdges: 0.7 }), id, label);
-    tagInteractable(makeBox(`${id}_trim_t`, { x: cfg.width + 0.22, y: 0.1, z: 0.06 }, { x: cfg.x, y: cfg.height + 0.05, z: cfg.z + 0.045 }, matTrim, { inkEdges: 0.7 }), id, label);
-    tagInteractable(makeBox(`${id}_seam`, { x: 0.04, y: cfg.height, z: 0.02 }, { x: cfg.x, y: cfg.y, z: cfg.z + cfg.depth / 2 + 0.01 }, matSeam), id, label);
-    tagInteractable(makeBox(`${id}_handle_l`, { x: 0.04, y: 0.22, z: 0.05 }, { x: cfg.x - 0.1, y: 1.0, z: cfg.z + cfg.depth / 2 + 0.025 }, matBrass), id, label);
-    tagInteractable(makeBox(`${id}_handle_r`, { x: 0.04, y: 0.22, z: 0.05 }, { x: cfg.x + 0.1, y: 1.0, z: cfg.z + cfg.depth / 2 + 0.025 }, matBrass), id, label);
+    tagInteractable(makeBox(id, { x: cfg.width, y: cfg.height, z: cfg.depth }, { x: cfg.x, y: cfg.y, z: cfg.z }, matWood, { wrap: true }), id, label);
+    tagInteractable(makeBox(`${id}_trim_l`, { x: 0.10, y: cfg.height + 0.08, z: 0.055 }, { x: cfg.x - cfg.width / 2 - 0.05, y: (cfg.height + 0.08) / 2, z: cfg.z + 0.04 }, matTrim), id, label);
+    tagInteractable(makeBox(`${id}_trim_r`, { x: 0.10, y: cfg.height + 0.08, z: 0.055 }, { x: cfg.x + cfg.width / 2 + 0.05, y: (cfg.height + 0.08) / 2, z: cfg.z + 0.04 }, matTrim), id, label);
+    tagInteractable(makeBox(`${id}_trim_t`, { x: cfg.width + 0.24, y: 0.11, z: 0.065 }, { x: cfg.x, y: cfg.height + 0.055, z: cfg.z + 0.045 }, matTrim), id, label);
+    tagInteractable(makeBox(`${id}_seam`, { x: 0.036, y: cfg.height, z: 0.02 }, { x: cfg.x, y: cfg.y, z: cfg.z + cfg.depth / 2 + 0.01 }, matSeam), id, label);
+    tagInteractable(makeBox(`${id}_plate_l`, { x: 0.062, y: 0.26, z: 0.012 }, { x: cfg.x - 0.13, y: 1.0, z: cfg.z + cfg.depth / 2 + 0.008 }, matBrass), id, label);
+    tagInteractable(makeBox(`${id}_plate_r`, { x: 0.062, y: 0.26, z: 0.012 }, { x: cfg.x + 0.13, y: 1.0, z: cfg.z + cfg.depth / 2 + 0.008 }, matBrass), id, label);
+    // 3D projecting brass pull bars with top/bottom standoff brackets
+    for (const [sideTag, hx] of [['l', cfg.x - 0.13], ['r', cfg.x + 0.13]]) {
+      tagInteractable(makeBox(`${id}_handle_${sideTag}`, { x: 0.022, y: 0.18, z: 0.024 }, { x: hx, y: 1.0, z: cfg.z + cfg.depth / 2 + 0.042 }, matBrass), id, label);
+      tagInteractable(makeBox(`${id}_handle_${sideTag}_top`, { x: 0.022, y: 0.022, z: 0.032 }, { x: hx, y: 1.08, z: cfg.z + cfg.depth / 2 + 0.026 }, matBrass), id, label);
+      tagInteractable(makeBox(`${id}_handle_${sideTag}_bot`, { x: 0.022, y: 0.022, z: 0.032 }, { x: hx, y: 0.92, z: cfg.z + cfg.depth / 2 + 0.026 }, matBrass), id, label);
+    }
+    tagInteractable(makeBox(`${id}_kickplate`, { x: cfg.width - 0.08, y: 0.16, z: 0.008 }, { x: cfg.x, y: 0.085, z: cfg.z + cfg.depth / 2 + 0.006 }, matBrass), id, label);
     interactables.push({ id, label });
   }
 
@@ -1297,8 +1538,11 @@ export function createFoyerRoom(scene, options = {}) {
     leftBackArt.checkCollisions = false;
     registerDoorMesh(track(leftBackArt, leftHinge));
 
-    registerDoorMesh(makeBox(`${id}_handle_l_front`, { x: 0.032, y: 0.2, z: 0.024 }, { x: leafW - 0.158, y: 1.0, z: -leafD - 0.014 }, matBrass, { parent: leftHinge }));
-    registerDoorMesh(makeBox(`${id}_handle_l_back`, { x: 0.032, y: 0.2, z: 0.024 }, { x: leafW - 0.158, y: 1.0, z: 0.014 }, matBrass, { parent: leftHinge }));
+    // Sculpted brass push plates, pull bars & bottom kickplates (matching 2D ref foyer.png)
+    registerDoorMesh(makeBox(`${id}_plate_l_front`, { x: 0.064, y: 0.28, z: 0.01 }, { x: leafW - 0.158, y: 1.0, z: -leafD - 0.007 }, matBrass, { parent: leftHinge }));
+    registerDoorMesh(makeBox(`${id}_handle_l_front`, { x: 0.024, y: 0.18, z: 0.026 }, { x: leafW - 0.158, y: 1.0, z: -leafD - 0.024 }, matBrass, { parent: leftHinge }));
+    registerDoorMesh(makeBox(`${id}_handle_l_back`, { x: 0.028, y: 0.2, z: 0.024 }, { x: leafW - 0.158, y: 1.0, z: 0.014 }, matBrass, { parent: leftHinge }));
+    registerDoorMesh(makeBox(`${id}_kickplate_l_front`, { x: leafW - 0.05, y: 0.18, z: 0.008 }, { x: leafW / 2, y: 0.095, z: -leafD - 0.006 }, matBrass, { parent: leftHinge }));
 
     // Cánh phải — pivot tại (+0.75, 0, 7.08)
     const rightHinge = new TransformNode(`${id}_hinge_r`, scene);
@@ -1325,8 +1569,10 @@ export function createFoyerRoom(scene, options = {}) {
     rightBackArt.checkCollisions = false;
     registerDoorMesh(track(rightBackArt, rightHinge));
 
-    registerDoorMesh(makeBox(`${id}_handle_r_front`, { x: 0.032, y: 0.2, z: 0.024 }, { x: -leafW + 0.158, y: 1.0, z: -leafD - 0.014 }, matBrass, { parent: rightHinge }));
-    registerDoorMesh(makeBox(`${id}_handle_r_back`, { x: 0.032, y: 0.2, z: 0.024 }, { x: -leafW + 0.158, y: 1.0, z: 0.014 }, matBrass, { parent: rightHinge }));
+    registerDoorMesh(makeBox(`${id}_plate_r_front`, { x: 0.064, y: 0.28, z: 0.01 }, { x: -leafW + 0.158, y: 1.0, z: -leafD - 0.007 }, matBrass, { parent: rightHinge }));
+    registerDoorMesh(makeBox(`${id}_handle_r_front`, { x: 0.024, y: 0.18, z: 0.026 }, { x: -leafW + 0.158, y: 1.0, z: -leafD - 0.024 }, matBrass, { parent: rightHinge }));
+    registerDoorMesh(makeBox(`${id}_handle_r_back`, { x: 0.028, y: 0.2, z: 0.024 }, { x: -leafW + 0.158, y: 1.0, z: 0.014 }, matBrass, { parent: rightHinge }));
+    registerDoorMesh(makeBox(`${id}_kickplate_r_front`, { x: leafW - 0.05, y: 0.18, z: 0.008 }, { x: -leafW / 2, y: 0.095, z: -leafD - 0.006 }, matBrass, { parent: rightHinge }));
 
     // Collider chặn khi đóng, gỡ ngay khi mở
     const doorCollider = makeBox(`${id}_collider`, { x: 1.54, y: leafH, z: 0.16 }, { x: 0, y: leafH / 2, z: 7.06 }, matFrame, {
@@ -1506,8 +1752,9 @@ export function createFoyerRoom(scene, options = {}) {
           { parent: hingePivot, wrap: true, checkCollisions: false, inkEdges: 0.65 }
         )
       );
-      registerOffMesh(makeBox(`${offId}_handle_front`, { x: 0.05, y: 0.05, z: 0.04 }, { x: 0.78, y: 1.0, z: -0.064 }, matOffBrass, { parent: hingePivot }));
-      registerOffMesh(makeBox(`${offId}_handle_back`, { x: 0.05, y: 0.05, z: 0.04 }, { x: 0.78, y: 1.0, z: 0.02 }, matOffBrass, { parent: hingePivot }));
+      registerOffMesh(makeBox(`${offId}_plate_front`, { x: 0.044, y: 0.15, z: 0.01 }, { x: 0.78, y: 1.0, z: -0.049 }, matOffBrass, { parent: hingePivot }));
+      registerOffMesh(makeBox(`${offId}_handle_front`, { x: 0.105, y: 0.022, z: 0.024 }, { x: 0.74, y: 1.01, z: -0.068 }, matOffBrass, { parent: hingePivot }));
+      registerOffMesh(makeBox(`${offId}_handle_back`, { x: 0.095, y: 0.024, z: 0.024 }, { x: 0.745, y: 1.01, z: 0.022 }, matOffBrass, { parent: hingePivot }));
 
       const offDoorCollider = makeBox(
         `${offId}_collider`,
@@ -1612,10 +1859,13 @@ export function createFoyerRoom(scene, options = {}) {
     const id = 'foyer_notice';
     const label = 'Bảng thông báo';
     const cfg = FOYER_CONFIG.notice;
-    const matFrame = makeMaterial(`${id}_frame`, [0.184, 0.153, 0.114], null, [0.01, 0.01, 0.01]);
-    const matBoard = makeMaterial(`${id}_board`, [0.95, 0.93, 0.88], [0.13, 0.115, 0.088], [0, 0, 0]);
+    const matFrame = makeMaterial(`${id}_frame`, [0.28, 0.20, 0.14], null, [0.01, 0.01, 0.01]);
+    // Gentle recessed display-case warm fill so small Vietnamese notice text stays sharp and legible from foyer entrance
+    const matBoard = makeMaterial(`${id}_board`, [0.96, 0.94, 0.89], [0.26, 0.22, 0.16], [0, 0, 0]);
+    matBoard.emissiveColor = new Color3(0.058, 0.048, 0.034);
     const matGlass = makeMaterial(`${id}_glass`, [0.478, 0.49, 0.455], null, [0.09, 0.09, 0.08]);
-    matGlass.alpha = 0.07;
+    matGlass.alpha = 0.06;
+    const matNoticeBrass = makeMaterial(`${id}_brass`, '#b58e48');
 
     const noticeTex = new DynamicTexture('foyer_notice_tex', { width: 512, height: 512 }, scene, true);
     drawNoticeBoardTexture(noticeTex);
@@ -1632,6 +1882,12 @@ export function createFoyerRoom(scene, options = {}) {
     tagInteractable(makeBox(`${id}_rim_t`, { x: cfg.width, y: 0.07, z: cfg.depth }, { x: cfg.x, y: cfg.y + cfg.height / 2 - 0.035, z: cfg.z }, matFrame, { inkEdges: 0.65 }), id, label);
     tagInteractable(makeBox(`${id}_rim_b`, { x: cfg.width, y: 0.07, z: cfg.depth }, { x: cfg.x, y: cfg.y - cfg.height / 2 + 0.035, z: cfg.z }, matFrame, { inkEdges: 0.65 }), id, label);
     tagInteractable(makeBox(`${id}_divider`, { x: 0.024, y: innerH, z: 0.024 }, { x: cfg.x, y: cfg.y, z: frontZ + 0.012 }, matFrame, { inkEdges: 0.65 }), id, label);
+    // Brass corner hinges & latch on the wooden notice display cabinet
+    tagInteractable(makeBox(`${id}_latch`, { x: 0.026, y: 0.055, z: 0.014 }, { x: cfg.x + 0.02, y: cfg.y, z: frontZ - 0.008 }, matNoticeBrass), id, label);
+    for (const dy of [-0.34, 0.34]) {
+      tagInteractable(makeBox(`${id}_hinge_l_${dy > 0 ? 't' : 'b'}`, { x: 0.02, y: 0.055, z: 0.016 }, { x: cfg.x - cfg.width / 2 + 0.02, y: cfg.y + dy, z: frontZ - 0.004 }, matNoticeBrass), id, label);
+      tagInteractable(makeBox(`${id}_hinge_r_${dy > 0 ? 't' : 'b'}`, { x: 0.02, y: 0.055, z: 0.016 }, { x: cfg.x + cfg.width / 2 - 0.02, y: cfg.y + dy, z: frontZ - 0.004 }, matNoticeBrass), id, label);
+    }
 
     const boardPlane = CreatePlane(`${id}_inner`, { width: innerW, height: innerH }, scene);
     boardPlane.position.set(cfg.x, cfg.y, frontZ + 0.03);
@@ -1660,10 +1916,18 @@ export function createFoyerRoom(scene, options = {}) {
     const ticketRecessTex = new DynamicTexture('foyer_ticket_recess_tex', { width: 256, height: 256 }, scene, true);
     drawTicketBoothBackTexture(ticketRecessTex);
     textures.push(ticketRecessTex);
-    const matOpening = makeMaterial(`${id}_opening`, [1, 1, 1], [0.09, 0.076, 0.06], [0, 0, 0]);
+    const matOpening = makeMaterial(`${id}_opening`, [1, 1, 1], [0.16, 0.115, 0.068], [0, 0, 0]);
     matOpening.diffuseTexture = ticketRecessTex;
-    const matSlotHole = makeMaterial(`${id}_slot_hole`, [0.055, 0.045, 0.038], [0.008, 0.006, 0.005], [0, 0, 0]);
-    const matBar = makeMaterial(`${id}_bar`, [0.14, 0.125, 0.11], null, [0.22, 0.19, 0.14]);
+    matOpening.roughness = 0.94;
+    matOpening.specularIntensity = 0.08;
+    matOpening.environmentIntensity = 0.14;
+    const matSlotHole = makeMaterial(`${id}_slot_hole`, [0.025, 0.020, 0.016], null, [0, 0, 0]);
+    const matBar = makeMaterial(`${id}_bar`, '#4e3e29', null, [0.12, 0.1, 0.08]);
+    matBar.metallicTexture = null;
+    matBar.metallic = 0.56;
+    matBar.roughness = 0.52;
+    matBar.specularIntensity = 0.45;
+    matBar.environmentIntensity = 0.45;
 
     // Thân dưới & mặt bệ gỗ có collision; KHÔNG đặt hộp chắn phía trên y=0.98
     tagInteractable(makeBox(`${id}_base`, { x: 1.6, y: 0.92, z: 0.26 }, { x: cfg.x, y: 0.46, z: 6.07 }, matBase, { checkCollisions: true, inkEdges: 0.75 }), id, label);
@@ -1694,8 +1958,13 @@ export function createFoyerRoom(scene, options = {}) {
       tagInteractable(makeBox(`${id}_corbel_${tag}_tail`, { x: 0.07, y: 0.15, z: 0.07 }, { x: bx, y: 0.7, z: 6.04 }, matBase, { inkEdges: 0.55 }), id, label);
     }
 
-    // Khung cửa sổ quầy vé + gờ mũ + mào gỗ uốn cong trên đỉnh (layered box + cylinder/disc, không CSG)
-    tagInteractable(makeBox(`${id}_frame`, { x: cfg.windowWidth + 0.16, y: cfg.windowHeight + 0.14, z: 0.06 }, { x: cfg.x, y: cfg.y, z: cfg.z }, matBase, { inkEdges: 0.75 }), id, label);
+    // Hollow 4-piece molded ticket booth window surround framing a REAL recessed dark glazed interior cavity!
+    const fZ = 6.145;
+    const jambW = 0.085;
+    tagInteractable(makeBox(`${id}_frame`, { x: jambW, y: cfg.windowHeight + 0.14, z: 0.065 }, { x: cfg.x - cfg.windowWidth / 2 - jambW / 2, y: cfg.y, z: fZ }, matBase, { inkEdges: 0.75 }), id, label);
+    tagInteractable(makeBox(`${id}_frame_r`, { x: jambW, y: cfg.windowHeight + 0.14, z: 0.065 }, { x: cfg.x + cfg.windowWidth / 2 + jambW / 2, y: cfg.y, z: fZ }, matBase, { inkEdges: 0.75 }), id, label);
+    tagInteractable(makeBox(`${id}_frame_t`, { x: cfg.windowWidth + jambW * 2, y: 0.075, z: 0.065 }, { x: cfg.x, y: cfg.y + cfg.windowHeight / 2 + 0.035, z: fZ }, matBase, { inkEdges: 0.75 }), id, label);
+    tagInteractable(makeBox(`${id}_frame_b`, { x: cfg.windowWidth + jambW * 2, y: 0.055, z: 0.065 }, { x: cfg.x, y: cfg.y - cfg.windowHeight / 2 - 0.025, z: fZ }, matBase, { inkEdges: 0.75 }), id, label);
     tagInteractable(makeBox(`${id}_crown`, { x: cfg.windowWidth + 0.28, y: 0.11, z: 0.09 }, { x: cfg.x, y: cfg.y + cfg.windowHeight / 2 + 0.11, z: cfg.z - 0.02 }, matLedge, { inkEdges: 0.7 }), id, label);
     tagInteractable(makeBox(`${id}_crest_base`, { x: 0.94, y: 0.08, z: 0.08 }, { x: cfg.x, y: 2.275, z: cfg.z - 0.02 }, matBase, { inkEdges: 0.65 }), id, label);
     tagInteractable(makeBox(`${id}_crest_side_l`, { x: 0.22, y: 0.055, z: 0.075 }, { x: cfg.x - 0.52, y: 2.26, z: cfg.z - 0.02 }, matLedge, { inkEdges: 0.6 }), id, label);
@@ -1716,8 +1985,8 @@ export function createFoyerRoom(scene, options = {}) {
     crestPlaque.checkCollisions = false;
     tagInteractable(track(crestPlaque), id, label);
 
-    // Hậu cảnh ấm bụi trong hốc cửa sổ & khe bán vé hình vòm tối (cách lớp >= 8 mm chống z-fighting)
-    tagInteractable(makeBox(id, { x: cfg.windowWidth, y: cfg.windowHeight, z: 0.024 }, { x: cfg.x, y: cfg.y, z: 6.168 }, matOpening, { wrap: true }), id, label);
+    // Recessed shadowed booth interior backplane cleanly visible through the hollow frame & dusty glass!
+    tagInteractable(makeBox(id, { x: cfg.windowWidth, y: cfg.windowHeight, z: 0.020 }, { x: cfg.x, y: cfg.y, z: 6.184 }, matOpening, { wrap: true }), id, label);
     tagInteractable(makeBox(`${id}_slot_base`, { x: 0.26, y: 0.08, z: 0.016 }, { x: cfg.x, y: 1.02, z: 6.148 }, matSlotHole), id, label);
 
     const slotRim = CreateDisc(`${id}_slot_rim`, { radius: 0.155, arc: 0.5, tessellation: 16 }, scene);
@@ -1727,25 +1996,99 @@ export function createFoyerRoom(scene, options = {}) {
     tagInteractable(track(slotRim), id, label);
 
     const slotArch = CreateDisc(`${id}_slot_arch`, { radius: 0.13, arc: 0.5, tessellation: 16 }, scene);
-    slotArch.position.set(cfg.x, 1.06, 6.14);
+    slotArch.position.set(cfg.x, 1.06, 6.142);
     slotArch.material = matSlotHole;
     slotArch.checkCollisions = false;
     tagInteractable(track(slotArch), id, label);
 
-    // 5 song sắt cho tia raycast đi xuyên tới foyer_ticket (isCollider) nhưng vẫn highlight đồng bộ theo interactId
+    // 5 antique brass grille bars evenly spaced in front of recessed booth glass
     for (let i = 0; i < cfg.barCount; i++) {
       const bx = 1.8 + i * ((2.9 - 1.8) / (cfg.barCount - 1));
       const isCenter = i === 2;
       const barH = isCenter ? 0.87 : cfg.windowHeight;
       const barY = isCenter ? 1.645 : cfg.y;
-      const bar = CreateCylinder(`${id}_bar_${i}`, { diameter: 0.024, height: barH, tessellation: 10 }, scene);
-      bar.position.set(bx, barY, 6.13);
+      const bar = CreateCylinder(`${id}_bar_${i}`, { diameter: 0.022, height: barH, tessellation: 10 }, scene);
+      bar.position.set(bx, barY, 6.126);
       bar.material = matBar;
       bar.checkCollisions = false;
       bar.isPickable = true;
       bar.metadata = { interactId: id, label, isCollider: true };
       track(bar);
     }
+    // Dusty antique booth glass behind grille bars with soft diagonal reflection & zero harsh point speculars
+    const boothGlassTex = new DynamicTexture('foyer_booth_glass_tex', { width: 256, height: 256 }, scene, true);
+    boothGlassTex.hasAlpha = true;
+    textures.push(boothGlassTex);
+    {
+      const gctx = boothGlassTex.getContext();
+      gctx.clearRect(0, 0, 256, 256);
+      gctx.fillStyle = 'rgba(20, 26, 30, 0.16)';
+      gctx.fillRect(0, 0, 256, 256);
+      gctx.save();
+      gctx.translate(128, 128);
+      gctx.rotate(-0.48);
+      const glg = gctx.createLinearGradient(-160, 0, 160, 0);
+      glg.addColorStop(0, 'rgba(220, 198, 168, 0.02)');
+      glg.addColorStop(0.38, 'rgba(240, 214, 172, 0.06)');
+      glg.addColorStop(0.50, 'rgba(255, 226, 184, 0.20)');
+      glg.addColorStop(0.62, 'rgba(232, 206, 168, 0.05)');
+      glg.addColorStop(1, 'rgba(180, 172, 160, 0.02)');
+      gctx.fillStyle = glg;
+      gctx.fillRect(-180, -180, 360, 360);
+      gctx.restore();
+      gctx.strokeStyle = 'rgba(110, 98, 84, 0.26)';
+      gctx.lineWidth = 16;
+      gctx.strokeRect(0, 0, 256, 256);
+      boothGlassTex.update(true);
+    }
+    const matBoothGlass = makeMaterial(`${id}_glass_pane`, '#d8cbb4', null, [0.1, 0.1, 0.1], 1, { skipEmissiveBoost: true });
+    matBoothGlass.diffuseTexture = boothGlassTex;
+    matBoothGlass.useAlphaFromDiffuseTexture = true;
+    matBoothGlass.disableDepthWrite = true;
+    matBoothGlass.clearCoat.isEnabled = false;
+    matBoothGlass.directIntensity = 0.14;
+    matBoothGlass.specularIntensity = 0.18;
+    matBoothGlass.roughness = 0.22;
+    matBoothGlass.environmentIntensity = 0.35;
+    const boothGlass = CreatePlane(`${id}_glass`, { width: cfg.windowWidth - 0.02, height: cfg.windowHeight - 0.02 }, scene);
+    boothGlass.position.set(cfg.x, cfg.y, 6.152);
+    boothGlass.material = matBoothGlass;
+    boothGlass.isPickable = false;
+    boothGlass.checkCollisions = false;
+    track(boothGlass);
+
+    tagInteractable(makeBox(`${id}_ledge_brass_lip`, { x: cfg.ledgeWidth + 0.01, y: 0.014, z: 0.014 }, { x: cfg.x, y: cfg.ledgeY - 0.01, z: cfg.ledgeZMin - 0.004 }, matPlaque), id, label);
+
+    // Vintage brass service call bell (left side of ledge, well clear of ev_current_plan at x=2.35)
+    const bellBase = CreateCylinder(`${id}_bell_base`, { diameter: 0.095, height: 0.018, tessellation: 16 }, scene);
+    bellBase.position.set(1.70, cfg.ledgeY + 0.009, 5.95);
+    bellBase.material = matBar;
+    bellBase.checkCollisions = false;
+    tagInteractable(track(bellBase), id, label);
+    const bellDome = CreateSphere(`${id}_bell_dome`, { diameter: 0.078, segments: 12 }, scene);
+    bellDome.scaling.set(1, 0.62, 1);
+    bellDome.position.set(1.70, cfg.ledgeY + 0.026, 5.95);
+    bellDome.material = matPlaque;
+    bellDome.checkCollisions = false;
+    tagInteractable(track(bellDome), id, label);
+    const bellBtn = CreateCylinder(`${id}_bell_btn`, { diameter: 0.016, height: 0.016, tessellation: 10 }, scene);
+    bellBtn.position.set(1.70, cfg.ledgeY + 0.056, 5.95);
+    bellBtn.material = matPlaque;
+    bellBtn.checkCollisions = false;
+    tagInteractable(track(bellBtn), id, label);
+
+    // Vintage brass ticket roll dispenser (right side of ledge)
+    const rollStand = makeBox(`${id}_roll_stand`, { x: 0.08, y: 0.014, z: 0.11 }, { x: 2.94, y: cfg.ledgeY + 0.007, z: 5.96 }, matBar);
+    tagInteractable(rollStand, id, label);
+    const rollSpool = CreateCylinder(`${id}_roll_spool`, { diameter: 0.085, height: 0.042, tessellation: 16 }, scene);
+    rollSpool.rotation.z = Math.PI / 2;
+    rollSpool.position.set(2.94, cfg.ledgeY + 0.06, 5.96);
+    rollSpool.material = matPlaque;
+    rollSpool.checkCollisions = false;
+    tagInteractable(track(rollSpool), id, label);
+
+    // Grounded contact shadow beneath the ticket booth base
+    addFloorContactShadow(scene, track, makeMaterial, textures, 'foyer_ticket_contact_shadow', { x: cfg.x, y: 0.006, z: 5.98 }, 1.95, 0.68, 0.56);
     interactables.push({ id, label });
   }
 
@@ -1812,44 +2155,66 @@ export function createFoyerRoom(scene, options = {}) {
     );
     chairCollider.isVisible = false;
     chairCollider.metadata = { isCollider: true };
+    addFloorContactShadow(scene, track, makeMaterial, textures, 'foyer_chair_contact_shadow', { x: chairCfg.basePos.x, y: 0.006, z: chairCfg.basePos.z }, 0.72, 0.68, 0.54);
   }
 
-  // --- 10. 32 hạt bụi mờ quanh đồng hồ (isLocal + TransformNode emitter bám theo rebase) ---
+  // --- 10. 120 hạt bụi mờ nổi trong chùm đèn trần (Prompts 70 & 85: isLocal + TransformNode emitter bám theo rebase) ---
   let dustSystem = null;
   let dustEmitter = null;
+  let ambientMotionObserver = null;
   if (!reducedMotion) {
     dustEmitter = new TransformNode('foyer_dust_emitter', scene);
     dustEmitter.parent = root;
-    dustEmitter.position.set(0, 1.9, 5.1);
+    dustEmitter.position.set(0, 1.95, 5.1);
     childNodes.push(dustEmitter);
 
     const dustTex = createDustParticleTexture(scene);
-    dustSystem = new ParticleSystem('foyer_dust', 32, scene);
+    dustSystem = new ParticleSystem('foyer_dust', 120, scene);
     dustSystem.particleTexture = dustTex;
     dustSystem.emitter = dustEmitter;
     dustSystem.isLocal = true;
-    dustSystem.minEmitBox = new Vector3(-2.6, -1.0, -1.8);
-    dustSystem.maxEmitBox = new Vector3(2.6, 1.1, 1.3);
-    dustSystem.emitRate = 5;
-    dustSystem.minLifeTime = 5.5;
+    dustSystem.minEmitBox = new Vector3(-2.8, -1.15, -2.2);
+    dustSystem.maxEmitBox = new Vector3(2.8, 1.15, 1.45);
+    dustSystem.emitRate = 12;
+    dustSystem.minLifeTime = 5.0;
     dustSystem.maxLifeTime = 9.5;
-    dustSystem.minSize = 0.026;
-    dustSystem.maxSize = 0.056;
-    dustSystem.minEmitPower = 0.015;
-    dustSystem.maxEmitPower = 0.045;
-    dustSystem.direction1 = new Vector3(-0.25, 0.12, -0.2);
-    dustSystem.direction2 = new Vector3(0.25, 0.35, 0.2);
-    dustSystem.color1 = new Color4(0.98, 0.89, 0.72, 0.48);
-    dustSystem.color2 = new Color4(0.92, 0.82, 0.64, 0.34);
+    dustSystem.minSize = 0.006;
+    dustSystem.maxSize = 0.015;
+    dustSystem.minEmitPower = 0.012;
+    dustSystem.maxEmitPower = 0.042;
+    dustSystem.direction1 = new Vector3(-0.22, -0.08, -0.18);
+    dustSystem.direction2 = new Vector3(0.22, 0.28, 0.18);
+    dustSystem.color1 = new Color4(1.0, 0.90, 0.72, 0.24);
+    dustSystem.color2 = new Color4(0.94, 0.82, 0.64, 0.14);
     dustSystem.colorDead = new Color4(0.85, 0.75, 0.58, 0.0);
-    dustSystem.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    dustSystem.blendMode = ParticleSystem.BLENDMODE_ADD;
+    dustSystem.preWarmCycles = 40;
+    dustSystem.preWarmStepOffset = 5;
     dustSystem.start();
+
+    // Prompt 85: Subtle living filament breathing on foyer ceiling pendant (2% micro-shimmer, respects outage & reducedMotion)
+    let ambTime = 0;
+    ambientMotionObserver = scene.onBeforeRenderObservable.add(() => {
+      if (disposed || lampFactor < 0.4) return;
+      ambTime += Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05);
+      const pulse = 1.0 + 0.025 * Math.sin(ambTime * 2.1) + 0.014 * Math.sin(ambTime * 5.7);
+      lampBulbMat.emissiveColor.set(0.95 * lampFactor * pulse, 0.78 * lampFactor * pulse, 0.42 * lampFactor * pulse);
+      foyerVolCone?.setOpacity(0.125 * lampFactor * (0.96 + 0.04 * Math.sin(ambTime * 1.4)));
+    });
   }
 
   let disposed = false;
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    if (ambientMotionObserver) {
+      scene.onBeforeRenderObservable.remove(ambientMotionObserver);
+      ambientMotionObserver = null;
+    }
+    if (foyerVolCone) {
+      foyerVolCone.dispose();
+      foyerVolCone = null;
+    }
     if (doorAnimObserver) {
       scene.onBeforeRenderObservable.remove(doorAnimObserver);
       doorAnimObserver = null;

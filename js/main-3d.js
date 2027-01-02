@@ -35,6 +35,7 @@ import { createExteriorWalk } from './3d/exterior-walk.js';
 import { createDispatchCall } from './3d/dispatch-call.js';
 import { createPlayerController } from './3d/player-controller.js';
 import { createFlashlight } from './3d/flashlight.js';
+import { createVisualPipeline } from './3d/visual-pipeline.js';
 import { createInteractionSystem } from './3d/interaction.js';
 import { createAudio3D } from './3d/audio-3d.js';
 import { createFoyerEvents } from './3d/foyer-events.js';
@@ -181,6 +182,7 @@ export function initFoyerApp(canvas) {
   }
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false });
   const scene = new Scene(engine);
+  scene.skipPointerMovePicking = true;
   scene.clearColor = new Color4(0.051, 0.043, 0.039, 1);
 
   const titleScreen = document.getElementById('title-screen');
@@ -261,6 +263,7 @@ export function initFoyerApp(canvas) {
     sensitivityValue: document.getElementById('value-sensitivity'),
     fov: document.getElementById('range-fov'),
     fovValue: document.getElementById('value-fov'),
+    qualityBtns: [...document.querySelectorAll('[data-quality-preset]')],
   };
 
   let settings = loadInitialSettings();
@@ -743,6 +746,27 @@ export function initFoyerApp(canvas) {
   });
   updateFlashlightHud(flashlight.isEnabled());
 
+  let visualPipeline = null;
+  const syncQualityButtons = () => {
+    const active = visualPipeline?.getQualityPreset?.() || settings.qualityPreset || 'high';
+    for (const btn of controls.qualityBtns || []) {
+      const match = btn.dataset.qualityPreset === active;
+      btn.classList.toggle('is-active', match);
+      btn.setAttribute('aria-pressed', String(match));
+    }
+  };
+
+  visualPipeline = createVisualPipeline(scene, player.camera, {
+    initialQuality: settings.qualityPreset || 'high',
+    manualQuality: false,
+    onQualityChange: (nextPreset) => {
+      if (settings.qualityPreset !== nextPreset) {
+        settings.qualityPreset = nextPreset;
+      }
+      syncQualityButtons();
+    },
+  });
+
   const canUnlockAuditoriumDoor = () =>
     Boolean(isDoorUnlocked('door_foyer_to_aud', state) || debugBypassDoorLock);
 
@@ -1069,6 +1093,9 @@ export function initFoyerApp(canvas) {
         initialFired: foyerEventFired,
       });
       foyerRoom?.khoa?.setPatrolPaused?.(activeRoomId !== 'foyer');
+      foyerRoom?.khoa?.ready?.then?.(() => {
+        if (!disposed) visualPipeline.syncSceneShadows(foyerRoom?.root);
+      });
       syncAuditoriumDoorPrompt();
       syncOfficeDoorPrompt();
     } else if (roomId === 'auditorium') {
@@ -1078,6 +1105,8 @@ export function initFoyerApp(canvas) {
     } else if (roomId === 'office') {
       officeRoom = room;
       syncOfficeDressingDoorPrompt();
+      scheduleTimeout(() => visualPipeline.syncSceneShadows(officeRoom?.root), 600);
+      scheduleTimeout(() => visualPipeline.syncSceneShadows(officeRoom?.root), 1500);
     } else if (roomId === 'backstage') {
       backstageRoom = room;
       syncBackstageState();
@@ -1093,6 +1122,7 @@ export function initFoyerApp(canvas) {
       room13Room = room;
       syncRoom13State();
     }
+    visualPipeline.syncSceneShadows(room?.root);
   };
 
   const handleRoomDisposed = (roomId) => {
@@ -1170,6 +1200,8 @@ export function initFoyerApp(canvas) {
     onRoomDisposed: handleRoomDisposed,
     onActiveRoomChange: handleSeamlessRoomChange,
     onAdjustCameraYaw: (deltaRad) => player.adjustYaw(deltaRad),
+    onShadowLightChange: (light) => visualPipeline.attachShadowLight(light),
+    onEnvironmentModeChange: (mode, intensity) => visualPipeline.setEnvironmentMode(mode, intensity),
     onRebase: ({ invMatrix }) => {
       if (invMatrix) audio.transformActiveCue?.(invMatrix);
       audio.updateListener(player.getOrientation());
@@ -1919,6 +1951,7 @@ export function initFoyerApp(canvas) {
     if (controls.sensitivityValue) controls.sensitivityValue.textContent = settings.mouseSensitivity.toFixed(4);
     if (controls.fov) controls.fov.value = String(Math.round(settings.fov));
     if (controls.fovValue) controls.fovValue.textContent = `${Math.round(settings.fov)}°`;
+    syncQualityButtons();
   };
 
   const applySettings = (patch = {}) => {
@@ -1981,6 +2014,15 @@ export function initFoyerApp(canvas) {
     controls.fov?.addEventListener('input', () => {
       applySettings({ fov: Number(controls.fov.value) });
     });
+    for (const btn of controls.qualityBtns || []) {
+      btn.addEventListener('click', () => {
+        const preset = btn.dataset.qualityPreset;
+        if (!preset) return;
+        audio.playUiClick();
+        visualPipeline.applyQualityPreset(preset, { lockManual: true });
+        applySettings({ qualityPreset: preset });
+      });
+    }
   };
   syncSettingsUi();
   bindRangeAndToggle();
@@ -2460,6 +2502,7 @@ export function initFoyerApp(canvas) {
     if (activeRoomId === 'foyer' || Boolean(foyerEvents?.getState().activeEvent)) {
       foyerEvents?.update(dt, { isActive: isPlayingActive(), orientation });
     }
+    visualPipeline.tickAutoQuality(isPlayingActive());
     updateAudioHud(audio.getTelemetry());
   });
 
@@ -2493,6 +2536,13 @@ export function initFoyerApp(canvas) {
       teleportTo: (x, y, z, facingYawDeg = 0) => {
         player.spawnAt({ position: { x, y, z }, facingYaw: facingYawDeg });
       },
+      setPitchDeg: (deg) => player.setPitchDeg(deg),
+      setKhoaPatrolPaused: (paused) => foyerRoom?.khoa?.setPatrolPaused?.(Boolean(paused)),
+      setQualityPreset: (preset) => visualPipeline.applyQualityPreset(preset, { lockManual: true }),
+      getPerfStats: () => visualPipeline.getPerfStats(),
+      getVisualPipeline: () => visualPipeline,
+      getScene: () => scene,
+      setFlashlightEnabled: (en) => flashlight.setEnabled(Boolean(en)),
       unlockBackstage: () => {
         state.flags.talked_to_khoa = true;
         state.flags.heard_first_echo = true;
@@ -2598,6 +2648,7 @@ export function initFoyerApp(canvas) {
     exteriorWalk.dispose();
     closePuzzleModal({ resumeLock: false });
     unloadCurrentRoom();
+    visualPipeline.dispose();
     player.dispose();
     audio.dispose();
     scene.dispose();

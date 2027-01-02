@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="vi" class="mode-3d">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hồ Sơ 13 — Tập 1: Nhà Hát Màn Đen (3D)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23121014'/%3E%3Crect x='3' y='3' width='58' height='58' rx='10' fill='none' stroke='%23e8c27a' stroke-width='3'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Georgia,serif' font-size='32' font-weight='700' fill='%23e8c27a'%3E13%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles-3d.css">
+</head>
+<body class="mode-3d">
+  <div id="app" class="app-shell">
+    <canvas id="render-canvas" aria-label="Không gian 3D Nhà Hát Màn Đen"></canvas>
+
+    <!-- MÀN HÌNH CHÍNH (chỉ hiển thị Tập 1 trên bản 3D) -->
+    <section id="title-screen" class="screen title-screen active" aria-label="Màn hình chính">
+      <div class="title-backdrop-stage" aria-hidden="true">
+        <svg class="title-backdrop-svg" viewBox="0 0 1344 756" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="marquee-horror-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#f2e4c1" />
+              <stop offset="44%" stop-color="#d6b475" />
+              <stop offset="78%" stop-color="#9c3527" />
+              <stop offset="100%" stop-color="#691915" />
+            </linearGradient>
+            <radialGradient id="marquee-backglow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#e8a75c" stop-opacity="0.16" />
+              <stop offset="70%" stop-color="#8c261c" stop-opacity="0.06" />
+              <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient id="lamp-halo-grad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffd58c" stop-opacity="0.34" />
+              <stop offset="45%" stop-color="#e69e4a" stop-opacity="0.12" />
+              <stop offset="100%" stop-color="#e69e4a" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient id="track-mist-grad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#a8c3d4" stop-opacity="0.22" />
+              <stop offset="60%" stop-color="#87a4b8" stop-opacity="0.08" />
+              <stop offset="100%" stop-color="#87a4b8" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <g id="title-walk-group">
+            <image href="./3d/title/theater_exterior.webp" x="0" y="0" width="1344" height="756" />
+            <!-- Quầng sáng rất mờ quanh đèn đường & đèn hiên -->
+            <circle class="title-lamp-glow title-lamp-left" cx="102" cy="329" r="78" fill="url(#lamp-halo-grad)" />
+            <circle class="title-lamp-glow title-lamp-porch" cx="672" cy="408" r="56" fill="url(#lamp-halo-grad)" />
+            <circle class="title-lamp-glow title-lamp-right" cx="1242" cy="329" r="78" fill="url(#lamp-halo-grad)" />
+            <!-- Sương mù mỏng trôi chậm sát đường ray góc phải -->
+            <g class="title-track-mist">
+              <ellipse cx="1155" cy="618" rx="165" ry="34" fill="url(#track-mist-grad)" />
+              <ellipse cx="1235" cy="638" rx="125" ry="26" fill="url(#track-mist-grad)" />
+            </g>
+            <!-- Biển hiệu "NHÀ HÁT MÀN ĐEN" khóa tọa độ trong lòng biển đỏ (x=405..938, y=251..309) -->
+            <g class="title-marquee-group">
+              <ellipse cx="671.5" cy="280" rx="235" ry="25" fill="url(#marquee-backglow)" />
+              <text
+                class="title-marquee-text"
+                x="671.5"
+                y="294.5"
+                text-anchor="middle"
+                fill="url(#marquee-horror-grad)"
+              >NHÀ HÁT MÀN ĐEN</text>
+            </g>
+          </g>
+        </svg>
+      </div>
+      <div class="title-rail">
+        <p id="title-kicker" class="series-kicker">HỒ SƠ 13 • MÙA 1 • 3D</p>
+        <h1 id="title-heading" class="game-title">Nhà Hát Màn Đen</h1>
+        <p id="title-tagline" class="game-tagline">
+          Mỗi đêm, đúng 00:13, nhà hát cũ bật đèn và phát lại một câu thoại từ buổi diễn cuối cách đây 13 năm.
+        </p>
+        <div class="episode-picker episode-picker-single" role="tablist" aria-label="Chọn tập điều tra">
+          <button id="ep-card-ep1" type="button" role="tab" aria-selected="true" class="episode-card active" data-episode="ep1">
+            <span class="ep-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 5h18v14H3z"/>
+                <path d="M8 5v14M16 5v14M3 10h18"/>
+              </svg>
+            </span>
+            <span class="ep-meta">
+              <strong>Tập 1 — Nhà Hát Màn Đen</strong>
+              <small id="ep-save-ep1">Chưa có bản lưu.</small>
+            </span>
+          </button>
+        </div>
+        <div class="title-actions">
+          <button id="btn-continue" class="btn btn-primary" type="button">Tiếp tục</button>
+          <button id="btn-new-game" class="btn btn-accent" type="button">Hồ sơ mới</button>
+          <button id="btn-title-settings" class="btn btn-ghost" type="button">Tùy chọn</button>
+        </div>
+        <p id="save-summary" class="save-summary" aria-live="polite"></p>
+      </div>
+      <div class="title-fade-curtain" aria-hidden="true"></div>
+      <button id="btn-walk-skip" class="btn btn-ghost walk-skip-btn hidden" type="button">Bỏ qua [Esc]</button>
+      <!-- Neo tương thích test/ep2.test.mjs (màn tiêu đề 3D chỉ hiển thị Tập 1) -->
+      <template id="compat-ep3-anchor">
+        <button id="ep-card-ep3" type="button" data-episode="ep3">Tập 3 — Đài Khuya</button>
+      </template>
+    </section>
+
+    <!-- MÀN HÌNH CHƠI CHÍNH -->
+    <section id="game-screen" class="screen game-screen" aria-label="Không gian điều tra">
+      <header class="top-hud">
+        <div class="hud-left">
+          <span id="hud-chapter" class="badge badge-chapter">Chương 1</span>
+          <div class="hud-title-group">
+            <strong id="hud-scene-name">Sảnh</strong>
+            <span id="hud-goal" class="hud-goal"></span>
+          </div>
+        </div>
+        <div class="hud-right">
+          <span id="hud-echo-timer" class="badge badge-echo hidden" aria-live="polite">00:13 • 45s</span>
+          <button id="btn-hint" class="btn btn-sm" type="button">Gợi ý</button>
+          <button id="btn-save" class="btn btn-sm" type="button">Lưu</button>
+          <button id="btn-settings" class="btn btn-sm" type="button">Tùy chọn</button>
+          <button id="btn-fullscreen" class="btn btn-sm" type="button" aria-pressed="false" title="Bật/tắt chế độ toàn màn hình">Toàn màn hình</button>
+          <button id="btn-menu" class="btn btn-sm btn-ghost" type="button">Menu</button>
+        </div>
+      </header>
+
+      <div id="flash-overlay" class="flash-overlay" aria-hidden="true"></div>
+
+      <div id="hud-crosshair" class="hud-crosshair" aria-hidden="true"></div>
+
+      <div id="hud-audio-indicator" class="hud-audio-indicator hidden" role="status" aria-live="polite">
+        <span class="audio-dir-icon" aria-hidden="true">
+          <svg id="hud-audio-arrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 4l6 14-6-3.5L6 18l6-14Z"/>
+          </svg>
+          <svg id="hud-audio-omni" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"/>
+            <circle cx="12" cy="12" r="7" stroke-dasharray="3 3"/>
+            <circle cx="12" cy="12" r="10" opacity="0.5"/>
+          </svg>
+        </span>
+        <span class="audio-wave" aria-hidden="true">
+          <i class="audio-wave-bar"></i>
+          <i class="audio-wave-bar"></i>
+          <i class="audio-wave-bar"></i>
+          <i class="audio-wave-bar"></i>
+          <i class="audio-wave-bar"></i>
+        </span>
+        <span id="hud-audio-label" class="audio-indicator-label"></span>
+      </div>
+
+      <div id="hud-interact-prompt" class="hud-interact-prompt hidden" role="status" aria-live="polite">
+        <kbd class="keycap">E</kbd>
+        <span id="hud-interact-text"></span>
+      </div>
+
+      <div id="hud-flashlight-status" class="hud-flashlight-status" aria-live="polite">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6c0 2-2 2-2 4v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V10c0-2-2-2-2-4V2h12v4Z"/>
+          <path d="M6 6h12"/>
+          <path d="M12 12v1"/>
+        </svg>
+        <span id="hud-flashlight-text">Đèn pin: Bật [F]</span>
+      </div>
+
+      <div id="hud-unlocked-hint" class="hud-unlocked-hint hidden" role="status" aria-live="polite">
+        <span id="hud-unlocked-hint-text"></span>
+      </div>
+
+      <div id="touch-controls" class="touch-controls hidden" aria-label="Điều khiển cảm ứng">
+        <div class="touch-dpad" role="group" aria-label="Di chuyển">
+          <button id="touch-move-up" class="touch-btn touch-dpad-btn touch-dpad-up" type="button" data-move-dir="forward" aria-label="Tiến">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            <span>Tiến</span>
+          </button>
+          <button id="touch-move-left" class="touch-btn touch-dpad-btn touch-dpad-left" type="button" data-move-dir="left" aria-label="Trái">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+            <span>Trái</span>
+          </button>
+          <button id="touch-move-right" class="touch-btn touch-dpad-btn touch-dpad-right" type="button" data-move-dir="right" aria-label="Phải">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            <span>Phải</span>
+          </button>
+          <button id="touch-move-down" class="touch-btn touch-dpad-btn touch-dpad-down" type="button" data-move-dir="backward" aria-label="Lùi">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+            <span>Lùi</span>
+          </button>
+        </div>
+        <div class="touch-actions" role="group" aria-label="Thao tác nhanh">
+          <button id="touch-btn-interact" class="touch-btn touch-action-btn" type="button" aria-label="Tương tác">
+            <kbd class="touch-keycap" aria-hidden="true">E</kbd>
+            <span>Tương tác</span>
+          </button>
+          <button id="touch-btn-flashlight" class="touch-btn touch-action-btn" type="button" aria-pressed="true" aria-label="Bật hoặc tắt đèn pin">
+            <kbd class="touch-keycap" aria-hidden="true">F</kbd>
+            <span>Đèn pin</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="pause-overlay" class="pause-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <div class="pause-card">
+          <p class="pause-kicker">HỒ SƠ 13 • TẬP 1</p>
+          <h2 id="pause-title" class="pause-title">Tạm dừng — Sảnh</h2>
+          <p class="pause-hint">Nhấn Tiếp tục hoặc click vào không gian 3D để điều khiển.</p>
+          <ul class="pause-keys" aria-label="Phím điều khiển">
+            <li><kbd class="keycap">WASD / ↑↓←→</kbd><span>Di chuyển</span></li>
+            <li><kbd class="keycap">Chuột</kbd><span>Quan sát</span></li>
+            <li><kbd class="keycap">F</kbd><span>Bật/tắt đèn pin</span></li>
+            <li><kbd class="keycap">E</kbd><span>Tương tác</span></li>
+            <li><kbd class="keycap">Esc</kbd><span>Tạm dừng</span></li>
+          </ul>
+          <fieldset class="pause-settings pause-audio-settings">
+            <legend>Âm thanh</legend>
+            <div class="pause-audio-head">
+              <span id="audio-mute-status" class="pause-audio-status">Âm thanh đang bật</span>
+              <button id="btn-audio-mute" class="btn btn-sm pause-mute-btn" type="button" aria-pressed="false" aria-label="Tắt tiếng nhanh">
+                <svg class="ui-icon icon-volume-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                </svg>
+                <svg class="ui-icon icon-volume-off hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+                  <path d="M23 9l-6 6M17 9l6 6"/>
+                </svg>
+                <span id="btn-audio-mute-label">Tắt tiếng nhanh</span>
+              </button>
+            </div>
+            <div id="pause-audio-sliders" class="pause-audio-sliders">
+              <label class="pause-range" for="range-volume-music">
+                <span class="pause-range-head">
+                  <span>Nhạc nền</span>
+                  <output id="value-volume-music" for="range-volume-music">45%</output>
+                </span>
+                <input id="range-volume-music" type="range" min="0" max="100" step="1" value="45" aria-label="Âm lượng nhạc nền">
+              </label>
+              <label class="pause-range" for="range-volume-sfx">
+                <span class="pause-range-head">
+                  <span>Hiệu ứng</span>
+                  <output id="value-volume-sfx" for="range-volume-sfx">65%</output>
+                </span>
+                <input id="range-volume-sfx" type="range" min="0" max="100" step="1" value="65" aria-label="Âm lượng hiệu ứng">
+              </label>
+              <label class="pause-range" for="range-volume-voice">
+                <span class="pause-range-head">
+                  <span>Thoại/Băng</span>
+                  <output id="value-volume-voice" for="range-volume-voice">70%</output>
+                </span>
+                <input id="range-volume-voice" type="range" min="0" max="100" step="1" value="70" aria-label="Âm lượng thoại và băng">
+              </label>
+            </div>
+          </fieldset>
+          <fieldset class="pause-settings">
+            <legend>Tiếp cận &amp; điều khiển</legend>
+            <label class="pause-toggle" for="toggle-subtitles">
+              <input id="toggle-subtitles" type="checkbox" checked>
+              <span>Phụ đề &amp; chỉ báo sóng âm</span>
+            </label>
+            <label class="pause-toggle" for="toggle-reduced-flash">
+              <input id="toggle-reduced-flash" type="checkbox">
+              <span>Giảm chớp sáng</span>
+            </label>
+            <label class="pause-toggle" for="toggle-reduced-shake">
+              <input id="toggle-reduced-shake" type="checkbox">
+              <span>Giảm rung máy ảnh</span>
+            </label>
+            <label class="pause-toggle" for="toggle-headbob">
+              <input id="toggle-headbob" type="checkbox" checked>
+              <span>Lắc đầu nhẹ khi bước</span>
+            </label>
+            <label class="pause-range" for="range-sensitivity">
+              <span class="pause-range-head">
+                <span>Độ nhạy chuột</span>
+                <output id="value-sensitivity" for="range-sensitivity">0.0022</output>
+              </span>
+              <input id="range-sensitivity" type="range" min="0.0008" max="0.0050" step="0.0002" value="0.0022">
+            </label>
+            <label class="pause-range" for="range-fov">
+              <span class="pause-range-head">
+                <span>Góc nhìn (FOV dọc)</span>
+                <output id="value-fov" for="range-fov">55°</output>
+              </span>
+              <input id="range-fov" type="range" min="45" max="75" step="1" value="55">
+            </label>
+          </fieldset>
+          <div class="pause-actions">
+            <button id="btn-resume" class="btn btn-primary" type="button">Tiếp tục điều tra</button>
+            <button id="btn-pause-menu" class="btn btn-ghost" type="button">Về màn hình chính</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="khoa-speech-bubble" class="khoa-speech-bubble hidden" role="status" aria-live="polite">
+        <span class="khoa-bubble-speaker">Khoa</span>
+        <span id="khoa-bubble-text" class="khoa-bubble-text"></span>
+      </div>
+
+      <div id="subtitle-bar" class="subtitle-bar hidden" role="status" aria-live="polite">
+        <span id="subtitle-source" class="subtitle-source"></span>
+        <span id="subtitle-text"></span>
+      </div>
+
+      <div class="bottom-overlay">
+        <div id="scene-exits" class="scene-exits" aria-label="Lối đi nhanh"></div>
+        <nav class="bottom-dock" aria-label="Công cụ điều tra">
+          <button id="dock-notebook" class="dock-btn" type="button" title="Sổ tay [J]" aria-keyshortcuts="j">
+            <kbd class="dock-hotkey" aria-hidden="true">J</kbd>
+            <span>Sổ tay</span>
+            <small id="dock-notes-count">0</small>
+          </button>
+          <button id="dock-evidence" class="dock-btn" type="button" title="Vật chứng [I]" aria-keyshortcuts="i">
+            <kbd class="dock-hotkey" aria-hidden="true">I</kbd>
+            <span>Vật chứng</span>
+            <small id="dock-evidence-count">0/18</small>
+          </button>
+          <button id="dock-map" class="dock-btn" type="button" title="Bản đồ [M]" aria-keyshortcuts="m">
+            <kbd class="dock-hotkey" aria-hidden="true">M</kbd>
+            <span>Bản đồ</span>
+            <small id="dock-scenes-count">3/8</small>
+          </button>
+          <button id="dock-deduction" class="dock-btn hidden" type="button" title="Bảng suy luận [B]" aria-keyshortcuts="b">
+            <kbd class="dock-hotkey" aria-hidden="true">B</kbd>
+            <span>Bảng suy luận</span>
+            <small id="dock-deduction-status">Sẵn sàng</small>
+          </button>
+        </nav>
+      </div>
+    </section>
+
+    <!-- CUỘC GỌI SỞ CHỈ HUY (Prologue Hồ sơ mới) -->
+    <div id="dispatch-overlay" class="dispatch-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="dispatch-caller">
+      <div class="dispatch-card">
+        <div class="dispatch-header">
+          <div class="dispatch-caller-group">
+            <span class="dispatch-dot" aria-hidden="true"></span>
+            <strong id="dispatch-caller">SỞ CHỈ HUY — ĐƯỜNG DÂY NỘI BỘ</strong>
+          </div>
+          <span id="dispatch-timer" class="dispatch-timer">00:00</span>
+        </div>
+        <p id="dispatch-dateline" class="dispatch-dateline">Vọng Lâm • 15/11/2026 • 00:08</p>
+        <p id="dispatch-status" class="dispatch-status" role="status" aria-live="polite">Đang đổ chuông…</p>
+        <div id="dispatch-transcript" class="dispatch-transcript" aria-live="polite">
+          <div class="dispatch-transcript-head">
+            <span class="dispatch-speaker">Sở chỉ huy</span>
+            <span id="dispatch-step" class="dispatch-step"></span>
+          </div>
+          <p id="dispatch-line-text" class="dispatch-line-text"></p>
+        </div>
+        <p id="dispatch-sub-off-note" class="dispatch-sub-off-note hidden">Phụ đề đang tắt — nhấn Tiếp tục hoặc Bỏ qua để tới nhà hát.</p>
+        <div class="dispatch-actions">
+          <button id="btn-dispatch-next" class="btn btn-primary" type="button">Nhấc máy</button>
+          <button id="btn-dispatch-skip" class="btn btn-ghost" type="button">Bỏ qua [Esc]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CỬA SỔ PHỤ (MODAL) -->
+    <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-shell">
+        <header class="modal-header">
+          <h2 id="modal-title">Thông tin</h2>
+          <button id="btn-modal-close" class="btn btn-sm btn-ghost modal-close-btn" type="button" aria-label="Đóng cửa sổ">
+            <span>Đóng</span>
+            <svg class="ui-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+          </button>
+        </header>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- MODAL CÂU ĐỐ 3 (So sánh âm thanh) -->
+    <div id="puzzle-modal-backdrop" class="modal-backdrop puzzle-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="puzzle-modal-title">
+      <div class="modal-shell puzzle-modal-shell">
+        <header class="modal-header">
+          <h2 id="puzzle-modal-title">Câu đố</h2>
+          <button id="btn-puzzle-modal-close" class="btn btn-sm btn-ghost modal-close-btn" type="button" aria-label="Đóng câu đố">
+            <span>Đóng</span>
+            <svg class="ui-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+          </button>
+        </header>
+        <div id="puzzle-modal-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="./js/main-3d.js"></script>
+</body>
+</html>

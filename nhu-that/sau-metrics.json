@@ -1,0 +1,224 @@
+{
+  "timestamp": "2027-01-02T05:20:45.139Z",
+  "prefix": "sau",
+  "mode": "standard",
+  "gpuInfo": {
+    "ok": true,
+    "vendor": "Google Inc. (Intel)",
+    "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x0000A7A1) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+  },
+  "bench": {
+    "frames": 200,
+    "medianMs": 17.8,
+    "medianFps": 56.2,
+    "avgMs": 18.41,
+    "avgFps": 54.3,
+    "p95Ms": 21.4,
+    "lightCount": 4,
+    "perf": {
+      "quality": "high",
+      "hardwareScaling": 1,
+      "fps": 58.9,
+      "activeMeshes": 177,
+      "totalMeshes": 218,
+      "activeTriangles": 33262,
+      "shadowCasters": 12,
+      "shadowMapSize": 512,
+      "ssaoEnabled": false,
+      "bloomEnabled": true,
+      "samples": 1,
+      "lightCount": 4,
+      "envMode": "warm"
+    }
+  },
+  "shots": [
+    {
+      "file": "sau-1.png",
+      "id": "1",
+      "name": "foyer_main",
+      "room": "foyer",
+      "pos": [
+        0,
+        0,
+        0.8
+      ],
+      "yaw": 0,
+      "pitch": 0,
+      "stats": {
+        "width": 1280,
+        "height": 720,
+        "meanLum": 46.3,
+        "p01Lum": 12,
+        "p50Lum": 34,
+        "p99Lum": 180,
+        "pureWhitePct": 0,
+        "pureBlackPct": 0
+      }
+    },
+    {
+      "file": "sau-2.png",
+      "id": "2",
+      "name": "foyer_khoa_closeup",
+      "room": "foyer",
+      "pos": [
+        -0.6,
+        0,
+        4.85
+      ],
+      "yaw": -27.5,
+      "pitch": 0,
+      "stats": {
+        "width": 1280,
+        "height": 720,
+        "meanLum": 33.1,
+        "p01Lum": 11,
+        "p50Lum": 28,
+        "p99Lum": 120,
+        "pureWhitePct": 0,
+        "pureBlackPct": 0
+      }
+    },
+    {
+      "file": "sau-3.png",
+      "id": "3",
+      "name": "foyer_wide_ticket",
+      "room": "foyer",
+      "pos": [
+        -2.2,
+        0,
+        2.2
+      ],
+      "yaw": 45,
+      "pitch": 0,
+      "stats": {
+        "width": 1280,
+        "height": 720,
+        "meanLum": 25.3,
+        "p01Lum": 10,
+        "p50Lum": 19,
+        "p99Lum": 119,
+        "pureWhitePct": 0,
+        "pureBlackPct": 0
+      }
+    },
+    {
+      "file": "sau-4.png",
+      "id": "4",
+      "name": "auditorium_main",
+      "room": "auditorium",
+      "pos": [
+        0,
+        0,
+        1.15
+      ],
+      "yaw": 0,
+      "pitch": 0,
+      "stats": {
+        "width": 1280,
+        "height": 720,
+        "meanLum": 32.3,
+        "p01Lum": 11,
+        "p50Lum": 23,
+        "p99Lum": 140,
+        "pureWhitePct": 0,
+        "pureBlackPct": 0
+      }
+    },
+    {
+      "file": "sau-5.png",
+      "id": "5",
+      "name": "office_main",
+      "room": "office",
+      "pos": [
+        0,
+        0,
+        0.8
+      ],
+      "yaw": 0,
+      "pitch": 0,
+      "stats": {
+        "width": 1280,
+        "height": 720,
+        "meanLum": 29.9,
+        "p01Lum": 9,
+        "p50Lum": 23,
+        "p99Lum": 195,
+        "pureWhitePct": 0,
+        "pureBlackPct": 0
+      }
+    },
+    {
+      "file": "sau-6.png",
+      "id": "6",
+      "name": "dressing_corridor",
+      "room": "dressing",
+      "pos": [
+        1.2,
+        0,
+        0
+      ],
+      "yaw": 90,
+      "pitch": 0,
+      "stats": {
+        "width": 1280,
+        "height": 720,
+        "meanLum": 23.9,
+        "p01Lum": 5,
+        "p50Lum": 20,
+        "p99Lum": 92,
+        "pureWhitePct": 0,
+        "pureBlackPct": 0
+      }
+    },
+    {
+      "file": "sau-7.png",
+      "id": "7",
+      "name": "room13_beat2",
+      "room": "room13",
+      "pos": [
+        0.8,
+        0,
+        0
+      ],
+      "yaw": 90,
+      "pitch": 0,
+      "beat2": true,
+      "stats": {
+        "width": 1280,
+        "height": 720,
+        "meanLum": 24.5,
+        "p01Lum": 8,
+        "p50Lum": 16,
+        "p99Lum": 133,
+        "pureWhitePct": 0,
+        "pureBlackPct": 0
+      }
+    },
+    {
+      "file": "sau-8.png",
+      "id": "8",
+      "name": "backstage_main",
+      "room": "backstage",
+      "pos": [
+        0,
+        0,
+        0.8
+      ],
+      "yaw": 0,
+      "pitch": 0,
+      "stats": {
+        "width": 1280,
+        "height": 720,
+        "meanLum": 40,
+        "p01Lum": 11,
+        "p50Lum": 34,
+        "p99Lum": 122,
+        "pureWhitePct": 0,
+        "pureBlackPct": 0
+      }
+    }
+  ],
+  "consoleErrors": [],
+  "consoleWarningsCount": 0
+}

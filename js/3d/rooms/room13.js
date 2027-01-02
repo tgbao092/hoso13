@@ -3,6 +3,9 @@
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
+import { CreateTube } from '@babylonjs/core/Meshes/Builders/tubeBuilder';
+import '@babylonjs/core/Particles/particleSystemComponent';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
@@ -27,6 +30,11 @@ import {
   createWainscotBuilder,
   saveRoomAtmosphere,
 } from '../room-utils.js';
+import {
+  addFloorContactShadow,
+  createRoomDustMotes,
+  createVolumetricCone,
+} from '../atmosphere.js';
 
 // Chiều sâu 3.20 m (trục Tây -> Đông, +X) theo canon 16.0 m - 12.8 m = 3.2 m.
 // Rộng 3.40 m, Cao 3.10 m, dày tường 0.20 m, bàn/gương/vị trí đèn là [GIẢ ĐỊNH].
@@ -317,10 +325,13 @@ export function createRoom13(scene, options = {}) {
   const atmosphere = saveRoomAtmosphere(scene);
   let disposed = false;
   let phucAnimObserver = null;
+  const extraDisposables = [];
 
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    for (const d of extraDisposables) d?.dispose?.();
+    extraDisposables.length = 0;
     if (phucAnimObserver) {
       scene.onBeforeRenderObservable.remove(phucAnimObserver);
       phucAnimObserver = null;
@@ -571,11 +582,11 @@ export function createRoom13(scene, options = {}) {
       textures
     );
 
-    // --- Vật liệu tông xanh lạnh ẩm mốc (lì, maxSimultaneousLights = 4) ---
-    const floorMat = makeMaterial('r13_floor_mat', '#3e66c8', null, [0.005, 0.008, 0.01]);
+    // --- Vật liệu tông xanh lạnh ẩm mốc thực tế (sàn gỗ tối ẩm tự nhiên thay vì xanh nhựa, maxSimultaneousLights = 4) ---
+    const floorMat = makeMaterial('r13_floor_mat', '#4b5f6c', null, [0.005, 0.008, 0.01]);
     floorMat.diffuseTexture = floorDiffTex;
     floorMat.bumpTexture = floorNormTex;
-    floorMat.bumpTexture.level = 0.2;
+    floorMat.bumpTexture.level = 0.22;
 
     const ceilingMat = makeMaterial('r13_ceiling_mat', '#284254', null, [0, 0, 0]);
     ceilingMat.diffuseTexture = ceilingTex;
@@ -589,36 +600,41 @@ export function createRoom13(scene, options = {}) {
     dampMat.disableDepthWrite = true;
     dampMat.backFaceCulling = false;
 
-    const wainscotMat = makeMaterial('r13_wainscot_mat', '#2d4c5e', null, [0.005, 0.008, 0.01]);
+    const wainscotMat = makeMaterial('r13_wainscot_mat', '#335061', null, [0.005, 0.008, 0.01]);
     wainscotMat.diffuseTexture = woodTex;
 
-    const trimMat = makeMaterial('r13_trim_mat', '#0a141d');
+    const trimMat = makeMaterial('r13_trim_mat', '#111d26');
 
-    const deskMat = makeMaterial('r13_desk_mat', '#385872', null, [0.01, 0.012, 0.014]);
+    const deskMat = makeMaterial('r13_desk_mat', '#3c5362', null, [0.01, 0.012, 0.014]);
     deskMat.diffuseTexture = deskTopDiffTex;
     deskMat.bumpTexture = deskTopNormTex;
-    deskMat.bumpTexture.level = 0.08;
+    deskMat.bumpTexture.level = 0.14;
 
-    const deskDarkMat = makeMaterial('r13_desk_dark_mat', '#2a4459', null, [0.01, 0.012, 0.014]);
+    const deskDarkMat = makeMaterial('r13_desk_dark_mat', '#2e4452', null, [0.01, 0.012, 0.014]);
     deskDarkMat.diffuseTexture = woodTex;
 
-    const stoolMat = makeMaterial('r13_stool_mat', '#192936');
-    const deckBodyMat = makeMaterial('r13_deck_body_mat', '#6d8594', null, [0.03, 0.04, 0.05]);
+    const stoolMat = makeMaterial('r13_stool_mat', '#233440');
+    const deckBodyMat = makeMaterial('r13_deck_body_mat', '#4e606e', null, [0.03, 0.04, 0.05]);
     deckBodyMat.diffuseTexture = metalTex;
-    const deckTrimMat = makeMaterial('r13_deck_trim_mat', '#4d6475', '#0f1c24', [0.05, 0.06, 0.08]);
+    const deckTrimMat = makeMaterial('r13_deck_trim_mat', '#263440', '#0a141c', [0.05, 0.06, 0.08]);
+    const deckLedMat = makeMaterial('r13_deck_led_mat', '#7be0ff', '#48c8f0', [0, 0, 0], 1, { skipEmissiveBoost: true });
     const lampStemMat = makeMaterial('r13_lamp_stem_mat', '#1a2733');
     const lampShadeMat = makeMaterial('r13_lamp_shade_mat', '#a3d3e8', '#4f91ad', [0, 0, 0]);
-    const mirrorFrameMat = makeMaterial('r13_mirror_frame_mat', '#27353f', null, [0.015, 0.018, 0.02]);
+    const mirrorFrameMat = makeMaterial('r13_mirror_frame_mat', '#2f3f4a', null, [0.015, 0.018, 0.02]);
     mirrorFrameMat.diffuseTexture = woodTex;
     const mirrorBackingTex = createRoom13MirrorBackingTexture(scene, 'r13_mirror_backing_tex', textures);
-    const mirrorBackingMat = makeMaterial('r13_mirror_backing_mat', '#d8eef7', '#183040', [0.14, 0.18, 0.22]);
+    const mirrorBackingMat = makeMaterial('r13_mirror_backing_mat', '#d0e8f4', '#162d3d', [0.14, 0.18, 0.22]);
     mirrorBackingMat.diffuseTexture = mirrorBackingTex;
 
+    // Native Babylon PBR unlit alpha-blended mirror stack so cracks & Phuc silhouette stay 100% razor-sharp!
     const makeUnlitMirrorLayerMat = (name, tex, initialAlpha = 1) => {
-      const mat = makeMaterial(name, '#000000', '#000000', [0, 0, 0], initialAlpha, { skipEmissiveBoost: true });
-      mat.disableLighting = true;
-      mat.emissiveTexture = tex;
-      mat.opacityTexture = tex;
+      const mat = makeMaterial(name, '#ffffff', null, [0, 0, 0], initialAlpha, { skipEmissiveBoost: true });
+      mat.unlit = true;
+      mat.environmentIntensity = 0;
+      mat.albedoTexture = tex;
+      mat.useAlphaFromAlbedoTexture = true;
+      mat.transparencyMode = 2; // PBRMATERIAL_ALPHABLEND
+      mat.alpha = initialAlpha;
       mat.disableDepthWrite = true;
       mat.backFaceCulling = true;
       return mat;
@@ -641,9 +657,9 @@ export function createRoom13(scene, options = {}) {
     phucCoreMat = makeUnlitMirrorLayerMat('r13_phuc_core_mat', phucCoreTex, 0);
 
     // Vật liệu tách riêng cho từng điểm tương tác (matOverlaps = 0).
-    const micMetalMat = makeMaterial('r13_mic_metal_mat', '#354957', '#0e1921', [0.18, 0.2, 0.22]);
-    const micHeadMat = makeMaterial('r13_mic_head_mat', '#1a2733', '#0b151d', [0.08, 0.1, 0.12]);
-    const micCordMat = makeMaterial('r13_mic_cord_mat', '#121820', '#070b0f', [0.02, 0.02, 0.02]);
+    const micMetalMat = makeMaterial('r13_mic_metal_mat', '#26343e', null, [0.14, 0.16, 0.18]);
+    const micHeadMat = makeMaterial('r13_mic_head_mat', '#162028', null, [0.06, 0.08, 0.10]);
+    const micCordMat = makeMaterial('r13_mic_cord_mat', '#10141a', null, [0.02, 0.02, 0.02]);
 
     const tapeBodyMat = makeMaterial('r13_tape_body_mat', '#7c94a3', '#080e14', [0.03, 0.04, 0.05]);
     tapeBodyMat.diffuseTexture = metalTex;
@@ -858,6 +874,42 @@ export function createRoom13(scene, options = {}) {
       shadeBottom: 0.34,
     });
 
+    // Prompt 10 & 70: Eerie cold 9000K volumetric shaft over the recording desk + icy suspended dust motes
+    {
+      extraDisposables.push(
+        createVolumetricCone(scene, {
+          name: 'r13_cold_vol_cone',
+          parent: root,
+          position: { x: ROOM13_CONFIG.lights.deskLight.x + 0.08, y: 1.68, z: 0 },
+          topDiameter: 0.32,
+          bottomDiameter: 2.35,
+          height: 2.25,
+          color: '#7cd0ee',
+          opacity: 0.095,
+          rotation: { x: 0, y: 0, z: 0.08 },
+        })
+      );
+      const r13DustEmitter = new TransformNode('r13_dust_emitter', scene);
+      r13DustEmitter.parent = root;
+      r13DustEmitter.position.set(2.05, 1.75, 0);
+      childNodes.push(r13DustEmitter);
+      const r13Dust = createRoomDustMotes(scene, {
+        name: 'r13_dust',
+        emitter: r13DustEmitter,
+        minEmitBox: new Vector3(-0.55, -0.65, -0.65),
+        maxEmitBox: new Vector3(0.55, 0.75, 0.65),
+        capacity: 55,
+        emitRate: 7,
+        color1: new Color4(0.66, 0.88, 0.98, 0.18),
+        color2: new Color4(0.50, 0.76, 0.90, 0.10),
+        minSize: 0.005,
+        maxSize: 0.011,
+        reducedMotion: Boolean(options.reducedFlash),
+      });
+      r13Dust.ps.isLocal = true;
+      extraDisposables.push(r13Dust);
+    }
+
     // --- Gương nứt hốc âm tường trên vách Đông + bóng Phúc 2 lớp phía SAU mặt kính nứt (chỉ hiện Nhịp 2) ---
     // Pháp tuyến mặt kính hướng -X (về phía người chơi): càng tăng X càng sâu vào trong gương.
     const mc = ROOM13_CONFIG.mirror;
@@ -972,7 +1024,7 @@ export function createRoom13(scene, options = {}) {
         faceUV: pedUV,
         inkEdges: 0.65,
       });
-      // Đầu máy cassette góc Nam mặt bàn (gắn interactId r13_tape sau khi đã nhặt băng)
+      // Sculpted cassette deck (beveled casing, smoked window, metallic push keys, tiny cyan LED)
       deckMeshes.push(
         makeBox('r13_deck_body', { x: 0.28, y: 0.13, z: 0.36 }, { x: 2.6, y: dk.height + 0.065, z: -0.56 }, deckBodyMat, {
           wrap: true,
@@ -980,8 +1032,19 @@ export function createRoom13(scene, options = {}) {
         })
       );
       deckMeshes.push(
-        makeBox('r13_deck_window', { x: 0.02, y: 0.06, z: 0.18 }, { x: 2.455, y: dk.height + 0.08, z: -0.56 }, deckTrimMat)
+        makeBox('r13_deck_window', { x: 0.02, y: 0.062, z: 0.17 }, { x: 2.455, y: dk.height + 0.082, z: -0.56 }, deckTrimMat)
       );
+      for (let bi = 0; bi < 5; bi++) {
+        deckMeshes.push(
+          makeBox(`r13_deck_key_${bi}`, { x: 0.024, y: 0.018, z: 0.028 }, { x: 2.452, y: dk.height + 0.024, z: -0.66 + bi * 0.044 }, micMetalMat)
+        );
+      }
+      deckMeshes.push(
+        makeBox('r13_deck_led', { x: 0.014, y: 0.012, z: 0.014 }, { x: 2.456, y: dk.height + 0.105, z: -0.42 }, deckLedMat)
+      );
+      addFloorContactShadow(scene, track, makeMaterial, textures, 'r13_desk_ped_s_shadow', { x: dk.x, y: 0.006, z: dk.z - 0.58 }, 0.92, 0.52, 0.56);
+      addFloorContactShadow(scene, track, makeMaterial, textures, 'r13_desk_ped_n_shadow', { x: dk.x, y: 0.006, z: dk.z + 0.58 }, 0.92, 0.52, 0.56);
+      addFloorContactShadow(scene, track, makeMaterial, textures, 'r13_stool_shadow', { x: 2.05, y: 0.006, z: -1.12 }, 0.48, 0.48, 0.52);
       // Ghế đẩu lệch sang góc Nam (không cản đường tới gầm bàn)
       const stoolSeat = CreateCylinder('r13_stool_seat', { diameter: 0.34, height: 0.05, tessellation: 12 }, scene);
       stoolSeat.position.set(2.05, 0.44, -1.12);
@@ -1006,26 +1069,47 @@ export function createRoom13(scene, options = {}) {
       const my = dk.height;
       const mz = 0.44;
 
-      const base = CreateCylinder(`${id}_base`, { diameter: 0.15, height: 0.028, tessellation: 12 }, scene);
-      base.position.set(mx, my + 0.014, mz);
+      // Sculpted vintage chrome broadcast microphone + coiled cut rubber cord stub
+      const base = CreateCylinder(`${id}_base`, { diameterTop: 0.11, diameterBottom: 0.16, height: 0.032, tessellation: 18 }, scene);
+      base.position.set(mx, my + 0.016, mz);
       base.material = micMetalMat;
       tagInteractable(track(base), id, label, promptText);
 
-      const stand = CreateCylinder(`${id}_stand`, { diameter: 0.022, height: 0.24, tessellation: 10 }, scene);
+      const stand = CreateCylinder(`${id}_stand`, { diameter: 0.020, height: 0.24, tessellation: 12 }, scene);
       stand.position.set(mx, my + 0.14, mz);
       stand.material = micMetalMat;
       tagInteractable(track(stand), id, label, promptText);
 
-      const capsule = CreateCylinder(id, { diameter: 0.078, height: 0.13, tessellation: 12 }, scene);
-      capsule.position.set(mx - 0.02, my + 0.28, mz);
+      const capsule = CreateSphere(id, { diameter: 0.082, segments: 14 }, scene);
+      capsule.scaling.set(0.86, 1.38, 0.86);
+      capsule.position.set(mx - 0.02, my + 0.285, mz);
       capsule.rotation.z = 0.52;
       capsule.material = micHeadMat;
-      applyInkEdges(capsule, 0.55);
       tagInteractable(track(capsule), id, label, promptText);
 
-      const stubCord = makeBox(`${id}_cord_stub`, { x: 0.14, y: 0.016, z: 0.022 }, { x: mx + 0.1, y: my + 0.008, z: mz + 0.1 }, micCordMat);
-      stubCord.rotation.y = 0.48;
-      tagInteractable(stubCord, id, label, promptText);
+      const micRing = CreateCylinder(`${id}_ring`, { diameter: 0.078, height: 0.016, tessellation: 16 }, scene);
+      micRing.position.set(mx - 0.02, my + 0.285, mz);
+      micRing.rotation.z = 0.52;
+      micRing.material = micMetalMat;
+      tagInteractable(track(micRing), id, label, promptText);
+
+      const stubCord = CreateTube(
+        `${id}_cord_stub`,
+        {
+          path: [
+            new Vector3(mx + 0.055, my + 0.012, mz + 0.02),
+            new Vector3(mx + 0.11, my + 0.008, mz + 0.07),
+            new Vector3(mx + 0.15, my + 0.008, mz + 0.13),
+            new Vector3(mx + 0.19, my + 0.008, mz + 0.10),
+          ],
+          radius: 0.008,
+          tessellation: 8,
+        },
+        scene
+      );
+      stubCord.material = micCordMat;
+      stubCord.checkCollisions = false;
+      tagInteractable(track(stubCord), id, label, promptText);
       interactables.push({ id, label });
     }
 

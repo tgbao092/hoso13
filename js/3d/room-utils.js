@@ -2,11 +2,10 @@
 import { Scene } from '@babylonjs/core/scene';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
-// Bắt buộc để Babylon 9 gắn enableEdgesRendering lên AbstractMesh (không kéo barrel @babylonjs/core).
-import '@babylonjs/core/Rendering/edgesRenderer';
 import { createPaperTexture, makeWorldBoxUVs } from './texture-utils.js';
+import { RoomPBRMaterial, applySmartPbrPreset } from './pbr-materials.js';
 
 const DEFAULT_INK_HEX = '#14100d';
 const DEFAULT_INK_EDGE_COLOR = Color4.FromHexString('#14100DFF');
@@ -17,10 +16,8 @@ function toColor3(color) {
   return color;
 }
 
-export function applyInkEdges(mesh, width = 0.72, epsilon = 0.95, color = DEFAULT_INK_EDGE_COLOR) {
-  mesh.enableEdgesRendering(epsilon);
-  mesh.edgesWidth = width;
-  mesh.edgesColor = color;
+// Prompt 31: Cartoon wireframe ink outlines removed; form is now defined by PBR bevels, normals, SSAO & shadows.
+export function applyInkEdges(mesh) {
   return mesh;
 }
 
@@ -77,7 +74,7 @@ export function createRoomTracker(
     return mesh;
   };
 
-  // Always creates a fresh matte StandardMaterial (no global cache) to preserve matOverlaps === 0.
+  // Always creates a fresh RoomPBRMaterial (no global cache) to preserve matOverlaps === 0.
   const makeMaterial = (
     name,
     diffuse = [1, 1, 1],
@@ -86,13 +83,31 @@ export function createRoomTracker(
     alpha = 1,
     { skipEmissiveBoost = false } = {}
   ) => {
-    const mat = new StandardMaterial(name, scene);
-    mat.diffuseColor = toColor3(diffuse);
-    if (emissive) mat.emissiveColor = toColor3(emissive);
-    mat.specularColor = toColor3(specular ?? defaultSpecular);
+    const mat = new RoomPBRMaterial(name, scene);
+    mat.albedoColor = toColor3(diffuse);
+    if (emissive) {
+      const nLow = String(name || '').toLowerCase();
+      const isSelfLight =
+        nLow.includes('bulb') ||
+        nLow.includes('led') ||
+        nLow.includes('lamp_shade') ||
+        nLow.includes('status_') ||
+        nLow.includes('seam_glow');
+      const rawEm = toColor3(emissive);
+      // Prompt 2: Convert legacy sRGB emissive tints to linear space so dark corkboards/papers/mirrors don't lift to milky grey!
+      mat.emissiveColor = isSelfLight ? rawEm : rawEm.toLinearSpace();
+    }
     mat.maxSimultaneousLights = 4;
-    if (alpha < 1) mat.alpha = alpha;
+    if (alpha < 1) {
+      mat.alpha = alpha;
+      mat.transparencyMode = RoomPBRMaterial.PBRMATERIAL_ALPHABLEND;
+    }
     if (skipEmissiveBoost) mat.metadata = { skipEmissiveBoost: true };
+    applySmartPbrPreset(mat, name, alpha, Boolean(emissive));
+    // Defer untextured wood fallback until after caller has finished assigning diffuseTexture
+    queueMicrotask(() => {
+      if (!mat.isDisposed?.()) mat.finalizeUntexturedWood();
+    });
     materials.push(mat);
     return mat;
   };
@@ -137,7 +152,6 @@ export function createRoomTracker(
 
   const disposeResources = () => {
     for (const m of meshes) {
-      m.disableEdgesRendering?.();
       m.dispose(false, false);
     }
     for (const tex of textures) tex.dispose();
@@ -264,18 +278,31 @@ export function addPendant(
   {
     stemMat,
     shadeMat,
-    stemDiameter = 0.035,
+    stemDiameter = 0.032,
     stemHeight = null,
-    stemTess = 10,
-    shadeTop = 0.12,
-    shadeBottom = 0.34,
-    shadeHeight = 0.1,
-    shadeTess = 12,
+    stemTess = 12,
+    shadeTop = 0.11,
+    shadeBottom = 0.36,
+    shadeHeight = 0.11,
+    shadeTess = 20,
     shadeYOffset = 0.02,
   }
 ) {
   const h = stemHeight ?? Math.max(0.12, yMax - pos.y);
   const stemY = stemHeight !== null ? yMax - h / 2 : (yMax + pos.y) / 2;
+
+  // Sculpted ceiling canopy rose (Prompt 28 & 31)
+  const canopy = CreateCylinder(
+    `${name}_canopy`,
+    { diameterTop: 0.16, diameterBottom: 0.09, height: 0.045, tessellation: 16 },
+    scene
+  );
+  canopy.position.set(pos.x, yMax - 0.022, pos.z);
+  canopy.material = stemMat;
+  canopy.checkCollisions = false;
+  canopy.isPickable = false;
+  track(canopy);
+
   const stem = CreateCylinder(`${name}_stem`, { diameter: stemDiameter, height: h, tessellation: stemTess }, scene);
   stem.position.set(pos.x, stemY, pos.z);
   stem.material = stemMat;
@@ -283,18 +310,39 @@ export function addPendant(
   stem.isPickable = false;
   track(stem);
 
+  // Brass lamp holder collar right above shade
+  const collar = CreateCylinder(
+    `${name}_collar`,
+    { diameterTop: 0.055, diameterBottom: 0.09, height: 0.06, tessellation: 14 },
+    scene
+  );
+  collar.position.set(pos.x, pos.y + shadeYOffset + shadeHeight * 0.65, pos.z);
+  collar.material = stemMat;
+  collar.checkCollisions = false;
+  collar.isPickable = false;
+  track(collar);
+
+  // Outer sculpted aged metal/enamel shade (uses stemMat so shade NEVER blows out as a flat clipped white cone!)
   const shade = CreateCylinder(
     `${name}_shade`,
     { diameterTop: shadeTop, diameterBottom: shadeBottom, height: shadeHeight, tessellation: shadeTess },
     scene
   );
   shade.position.set(pos.x, pos.y + shadeYOffset, pos.z);
-  shade.material = shadeMat;
+  shade.material = stemMat;
   shade.checkCollisions = false;
   shade.isPickable = false;
   track(shade);
 
-  return { stem, shade };
+  // Glowing tungsten filament bulb nestled cleanly underneath the opaque metal shade
+  const bulb = CreateSphere(`${name}_bulb`, { diameter: 0.11, segments: 12 }, scene);
+  bulb.position.set(pos.x, pos.y + shadeYOffset - shadeHeight * 0.42, pos.z);
+  bulb.material = shadeMat;
+  bulb.checkCollisions = false;
+  bulb.isPickable = false;
+  track(bulb);
+
+  return { stem, shade, canopy, bulb };
 }
 
 export function drawWoodDoorFallback(ctx, w, h, stops = ['#442b1c', '#593824', '#3b2518']) {
@@ -419,11 +467,19 @@ export function buildDoor(
     ? { x: cfg.x + handleOffset, y: handleY, z: cfg.z + inward * handleDepthOffset }
     : { x: cfg.x + inward * handleDepthOffset, y: handleY, z: cfg.z + handleOffset };
 
+  const handlePlateSize = isNS ? { x: 0.046, y: 0.16, z: 0.012 } : { x: 0.012, y: 0.16, z: 0.046 };
+  const handleLeverSize = isNS ? { x: 0.11, y: 0.022, z: 0.022 } : { x: 0.022, y: 0.022, z: 0.11 };
+  const leverShift = handleOffset >= 0 ? -0.042 : 0.042;
+  const leverPos = isNS
+    ? { x: cfg.x + handleOffset + leverShift, y: handleY + 0.012, z: cfg.z + inward * (handleDepthOffset + 0.022) }
+    : { x: cfg.x + inward * (handleDepthOffset + 0.022), y: handleY + 0.012, z: cfg.z + handleOffset + leverShift };
+
   const baseOpts = parent ? { parent } : {};
   const parts = [
     makeBox(`${id}_frame`, frameSize, framePos, mats.frame, { ...baseOpts, inkEdges: frameInkEdges }),
     makeBox(id, leafSize, leafPos, mats.leaf, { ...baseOpts, wrap: leafWrap, inkEdges: leafInkEdges }),
-    makeBox(`${id}_handle`, handleSize, handlePos, mats.brass, baseOpts),
+    makeBox(`${id}_handle_plate`, handlePlateSize, handlePos, mats.brass, baseOpts),
+    makeBox(`${id}_handle`, handleLeverSize, leverPos, mats.brass, baseOpts),
   ];
   for (const part of parts) tagInteractable(part, id, label, promptText);
   if (Array.isArray(interactables)) interactables.push({ id, label });

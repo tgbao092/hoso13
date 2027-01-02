@@ -21,7 +21,7 @@ body.mode-3d .app-shell {
   overflow: hidden;
 }
 
-/* Vignette tối êm 4 góc không tạo vòng đen gắt, không chặn tương tác */
+/* Vignette CSS siêu nhẹ tránh chồng tối góc với vignette HDR trong visual-pipeline */
 body.mode-3d .app-shell::after {
   content: '';
   position: fixed;
@@ -29,10 +29,10 @@ body.mode-3d .app-shell::after {
   z-index: 2;
   pointer-events: none;
   background: radial-gradient(
-    ellipse 112% 106% at 50% 48%,
-    rgba(5, 7, 11, 0) 52%,
-    rgba(5, 7, 11, 0.18) 76%,
-    rgba(5, 7, 11, 0.48) 100%
+    ellipse 118% 112% at 50% 48%,
+    rgba(5, 7, 11, 0) 62%,
+    rgba(5, 7, 11, 0.08) 84%,
+    rgba(5, 7, 11, 0.22) 100%
   );
 }
 
@@ -787,24 +787,26 @@ body.mode-3d #subtitle-bar.is-echo .subtitle-source {
 
 .hud-interact-prompt {
   position: fixed;
-  top: calc(50% + 26px);
+  top: auto;
+  bottom: 136px;
   left: 50%;
   transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 14px;
+  padding: 5px 12px;
   border-radius: 999px;
-  background: rgba(14, 15, 22, 0.88);
-  border: 1px solid rgba(232, 194, 122, 0.55);
+  background: rgba(10, 12, 18, 0.74);
+  border: 1px solid rgba(232, 194, 122, 0.34);
   color: #f4eee0;
-  font-size: 0.92rem;
+  font-size: 0.86rem;
   font-weight: 500;
   letter-spacing: 0.01em;
   pointer-events: none;
   z-index: 16;
   white-space: nowrap;
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
 .hud-flashlight-status {
@@ -2379,4 +2381,96 @@ body.mode-3d #game-screen.is-touch-mode #subtitle-bar {
   .touch-btn {
     transition: none;
   }
+}
+
+/* --- Prompt 80: Minimal sleek frosted-glass HUD & Quality preset selector (Đẹp / Vừa / Nhẹ) --- */
+body.mode-3d .hud-left,
+body.mode-3d .hud-right {
+  background: rgba(9, 11, 16, 0.58);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(232, 197, 137, 0.16);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+}
+
+body.mode-3d .bottom-dock {
+  background: rgba(9, 11, 16, 0.58);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(232, 197, 137, 0.16);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.30);
+}
+
+body.mode-3d .hud-flashlight-status {
+  background: rgba(9, 11, 16, 0.56);
+  border-color: rgba(232, 194, 122, 0.20);
+  backdrop-filter: blur(8px);
+}
+
+body.mode-3d .hud-unlocked-hint {
+  bottom: 58px;
+  padding: 4px 11px;
+  background: rgba(9, 11, 16, 0.52);
+  border-color: rgba(232, 194, 122, 0.16);
+  color: rgba(226, 217, 200, 0.82);
+  font-size: 0.72rem;
+  backdrop-filter: blur(8px);
+}
+
+body.mode-3d #subtitle-bar {
+  bottom: 92px;
+  padding: 8px 15px;
+  background: rgba(9, 11, 16, 0.78);
+  border-color: rgba(232, 194, 122, 0.24);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+}
+
+body.mode-3d .hud-audio-indicator {
+  background: rgba(9, 11, 16, 0.66);
+  border-color: rgba(232, 194, 122, 0.26);
+  backdrop-filter: blur(10px);
+}
+
+.pause-quality-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 6px;
+  margin-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pause-quality-label {
+  font-size: 0.84rem;
+  color: #e5e8f0;
+}
+
+.pause-quality-btns {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.quality-btn {
+  min-width: 56px;
+  min-height: 32px;
+  padding: 0.22rem 0.65rem;
+  border-radius: 6px;
+  background: rgba(16, 19, 27, 0.75);
+  border: 1px solid rgba(214, 192, 160, 0.24);
+  color: #d6d0c4;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.quality-btn:hover,
+.quality-btn:focus-visible {
+  border-color: #e8c27a;
+  color: #fff6e5;
+}
+
+.quality-btn.is-active {
+  background: rgba(114, 68, 28, 0.65);
+  border-color: #e8c27a;
+  color: #fff6e5;
+  font-weight: 700;
 }
